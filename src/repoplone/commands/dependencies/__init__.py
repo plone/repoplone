@@ -5,6 +5,8 @@ from repoplone.app import RepoPlone
 from repoplone.integrations.make import Make
 from repoplone.utils import dependencies
 from repoplone.utils import display as dutils
+from repoplone.utils import versions as v_utils
+from repoplone.utils.versions import semver as semver_utils
 from typing import Annotated
 
 import typer
@@ -29,6 +31,32 @@ def _require_base_package(package: t.Package, component: str) -> None:
             "so there is no Plone or Volto version to track."
         )
         raise typer.Exit(1)
+
+
+def _require_valid_version(component: str, version: str) -> None:
+    """Fail cleanly when a frontend version is not a semantic version.
+
+    npm packages use semantic versioning, so a PyPI-style version such as
+    ``2.0.0b3`` cannot be written to ``package.json`` or ``mrs.developer.json``.
+    When the value is a valid PyPI version, suggest its semver spelling.
+
+    :param component: Component name, ``backend`` or ``frontend``.
+    :param version: Version the user asked for.
+    :raises typer.Exit: If a frontend version is not a semantic version.
+    """
+    if component != "frontend" or version == "latest":
+        return
+    if semver_utils.is_semver(version):
+        return
+    message = f"Error: {version} is not a valid semantic version."
+    try:
+        suggestion = v_utils.convert_python_node_version(version)
+    except ValueError:
+        suggestion = ""
+    if suggestion:
+        message += f" Did you mean {suggestion}?"
+    typer.echo(message)
+    raise typer.Exit(1)
 
 
 @app.command()
@@ -259,6 +287,7 @@ def upgrade(
         )
         raise typer.Exit(1)
     _require_base_package(section, component)
+    _require_valid_version(component, version)
 
     info_func, upgrade_func = UPGRADE_FUNC[component]
 
@@ -273,7 +302,12 @@ def upgrade(
     package_title = f"{package_name} ({component.title()})"
     if version != current_version:
         typer.echo(f"Upgrade {package_title} from {current_version} to {version}")
-        if upgrade_func(settings, version):
+        try:
+            upgraded = upgrade_func(settings, version)
+        except ValueError as e:
+            typer.echo(f"- Failed to upgrade {package_title} to version {version}: {e}")
+            raise typer.Exit(1) from e
+        if upgraded:
             typer.echo(f"- {package_title} at version {version}.")
             _sync_dependencies(settings, component)
         else:

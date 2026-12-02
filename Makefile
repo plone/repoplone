@@ -88,11 +88,6 @@ changelog: $(VENV_FOLDER) ## Display a draft of the changelog
 	@uv run towncrier --draft
 
 .PHONY: release
-release: $(VENV_FOLDER) ## Release the package to pypi.org
+release: $(VENV_FOLDER) ## Release the package with RepoPlone (make release VERSION=2.0.0)
 	@echo "🚀 Release package"
-	@uv run prerelease
-	@uv run release
-	@rm -Rf dist
-	@uv build
-	@uv publish
-	@uv run postrelease
+	@uv run repoplone release $(VERSION)

@@ -124,6 +124,60 @@ def test_deps_upgrade_frontend_distribution(
     assert package_json["dependencies"]["@kitconcept/volto-intranet"] == "1.0.0-beta.1"
 
 
+@pytest.mark.parametrize(
+    "version,expected",
+    [
+        [
+            "2.0.0b3",
+            "Error: 2.0.0b3 is not a valid semantic version. "
+            "Did you mean 2.0.0-beta.3?",
+        ],
+        [
+            "19.0.0a6",
+            "Error: 19.0.0a6 is not a valid semantic version. "
+            "Did you mean 19.0.0-alpha.6?",
+        ],
+        ["banana", "Error: banana is not a valid semantic version."],
+    ],
+)
+def test_deps_upgrade_frontend_invalid_version(
+    bust_path_cache, test_internal_project_from_distribution, version, expected
+):
+    """An invalid frontend version fails with a message, not a traceback."""
+    root = test_internal_project_from_distribution
+    mrs_path = root / "frontend" / "mrs.developer.json"
+    mrs_before = mrs_path.read_text()
+
+    result = runner.invoke(app, ["deps", "upgrade", "frontend", version])
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert expected in result.stdout.splitlines()
+    assert mrs_path.read_text() == mrs_before
+
+
+def test_deps_upgrade_value_error(
+    bust_path_cache, monkeypatch, test_internal_project_from_distribution
+):
+    """A ValueError raised while upgrading is reported without a traceback."""
+    from repoplone.commands import dependencies as deps_cmd
+
+    def check(settings):
+        return ("@kitconcept/volto-intranet", "1.0.0-alpha.17", "1.0.0-beta.1")
+
+    def upgrade(settings, version):
+        raise ValueError(f"{version} is not valid SemVer string")
+
+    monkeypatch.setitem(deps_cmd.UPGRADE_FUNC, "frontend", (check, upgrade))
+
+    result = runner.invoke(app, ["deps", "upgrade", "frontend", "1.0.0-beta.1"])
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert (
+        "- Failed to upgrade @kitconcept/volto-intranet (Frontend) to version "
+        "1.0.0-beta.1: 1.0.0-beta.1 is not valid SemVer string"
+    ) in result.stdout.splitlines()
+
+
 def test_deps_stamp_volto_version(
     bust_path_cache, test_internal_project_from_distribution
 ):
