@@ -14,4 +14,5 @@ path = "."
 code_path = "src/repoplone"
 changelog = "CHANGELOG.md"
 towncrier_settings = "pyproject.toml"
-publish = true
+# Published by .github/workflows/release.yml (trusted publishing).
+publish = false
