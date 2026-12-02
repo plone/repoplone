@@ -1,0 +1,1 @@
+RepoPlone now looks for `repository.toml` only in the current directory and its parents. Before, a `repository.toml` next to the RepoPlone installation could be read instead of the managed project's, for example when running RepoPlone from its own checkout with `uv run --project`. @ericof
