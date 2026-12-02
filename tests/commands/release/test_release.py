@@ -32,7 +32,7 @@ def test_release_help(bust_path_cache, test_public_project):
     result = runner.invoke(app, ["release", "--help"])
     assert result.exit_code == 0
     output = result.stdout
-    assert "release [OPTIONS] [DESIRED_VERSION] COMMAND" in output
+    assert "release [OPTIONS] [desired_version] COMMAND" in output
     assert "Could be the version" in output
 
 

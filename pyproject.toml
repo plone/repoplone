@@ -17,27 +17,26 @@ classifiers = [
   "Framework :: Plone :: 6.2",
   "Intended Audience :: Developers",
   "Programming Language :: Python",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
   "Operating System :: OS Independent",
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-    "dynaconf>=3.2.13",
-    "gitpython>=3.1.50",
-    "hatch>=1.17.0",
-    "hatchling>=1.30.1",
-    "mxdev[uv]>=5.4.0",
-    "packaging>=26.2",
-    "pyyaml>=6.0.2",
-    "requests>=2.32.3",
-    "semver>=3.0.4",
-    "tomlkit>=0.15.0",
-    "towncrier>=25.8.0",
-    "typer==0.26.5",
+    "dynaconf>=3.3.5",
+    "gitpython>=3.2.1",
+    "hatch>=1.18.2",
+    "hatchling>=1.33.0",
+    "mxdev[uv]>=5.4.1",
+    "packaging>=26.4",
+    "pyyaml>=6.0.4",
+    "requests>=2.34.2",
+    "semver>=3.2.0",
+    "tomlkit>=0.15.3",
+    "towncrier>=26.9.0",
+    "typer==0.29.3",
     "zest.pocompile>=2.0.0",
 ]
 
@@ -125,7 +124,7 @@ name = "Tests"
 showcontent = true
 
 [tool.ruff]
-target-version = "py310"
+target-version = "py311"
 line-length = 88
 fix = true
 lint.select = [
