@@ -1,0 +1,1 @@
+Upgrade dependencies: dynaconf 3.3.5, GitPython 3.2.1, hatch 1.18.2, hatchling 1.33.0, mxdev 5.4.1, packaging 26.4, PyYAML 6.0.4, requests 2.34.2, semver 3.2.0, tomlkit 0.15.3, towncrier 26.9.0 and typer 0.29.3. @ericof
