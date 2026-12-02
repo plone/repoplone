@@ -131,28 +131,22 @@ def test_settings_from_subdirectory(
         [
             "repository_toml/deprecated_100.toml",
             4,
-            (
-                "Setting repository.managed_by_uv is deprecated and will be removed"
-                " in version 1.0.0"
-            ),
+            f"Setting repository.managed_by_uv {settings.DEPRECATION_HINT}",
         ],
         [
             "repository_toml/deprecated_100.toml",
             4,
-            "Setting backend.path is deprecated and will be removed in version 1.0.0",
+            f"Setting backend.path {settings.DEPRECATION_HINT}",
         ],
         [
             "repository_toml/deprecated_100.toml",
             4,
-            "Setting frontend.path is deprecated and will be removed in version 1.0.0",
+            f"Setting frontend.path {settings.DEPRECATION_HINT}",
         ],
         [
             "repository_toml/old-compose.toml",
             1,
-            (
-                "Setting repository.compose as `str` is deprecated and will be "
-                "removed in version 1.0.0"
-            ),
+            f"Setting repository.compose as `str` {settings.DEPRECATION_HINT}",
         ],
         ["repository_toml/updated.toml", 0, ""],
     ],

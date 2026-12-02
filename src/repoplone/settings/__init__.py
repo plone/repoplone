@@ -16,22 +16,23 @@ import warnings
 DEPRECATIONS: dict[str, dict] = {
     "repository.managed_by_uv": {
         "path": ("REPOSITORY", "managed_by_uv"),
-        "version": "1.0.0",
     },
     "backend.path": {
         "path": ("BACKEND", "path"),
-        "version": "1.0.0",
     },
     "frontend.path": {
         "path": ("FRONTEND", "path"),
-        "version": "1.0.0",
     },
     "repository.compose": {
         "path": ("REPOSITORY", "compose"),
         "data_type": str,
-        "version": "1.0.0",
     },
 }
+
+DEPRECATION_HINT = (
+    "is deprecated and not supported in spec 2. "
+    "Run `repoplone settings migrate` to convert this file."
+)
 
 
 def _check_deprecations(raw_settings: LazySettings) -> list[str]:
@@ -44,17 +45,13 @@ def _check_deprecations(raw_settings: LazySettings) -> list[str]:
             value = value.get(item, None)
             if value is None:
                 break
-        version = info["version"]
         data_type = info.get("data_type")
         if data_type and isinstance(value, data_type):
             deprecations.append(
-                f"Setting {key} as `{data_type.__name__}` is deprecated "
-                f"and will be removed in version {version}"
+                f"Setting {key} as `{data_type.__name__}` {DEPRECATION_HINT}"
             )
         elif value and not data_type:
-            deprecations.append(
-                f"Setting {key} is deprecated and will be removed in version {version}"
-            )
+            deprecations.append(f"Setting {key} {DEPRECATION_HINT}")
     return deprecations
 
 
@@ -175,8 +172,8 @@ def _get_settings(cwd_path: Path) -> t.RepositorySettings:
     if not issues_url:
         issues_url = derive_issues_url(remote_origin)
     raw_release = repository.get("release", None)
-    if hasattr(raw_release, "to_dict"):
-        raw_release = raw_release.to_dict()
+    if isinstance(raw_release, dict):
+        raw_release = dict(raw_release)
     release_steps = build_release_steps(raw_release, spec_version)
     return t.RepositorySettings(
         name=name,
