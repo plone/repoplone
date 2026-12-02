@@ -703,8 +703,10 @@ RepoPlone describes itself in its own `repository.toml`: a single `python` packa
 
 ```shell
 uv run repoplone release --dry-run 2.0.0a0
-uv run repoplone release 2.0.0a0
+make release VERSION=2.0.0a0
 ```
+
+`make release` runs `uv run repoplone release $(VERSION)`. RepoPlone no longer uses zest.releaser.
 
 
 ## Support 📢
