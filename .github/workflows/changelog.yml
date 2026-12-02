@@ -11,6 +11,8 @@ env:
 
 jobs:
   changelog:
+    # Dependabot pull requests never carry a news fragment
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
