@@ -1,0 +1,1 @@
+RepoPlone 1.x is now maintained on the `1.x` branch, while `main` develops the next major release. The changelog check runs on pull requests to both, and the README documents the branch policy. @ericof
