@@ -622,6 +622,13 @@ You can create an issue in the issue tracker, or contact a maintainer.
 - [Issue Tracker](https://github.com/plone/repoplone/issues)
 - [Source Code](https://github.com/plone/repoplone/)
 
+### Branches
+
+- `main` is the development branch of the next major release. New features go there.
+- `1.x` maintains RepoPlone 1.x. Bug fixes go there, and are forward-ported to `main` when they apply.
+
+Open your pull request against the branch that matches the kind of change.
+
 ### Development requirements
 
 - [uv](https://docs.astral.sh/uv/)
