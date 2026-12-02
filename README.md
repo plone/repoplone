@@ -697,6 +697,15 @@ Run the checker with the following command.
 uv run mypy src
 ```
 
+### Release RepoPlone
+
+RepoPlone describes itself in its own `repository.toml`: a single `python` package at the repository root, with the last released version in `version.txt`. A maintainer can release it with RepoPlone:
+
+```shell
+uv run repoplone release --dry-run 2.0.0a0
+uv run repoplone release 2.0.0a0
+```
+
 
 ## Support 📢
 

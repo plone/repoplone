@@ -1,0 +1,17 @@
+# RepoPlone releases itself: a single Python package at the repository root.
+spec_version = "2"
+
+[repository]
+name = "repoplone"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+issues_url = "https://github.com/plone/repoplone/issues"
+
+[[package]]
+type = "python"
+name = "repoplone"
+path = "."
+code_path = "src/repoplone"
+changelog = "CHANGELOG.md"
+towncrier_settings = "pyproject.toml"
+publish = true
