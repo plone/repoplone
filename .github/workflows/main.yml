@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
         - name: Checkout
-          uses: actions/checkout@v6
+          uses: actions/checkout@v7
 
         - name: Install the latest version of uv
           uses: astral-sh/setup-uv@v7
@@ -74,7 +74,7 @@ jobs:
       PYTHON_VERSION: ${{ matrix.python-version }}
     steps:
         - name: Checkout
-          uses: actions/checkout@v6
+          uses: actions/checkout@v7
 
         - name: Install the latest version of uv
           uses: astral-sh/setup-uv@v7
@@ -96,7 +96,7 @@ jobs:
       - test
     steps:
         - name: Checkout
-          uses: actions/checkout@v6
+          uses: actions/checkout@v7
 
         - name: Install the latest version of uv
           uses: astral-sh/setup-uv@v7
@@ -105,7 +105,7 @@ jobs:
             enable-cache: false
 
         - name: Restore uv cache
-          uses: actions/cache@v4
+          uses: actions/cache@v6
           with:
             path: /tmp/.uv-cache
             key: uv-${{ runner.os }}-${{ env.python-version }}-${{ hashFiles('uv.lock') }}
