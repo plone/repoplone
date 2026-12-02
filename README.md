@@ -389,6 +389,35 @@ base package to the branch through a `[tool.uv.sources]` entry instead of a
 version specifier. The base package must declare repository information to be
 installable this way.
 
+## Upgrading from RepoPlone 1.x
+
+RepoPlone 2.0 introduces [specification 2](#repositorytoml-specification-2) of `repository.toml`. Specification 1, the format every RepoPlone 1.x repository uses, is still supported, so the upgrade happens in two independent steps.
+
+### Step 1: upgrade RepoPlone
+
+Install RepoPlone 2.0 and keep your `repository.toml` as it is. A file without a `spec_version` key is read as specification 1 and behaves exactly as it did in 1.x: same release steps, same changelog headings, same `versions current` labels.
+
+If the file still uses `repository.managed_by_uv`, `backend.path`, `frontend.path`, or a string `repository.compose`, RepoPlone warns that the setting is deprecated and not supported in specification 2. The warnings don't block anything; they list what the migration will change.
+
+### Step 2: migrate to specification 2
+
+When you are ready, preview the conversion, then apply it:
+
+```shell
+uvx repoplone settings migrate --dry-run
+uvx repoplone settings migrate
+uvx repoplone settings sanity-check
+```
+
+See [Migrating from specification 1](#migrating-from-specification-1) for everything the command changes. Before committing the result, review the following:
+
+- **Release step ids.** A specification 2 file accepts only `release_python` and `release_node`. The command renames them in `[repository.release]`. Update any script or CI job that passes `--start-step release_backend` or `release_frontend` too. `--start-step` still accepts the old ids, but the new ones are the names to use from now on.
+- **Changelog headings.** Package sections in the repository changelog are titled with the package name instead of `Backend` / `Frontend`. Add `section = "Backend"` or `section = "Frontend"` to a `[[package]]` entry to keep the old heading.
+- **Comments.** A comment placed between the end of `[frontend.package]` and the next table may be dropped. The command reports each one so you can restore it.
+- **Project release hooks.** `settings.backend` and `settings.frontend` still return the primary package of the `python` and `node` families, so existing `local_step` hooks keep working.
+
+After the migration, you can declare more packages with additional `[[package]]` entries.
+
 ## `repository.toml` Specification 1
 
 This section outlines the format and available options for a specification 1 `repository.toml` — a file with no `spec_version` key. Each section is detailed below, along with the available options and their default values.
