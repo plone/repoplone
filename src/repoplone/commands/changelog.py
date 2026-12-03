@@ -26,6 +26,8 @@ def preview(ctx: typer.Context):
         settings, draft=True, version=original_version
     )
     dutils.print(f"{'=' * 50}\n{new_entries}\n{'=' * 50}")
+    # A release would skip these copies: say so now.
+    chgutils.warn_missing_component_changelogs(settings)
 
 
 #: How the tables show an area: a fragment is required or added (yes), not
@@ -62,11 +64,20 @@ def _summary(report: news_utils.NewsReport, data: dict) -> list[str]:
     return lines
 
 
+#: Keys of an area that list files: left out of the GitHub outputs, which
+#: have size limits, and kept in --json.
+FILE_LISTS = ("changes", "fragments")
+
+
 def _github_outputs(report: news_utils.NewsReport, data: dict) -> list[str]:
     compact = (",", ":")
+    areas = [
+        {key: value for key, value in area.items() if key not in FILE_LISTS}
+        for area in data["areas"]
+    ]
     return [
         f"missing={json.dumps(data['missing'], separators=compact)}",
-        f"areas={json.dumps(data['areas'], separators=compact)}",
+        f"areas={json.dumps(areas, separators=compact)}",
         f"summary<<{GITHUB_SUMMARY_DELIMITER}",
         *_summary(report, data),
         GITHUB_SUMMARY_DELIMITER,
@@ -78,9 +89,11 @@ def _print_table(report: news_utils.NewsReport, data: dict) -> None:
         [area["name"], area["path"], _requires(area), _has(area)]
         for area in data["areas"]
     ]
-    cols = [
-        {"header": "Area"},
-        {"header": "Path"},
+    cols: list[dict] = [
+        # Fold long names, such as scoped npm packages, instead of cutting
+        # them; paths keep their width, as a path broken mid-word misleads.
+        {"header": "Area", "overflow": "fold"},
+        {"header": "Path", "no_wrap": True},
         {"header": "Requires a fragment", "justify": "center"},
         {"header": "Has a fragment", "justify": "center"},
     ]
@@ -88,8 +101,10 @@ def _print_table(report: news_utils.NewsReport, data: dict) -> None:
         dutils.table(f"News fragments (compared with {report.base})", cols, rows)
     )
     if report.missing:
-        names = ", ".join(area.name for area in report.missing)
-        dutils.print(f"[bold red]Missing a news fragment:[/bold red] {names}")
+        dutils.print("[bold red]Missing a news fragment:[/bold red]")
+        for area in data["areas"]:
+            if area["missing"]:
+                dutils.print(f"- {area['name']}: add one to {area['news_folder']}/")
     else:
         dutils.print("Every area that changed has a news fragment.")
 

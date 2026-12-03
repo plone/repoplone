@@ -32,9 +32,43 @@ def _serialize_dict(data: dict) -> dict:
     return data
 
 
+#: Package keys that only have an effect without ``[[component]]`` tables.
+_IMPLICIT_ONLY_PACKAGE_KEYS = ("primary", "base_package")
+
+
+def _explicit_package(settings: t.RepositorySettings, package: t.Package) -> dict:
+    """Return a package as dumped by a file that declares components.
+
+    ``primary`` and ``base_package`` have no effect there: the base package
+    comes from the component. Membership is listed on the package instead.
+
+    :param settings: Repository settings.
+    :param package: The package to dump.
+    :returns: The package as a dictionary.
+    """
+    entry = asdict(package)
+    for key in _IMPLICIT_ONLY_PACKAGE_KEYS:
+        entry.pop(key, None)
+    entry["components"] = [
+        component.name for component in settings.components_of(package.name)
+    ]
+    return entry
+
+
 def settings_to_dict(settings: t.RepositorySettings) -> dict[str, Any]:
-    """Recursevely convert the settings object to a dictionary."""
+    """Recursevely convert the settings object to a dictionary.
+
+    In a file with ``[[component]]`` tables, each package lists its components
+    and drops the keys that no longer apply to it.
+
+    :param settings: Repository settings.
+    :returns: The settings as a dictionary.
+    """
     data = asdict(settings)
+    if settings.explicit_components:
+        data["packages"] = [
+            _explicit_package(settings, package) for package in settings.packages
+        ]
     return _serialize_dict(data)
 
 

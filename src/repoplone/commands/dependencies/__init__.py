@@ -89,6 +89,11 @@ def _title(component: t.Component) -> str:
     return component.name.title()
 
 
+#: Latest-version cell for a python component that uv does not manage: its
+#: base package is not looked up on the registry.
+NOT_MANAGED_BY_UV = "not managed by uv"
+
+
 @app.command()
 def info(ctx: typer.Context):
     """Report the base packages in use."""
@@ -123,7 +128,17 @@ def check(ctx: typer.Context):
         if not component.base_package:
             continue
         check_func, _ = UPGRADE_FUNC[component.family]
-        versions = check_func(settings, component)
+        try:
+            versions = check_func(settings, component)
+        except RuntimeError:
+            # Not managed by uv: report the version in use and keep going.
+            rows.append([
+                _title(component),
+                component.base_package,
+                component.base_package_version or "-",
+                NOT_MANAGED_BY_UV,
+            ])
+            continue
         rows.append([_title(component), *versions])
     table = dutils.table(title, cols, rows)
     dutils.print(table)
