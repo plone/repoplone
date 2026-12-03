@@ -41,7 +41,7 @@ dependencies = [
 ]
 
 [project.urls]
-Documentation = "https://github.com/plone/repoplone#readme"
+Documentation = "https://plone.github.io/repoplone/"
 Issues = "https://github.com/plone/repoplone/issues"
 Source = "https://github.com/plone/repoplone"
 
