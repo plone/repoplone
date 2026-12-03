@@ -1,0 +1,27 @@
+# Header comment: this file is maintained by the team.
+
+[build-system]
+requires = ["setuptools>=70"]  # build backend
+
+[project]
+name = "demo"
+version = "0.0.0"
+dependencies = [
+    "Products.CMFPlone==6.1.0",  # pinned for the site
+    # keep the add-on on the same release line
+    "plone.api>=2.0",
+]
+classifiers = [
+    "Framework :: Plone :: 6.0",
+    # the Python versions the tests cover
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Development Status :: 4 - Beta",  # kept by hand
+]
+
+[tool.uv]
+constraint-dependencies = [
+    "Zope==5.9",  # pinned by the Plone release
+    # separator
+    "plone.restapi==9.0.0",
+]
