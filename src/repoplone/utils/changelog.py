@@ -146,7 +146,29 @@ def update_backend_changelog(
     )
     if draft:
         result = _cleanup_draft(result, True)
+    else:
+        _copy_to_components(settings, package)
     return result
+
+
+def _copy_to_components(settings: t.RepositorySettings, package: t.Package) -> None:
+    """Copy a package changelog over the changelog of the components it feeds.
+
+    A component names the package that feeds its ``CHANGELOG.md`` with
+    ``changelog_package``. The implicit frontend is fed by the primary node
+    package, as the frontend-wide changelog always was; a component without
+    one gets no copy, and neither does a component without a changelog file.
+
+    :param settings: Repository settings.
+    :param package: The package whose changelog was just written.
+    """
+    package_changelog = Path(package.path) / "CHANGELOG.md"
+    for component in settings.components:
+        if component.changelog_package != package.name:
+            continue
+        component_changelog = Path(component.path) / "CHANGELOG.md"
+        if component_changelog.exists():
+            component_changelog.write_text(package_changelog.read_text())
 
 
 def update_frontend_changelog(
@@ -158,7 +180,7 @@ def update_frontend_changelog(
     """Build the changelog of one frontend package.
 
     Outside of a draft, the package changelog is also copied over the
-    frontend-wide one.
+    changelog of every component whose ``changelog_package`` it is.
 
     :param settings: Repository settings.
     :param package: Frontend package to build the changelog for.
@@ -173,16 +195,8 @@ def update_frontend_changelog(
     )
     if draft:
         result = _cleanup_draft(result, True)
-    elif package.primary:
-        # Copy result to the frontend-wide changelog. Only the primary package
-        # does this: with several node packages the last one would win, and the
-        # file would report whichever ran last rather than the component.
-        package_path = package.path
-        package_changelog = Path(package_path) / "CHANGELOG.md"
-        frontend_path = utils.frontend_root(settings.root_path, package_path)
-        frontend_changelog = Path(frontend_path) / "CHANGELOG.md"
-        if frontend_changelog.exists():
-            frontend_changelog.write_text(package_changelog.read_text())
+    else:
+        _copy_to_components(settings, package)
     return result
 
 

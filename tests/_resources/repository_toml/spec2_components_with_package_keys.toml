@@ -1,0 +1,21 @@
+# primary and base_package on a package have no effect with components.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[component]]
+name = "volto"
+type = "node-volto"
+path = "volto"
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-core"
+path = "packages/volto-core"
+changelog = "packages/volto-core/CHANGELOG.md"
+components = ["volto"]
+primary = true
+base_package = "@plone/volto"

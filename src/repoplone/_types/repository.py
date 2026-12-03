@@ -124,6 +124,46 @@ class FrontendPackage(Package):
 
 
 @dataclass
+class Component:
+    """A place where packages are installed and run: a development app.
+
+    A package is something that gets versioned and released; a component is
+    where it is developed. A component owns what belongs to the app rather
+    than to a single package: its base package and that package's version,
+    its lockfile, and the ``make <name>-install`` target that syncs it.
+
+    A file declares components with ``[[component]]`` tables. Without them,
+    repoplone derives *implicit* components named ``backend`` and
+    ``frontend`` from the primary package of each family, as it always has.
+    """
+
+    name: str
+    type: str
+    path: Path
+    base_package: str = ""
+    base_package_version: str = ""
+    volto_version: str = ""
+    packages: list[str] = field(default_factory=list)
+    changelog_package: str = ""
+    image_name: str = ""
+    watch_paths: list[str] = field(default_factory=list)
+    implicit: bool = False
+    managed_by_uv: bool = False
+    pyproject: Path | None = None
+    base_package_version_file: Path | None = None
+
+    @property
+    def family(self) -> str:
+        """Return the family this component belongs to, or an empty string."""
+        return PACKAGE_FAMILIES.get(self.type, "")
+
+    def sanity(self) -> bool:
+        # An implicit component is derived from its packages, which carry
+        # their own checks; only a declared path is the file's promise.
+        return self.implicit or self.path.exists()
+
+
+@dataclass
 class TowncrierSection:
     """Towncrier section."""
 
@@ -198,11 +238,62 @@ class RepositorySettings:
     issues_url: str = ""
     spec_version: int = 1
     packages: list[Package] = field(default_factory=list)
+    components: list[Component] = field(default_factory=list)
     _tmp_changelog: str = ""
 
     @property
     def path(self) -> Path:
         return self.root_path
+
+    @property
+    def explicit_components(self) -> bool:
+        """Whether the file declares its components with ``[[component]]``."""
+        return any(not component.implicit for component in self.components)
+
+    def component(self, name: str) -> Component | None:
+        """Return a component by name, ignoring case.
+
+        :param name: Component name.
+        :returns: The component, or ``None`` when no component has that name.
+        """
+        wanted = name.lower()
+        for component in self.components:
+            if component.name.lower() == wanted:
+                return component
+        return None
+
+    def components_for(self, family: str) -> list[Component]:
+        """Return every component of a family, in document order.
+
+        :param family: Family name, :data:`FAMILY_PYTHON` or :data:`FAMILY_NODE`.
+        :returns: The components of that family.
+        """
+        return [
+            component for component in self.components if component.family == family
+        ]
+
+    def components_of(self, package_name: str) -> list[Component]:
+        """Return the components a package is installed in.
+
+        :param package_name: Package name.
+        :returns: The components listing the package, in document order.
+        """
+        return [
+            component
+            for component in self.components
+            if package_name in component.packages
+        ]
+
+    def package(self, name: str) -> Package | None:
+        """Return a package by name.
+
+        :param name: Package name.
+        :returns: The package, or ``None`` when no package has that name.
+        """
+        for package in self.packages:
+            if package.name == name:
+                return package
+        return None
 
     def packages_for(self, family: str) -> list[Package]:
         """Return every package of a family, in document order.
@@ -231,6 +322,7 @@ class RepositorySettings:
             self.towncrier.sanity(),
             self.changelogs.sanity(),
             *[package.sanity() for package in self.packages],
+            *[component.sanity() for component in self.components],
         ]
         if not self.packages:
             # Spec 1 keeps checking the disabled placeholders.

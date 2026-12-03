@@ -1,0 +1,25 @@
+# A package that lists no component is released, but installed by none.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[component]]
+name = "backend"
+type = "python-plone"
+path = "backend"
+
+[[package]]
+type = "python-plone"
+name = "acme.core"
+path = "packages/acme-core"
+changelog = "packages/acme-core/CHANGELOG.md"
+components = ["backend"]
+
+[[package]]
+type = "python"
+name = "acme-tool"
+path = "packages/acme-tool"
+changelog = "packages/acme-tool/CHANGELOG.md"

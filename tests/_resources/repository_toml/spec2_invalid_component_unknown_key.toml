@@ -1,0 +1,20 @@
+# A typo in a component is an error.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[component]]
+name = "volto"
+type = "node-volto"
+path = "volto"
+base_pakage = "@plone/volto"
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-core"
+path = "packages/volto-core"
+changelog = "packages/volto-core/CHANGELOG.md"
+components = ["volto"]

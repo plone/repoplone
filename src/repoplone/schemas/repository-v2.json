@@ -16,11 +16,73 @@
       "type": "array",
       "items": { "$ref": "#/$defs/package" }
     },
+    "component": {
+      "description": "The apps the packages are developed in. Optional: without it, repoplone derives a backend and a frontend component from the primary package of each family.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/component" }
+    },
     "backend": false,
     "frontend": false
   },
   "additionalProperties": true,
   "$defs": {
+    "component": {
+      "type": "object",
+      "description": "A place where packages are installed and run: a development app with its own base package, lockfile and make <name>-install target.",
+      "required": ["name", "type", "path"],
+      "properties": {
+        "name": {
+          "description": "Component name. It is also the make target prefix (<name>-install) and the container image name suffix.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$"
+        },
+        "type": {
+          "description": "Kind of app, one of the package types. It decides the default base package and where its version is read from.",
+          "enum": ["python-plone", "python", "node-volto", "node-aurora", "node"]
+        },
+        "path": {
+          "description": "Path to the app, relative to the repository root.",
+          "type": "string",
+          "minLength": 1
+        },
+        "base_package": {
+          "description": "Package the app builds on. Defaults to Products.CMFPlone, @plone/volto or @plone/aurora by type.",
+          "type": "string",
+          "minLength": 1
+        },
+        "base_package_version_file": {
+          "description": "File holding the base package version of a python app, relative to its path, used when pyproject.toml does not pin it. Defaults to version.txt.",
+          "type": "string",
+          "minLength": 1
+        },
+        "changelog_package": {
+          "description": "Package whose changelog is copied over the app's CHANGELOG.md on release. No copy when unset.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "Only an app built on an ecosystem has a base package.",
+          "if": {
+            "required": ["type"],
+            "properties": { "type": { "enum": ["python", "node"] } }
+          },
+          "then": { "not": { "required": ["base_package"] } }
+        },
+        {
+          "$comment": "Only a python app reads its base package version from a file.",
+          "if": {
+            "required": ["type"],
+            "properties": {
+              "type": { "enum": ["node-volto", "node-aurora", "node"] }
+            }
+          },
+          "then": { "not": { "required": ["base_package_version_file"] } }
+        }
+      ]
+    },
     "repository": {
       "type": "object",
       "description": "Repository-wide settings.",
@@ -196,6 +258,13 @@
         "code_path": {
           "description": "Path to the source code, relative to the package path.",
           "type": "string"
+        },
+        "components": {
+          "description": "Names of the [[component]] entries this package is installed in. A package without it is released but installed by no component.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "uniqueItems": true
         },
         "publish": {
           "description": "Whether to publish this package to its registry.",

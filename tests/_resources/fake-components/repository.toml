@@ -1,0 +1,62 @@
+# An add-on monorepo with one development app per stack, and every published
+# package under packages/. videos-core is shared by both frontend apps.
+spec_version = "2"
+
+[repository]
+name = "fake-components"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+container_images_prefix = "ghcr.io/organization/fake-components"
+compose = ["docker-compose.yml"]
+
+[repository.towncrier]
+
+[[component]]
+name = "backend"
+type = "python-plone"
+path = "backend"
+
+[[component]]
+name = "volto"
+type = "node-volto"
+path = "volto"
+changelog_package = "@acme/volto-videos"
+
+[[component]]
+name = "aurora"
+type = "node-aurora"
+path = "aurora"
+changelog_package = "@acme/aurora-videos"
+
+[[package]]
+type = "python-plone"
+name = "acme.videos"
+path = "packages/acme-videos"
+code_path = "src/acme/videos"
+changelog = "packages/acme-videos/CHANGELOG.md"
+components = ["backend"]
+publish = false
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-videos"
+path = "packages/volto-videos"
+changelog = "packages/volto-videos/CHANGELOG.md"
+components = ["volto"]
+publish = false
+
+[[package]]
+type = "node-aurora"
+name = "@acme/aurora-videos"
+path = "packages/aurora-videos"
+changelog = "packages/aurora-videos/CHANGELOG.md"
+components = ["aurora"]
+publish = false
+
+[[package]]
+type = "node"
+name = "@acme/videos-core"
+path = "packages/videos-core"
+changelog = "packages/videos-core/CHANGELOG.md"
+components = ["volto", "aurora"]
+publish = false

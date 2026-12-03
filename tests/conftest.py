@@ -185,6 +185,26 @@ def test_root_package_project(monkeypatch, tmp_path) -> Path:
 
 
 @pytest.fixture
+def test_components_project(monkeypatch, tmp_path) -> Path:
+    """A spec 2 project declaring backend, volto and aurora components."""
+    src = RESOURCES / "fake-components"
+    dst = tmp_path / "fake-components"
+    shutil.copytree(src, dst)
+    monkeypatch.chdir(dst)
+    return dst
+
+
+@pytest.fixture
+def test_frontend_root_package_project(monkeypatch, tmp_path) -> Path:
+    """A spec 2 frontend-only project whose Volto add-on is the repository."""
+    src = RESOURCES / "fake-frontend-root-package"
+    dst = tmp_path / "fake-frontend-root-package"
+    shutil.copytree(src, dst)
+    monkeypatch.chdir(dst)
+    return dst
+
+
+@pytest.fixture
 def bust_path_cache():
     from repoplone.utils import _path
 

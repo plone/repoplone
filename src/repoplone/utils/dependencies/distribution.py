@@ -29,9 +29,43 @@ DISTRIBUTION_FILENAME = "distribution.json"
 NPM_REGISTRY = "https://registry.npmjs.org"
 
 
-def _frontend_root(settings: t.RepositorySettings) -> Path:
-    """Return the frontend root path of the primary frontend package."""
+def _frontend_root(
+    settings: t.RepositorySettings, component: t.Component | None = None
+) -> Path:
+    """Return the workspace root of a node component.
+
+    :param settings: Repository settings.
+    :param component: The component; the primary frontend package's workspace
+        when unset.
+    :returns: The workspace root.
+    """
+    if component is not None:
+        return component.path
     return _resolve_frontend_root(settings.root_path, settings.frontend.path)
+
+
+def _package_workspace(settings: t.RepositorySettings, package: t.Package) -> Path:
+    """Return the workspace a node package is developed in.
+
+    A package listed by declared components uses the first ``node-volto`` one,
+    which is where ``mrs.developer.json`` lives, or else its first component.
+    Otherwise the workspace is derived from the package path.
+
+    :param settings: Repository settings.
+    :param package: A node package.
+    :returns: The workspace root.
+    """
+    components = [
+        component
+        for component in settings.components_of(package.name)
+        if not component.implicit
+    ]
+    for component in components:
+        if component.type == "node-volto":
+            return component.path
+    if components:
+        return components[0].path
+    return _resolve_frontend_root(settings.root_path, package.path)
 
 
 def fetch_distribution_metadata(
@@ -75,7 +109,7 @@ def stamp_volto_version(settings: t.RepositorySettings, package: t.Package) -> s
     """
     from repoplone.utils.dependencies import frontend as frontend_utils
 
-    frontend_root = _resolve_frontend_root(settings.root_path, package.path)
+    frontend_root = _package_workspace(settings, package)
     volto_version = frontend_utils.get_core_tag(frontend_root)
     if not volto_version:
         raise ValueError("Missing mrs.developer.json @plone/volto core tag")
@@ -95,7 +129,11 @@ def write_distribution_file(frontend_root: Path, data: dict) -> Path:
     return path
 
 
-def sync_distribution(settings: t.RepositorySettings, version: str) -> bool:
+def sync_distribution(
+    settings: t.RepositorySettings,
+    version: str,
+    component: t.Component | None = None,
+) -> bool:
     """Refresh the distribution enforcement data for ``version``.
 
     A Volto distribution is identified by the custom ``volto_version`` field it
@@ -106,15 +144,20 @@ def sync_distribution(settings: t.RepositorySettings, version: str) -> bool:
 
     Returns True when the project is a distribution and the data was synced,
     False when the base package is not a distribution (nothing to enforce).
+
+    :param settings: Repository settings.
+    :param version: Version of the base package.
+    :param component: The node component; the primary frontend when unset.
+    :returns: Whether the distribution data was synced.
     """
     from repoplone.utils.dependencies import frontend as frontend_utils
 
-    package_name = settings.frontend.base_package
+    package_name = (component or settings.frontend).base_package
     dependencies, volto_version = fetch_distribution_metadata(package_name, version)
     if not volto_version:
         # Not a Volto distribution: nothing to enforce.
         return False
-    frontend_root = _frontend_root(settings)
+    frontend_root = _frontend_root(settings, component)
     data = {
         "name": package_name,
         "version": version,

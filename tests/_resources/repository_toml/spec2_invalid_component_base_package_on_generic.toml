@@ -1,0 +1,20 @@
+# A generic node app builds on no ecosystem.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[component]]
+name = "volto"
+type = "node"
+path = "volto"
+base_package = "@plone/volto"
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-core"
+path = "packages/volto-core"
+changelog = "packages/volto-core/CHANGELOG.md"
+components = ["volto"]

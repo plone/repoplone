@@ -1,0 +1,8 @@
+{
+  "name": "@acme/aurora-videos",
+  "version": "1.0.0",
+  "description": "Fake package @acme/aurora-videos",
+  "dependencies": {
+    "@plone/aurora": "catalog:"
+  }
+}

@@ -16,11 +16,13 @@ ROOT = Path("/repo")
         # Deeper nesting keeps walking two levels up.
         ["/repo/frontend/packages/scope/addon", "/repo/frontend/packages"],
         # A package directly under frontend/ would walk up to the repository
-        # root, and one at the root itself would walk out of the repository.
-        # Both fall back to the conventional frontend/ directory.
+        # root, and frontend/ itself would walk out of the repository. Both
+        # fall back to the conventional frontend/ directory.
         ["/repo/frontend/addon", "/repo/frontend"],
         ["/repo/frontend", "/repo/frontend"],
-        ["/repo", "/repo/frontend"],
+        # A package that *is* the repository keeps its workspace files next to
+        # its own: a frontend-only repository with path = ".".
+        ["/repo", "/repo"],
     ],
 )
 def test_frontend_root(package_path: str, expected: str):

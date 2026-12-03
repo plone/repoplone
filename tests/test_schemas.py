@@ -252,9 +252,10 @@ def test_shipped_spec1_schema_matches_pytest_jsonschema():
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "repository-v2 dropped the node-aurora base_package requirement and "
+        "repository-v2 dropped the node-aurora base_package requirement, "
         "replaced towncrier_settings, section and the repository-level "
-        "repositoryTowncrier definition with a shared towncrier table. "
+        "repositoryTowncrier definition with a shared towncrier table, and "
+        "added [[component]] tables. "
         "pytest-jsonschema 1.1.0 still ships the older copy. When a release "
         "carries the change this XPASSes and fails strictly -- remove the "
         "marker then."
@@ -316,8 +317,8 @@ def test_spec2_schemas_differ_only_in_the_known_way():
 
     The plain equality check above is expected to fail until pytest-jsonschema
     ships the update; without this, any *other* edit to one copy would hide
-    behind that expected failure. Two changes are pending upstream: the
-    node-aurora base_package branch, and the towncrier table.
+    behind that expected failure. Three changes are pending upstream: the
+    node-aurora base_package branch, the towncrier table and components.
     """
     ours = copy.deepcopy(schemas.load(schemas.SPEC_SCHEMAS[2]))
     theirs = copy.deepcopy(plugin_schemas.load(schemas.SPEC_SCHEMAS[2]))
@@ -358,6 +359,14 @@ def test_spec2_schemas_differ_only_in_the_known_way():
         "settings",
         "section",
     }
+
+    # 3. Components: a top-level array, its definition, and the package key
+    # linking a package to them. Upstream has none of the three.
+    assert ours["properties"].pop("component")["items"] == {"$ref": "#/$defs/component"}
+    assert ours["$defs"].pop("component")["required"] == ["name", "type", "path"]
+    assert ours_package["properties"].pop("components")["type"] == "array"
+    assert "component" not in theirs["properties"]
+    assert "component" not in theirs["$defs"]
 
     # Everything else is identical, key order included.
     assert ours == theirs

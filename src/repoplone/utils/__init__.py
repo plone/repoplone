@@ -207,6 +207,7 @@ def _build_backend_package(
     package_settings: DynaBox,
     package_type: str = "python-plone",
     spec_version: int = 1,
+    read_base_versions: bool = True,
 ) -> t.BackendPackage:
     """Build a package of the python family from one raw package table.
 
@@ -214,6 +215,9 @@ def _build_backend_package(
     :param package_settings: Raw ``package`` table read from ``repository.toml``.
     :param package_type: Canonical package type.
     :param spec_version: Spec version of the file.
+    :param read_base_versions: Whether to read the base package version from
+        the package. A file with ``[[component]]`` tables reads it from the
+        component instead.
     :returns: The package.
     """
     version_func = versions.get_backend_version
@@ -236,13 +240,15 @@ def _build_backend_package(
         package_info["plone_versions"] = _get_plone_versions(
             package_settings, pyproject_data
         )
-        base_package_version = pyproject_utils.current_base_package(
-            pyproject_toml,
-            package_info["base_package"],
-        )
-        if not base_package_version and version_txt.exists():
-            # Get the version from the `version.txt` file as a fallback
-            base_package_version = version_txt.read_text().strip()
+        base_package_version: str | None = ""
+        if read_base_versions:
+            base_package_version = pyproject_utils.current_base_package(
+                pyproject_toml,
+                package_info["base_package"],
+            )
+            if not base_package_version and version_txt.exists():
+                # Get the version from the `version.txt` file as a fallback
+                base_package_version = version_txt.read_text().strip()
         package_info["base_package_version"] = base_package_version
     else:
         package_info["managed_by_uv"] = False
@@ -264,6 +270,7 @@ def _build_frontend_package(
     package_settings: DynaBox,
     package_type: str = "node-volto",
     spec_version: int = 1,
+    read_base_versions: bool = True,
 ) -> t.FrontendPackage:
     """Build a package of the node family from one raw package table.
 
@@ -271,13 +278,16 @@ def _build_frontend_package(
     :param package_settings: Raw ``package`` table read from ``repository.toml``.
     :param package_type: Canonical package type.
     :param spec_version: Spec version of the file.
+    :param read_base_versions: Whether to read the base package and Volto
+        versions from the package's workspace. A file with ``[[component]]``
+        tables reads them from the component instead.
     :returns: The package.
     """
     version_func = versions.get_frontend_version
     package_info = _get_package_info(
         root_path, package_settings, package_type, version_func, spec_version
     )
-    if package_info["enabled"]:
+    if package_info["enabled"] and read_base_versions:
         path = frontend_root(root_path, package_info["path"])
         package_info["base_package_version"] = frontend_utils.package_version(
             path,
@@ -308,7 +318,10 @@ PACKAGE_BUILDERS: dict[str, Callable] = {
 
 
 def build_package(
-    root_path: Path, package_settings: DynaBox, package_type: str
+    root_path: Path,
+    package_settings: DynaBox,
+    package_type: str,
+    read_base_versions: bool = True,
 ) -> t.Package:
     """Build a package of any type from one raw ``[[package]]`` table.
 
@@ -317,8 +330,16 @@ def build_package(
     :param root_path: Repository root.
     :param package_settings: Raw ``[[package]]`` entry.
     :param package_type: Canonical package type.
+    :param read_base_versions: Whether the package reads its own base package
+        version; ``False`` when the file declares components.
     :returns: The package.
     """
     family = t.PACKAGE_FAMILIES[package_type]
     builder = PACKAGE_BUILDERS[family]
-    return builder(root_path, package_settings, package_type, spec_version=2)
+    return builder(
+        root_path,
+        package_settings,
+        package_type,
+        spec_version=2,
+        read_base_versions=read_base_versions,
+    )

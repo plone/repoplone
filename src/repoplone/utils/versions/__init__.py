@@ -181,24 +181,13 @@ def report_deps_versions(settings: t.RepositorySettings) -> dict:
         "sections": sections,
     }
     rows = []
-    if settings.backend.enabled:
-        rows.append((
-            "Backend",
-            settings.backend.base_package,
-            settings.backend.base_package_version,
-        ))
-    if settings.frontend.enabled:
-        rows.append((
-            "Frontend",
-            settings.frontend.base_package,
-            settings.frontend.base_package_version,
-        ))
-        if settings.frontend.base_package != "@plone/volto":
-            rows.append((
-                "Frontend",
-                "@plone/volto",
-                settings.frontend.volto_version,
-            ))
+    # One row per component. A Volto component built on a distribution also
+    # reports the Volto core it uses; no other component has one.
+    for component in settings.components:
+        title = component.name.title()
+        rows.append((title, component.base_package, component.base_package_version))
+        if component.type == "node-volto" and component.base_package != "@plone/volto":
+            rows.append((title, "@plone/volto", component.volto_version))
 
     for title, package, version in rows:
         sections.append({

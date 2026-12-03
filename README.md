@@ -301,6 +301,8 @@ uvx repoplone settings release-steps --json   # machine-readable
 
 The following commands are available exclusively for projects managed by UV and with a base_package set in the `[backend.package]` section of repository.toml.
 
+`deps info` and `deps check` report every [component](#components). `deps upgrade`, `deps sync` and `deps constraints` take a component name: `backend` and `frontend`, or the names a file declares with `[[component]]`. `deps sync` with no name, or with `all`, runs `make <component>-install` for every component.
+
 #### Report the base package
 To check which is the current base package, run:
 
@@ -561,6 +563,8 @@ Mark it with `primary = true`. When a family marks none, the first one in the fi
 
 `settings.backend` and `settings.frontend` still answer, with the primary package of the `python` and `node` families, so project release hooks keep working.
 
+A file that declares [components](#components) has no use for `primary`: the base package belongs to the component.
+
 ### Per-package options
 
 | Option               | Description                                                                 |
@@ -574,6 +578,7 @@ Mark it with `primary = true`. When a family marks none, the first one in the fi
 | `publish`            | Whether to publish this package to its registry.                             |
 | `primary`            | Marks the primary package of its family.                                     |
 | `base_package`       | Package this one builds on. Only meaningful on a family's primary package.   |
+| `components`         | Names of the [components](#components) this package is installed in.         |
 
 ### The `towncrier` table
 
@@ -629,6 +634,74 @@ section = "Backend"
 
 A misspelled key, an empty value, or `enabled` in `[repository.towncrier]` is an error rather than a silent fall back to the default.
 
+### Components
+
+A **component** is an app the repository's packages are developed and installed in: a Plone backend, a Volto site, a Seven or Aurora site. Commands that work on an app's dependencies — `deps`, `versions dependencies`, the frontend-wide changelog, `settings github-outputs` — work per component.
+
+A file that declares no components gets two, derived from the primary packages as before: `backend`, at the primary Python package's path, and `frontend`, at the workspace root of the primary Node package. Nothing changes for such a file.
+
+To develop the same packages in several apps — one Volto site and one Aurora site, say — declare them with a `[[component]]` array, and say which components each package belongs to:
+
+```toml
+[[component]]
+name = "backend"
+type = "python-plone"
+path = "backend"
+
+[[component]]
+name = "volto"
+type = "node-volto"
+path = "volto"
+changelog_package = "@acme/volto-videos"
+
+[[component]]
+name = "aurora"
+type = "node-aurora"
+path = "aurora"
+
+[[package]]
+type = "node"
+name = "@acme/videos-core"
+path = "packages/videos-core"
+components = ["volto", "aurora"]
+```
+
+| Option                      | Description                                                                                  |
+|-----------------------------|----------------------------------------------------------------------------------------------|
+| `name`                      | **Required.** Lowercase letters, digits, `-`, `_` and `.`. It names the `make <name>-install` target and the `<prefix>-<name>` container image. |
+| `type`                      | **Required.** One of the package types. It decides the family and the default `base_package`. |
+| `path`                      | **Required.** The app's root, relative to the repository root.                                |
+| `base_package`              | Package the app builds on. Defaults by type, as for packages; not allowed on `python` and `node`. |
+| `base_package_version_file` | Python components only: file holding the base package version when `pyproject.toml` does not pin it. Defaults to `version.txt`. |
+| `changelog_package`         | A package of this component whose changelog is copied to `<path>/CHANGELOG.md` on release.    |
+
+Where each type reads its base package version:
+
+- `python-plone`: the pin in `<path>/pyproject.toml`, else `base_package_version_file`.
+- `node-volto`: for `@plone/volto`, the checkout tag in `<path>/mrs.developer.json`; for a distribution, `<path>/pnpm-lock.yaml`, else `mrs.developer.json`.
+- `node-aurora`: `configDependencies` in `<path>/pnpm-workspace.yaml`, else the first document of `<path>/pnpm-lock.yaml`.
+
+With `[[component]]` tables, a package's `components` list is optional: a package that lists none is released, but installed by no app. A package's `primary` and `base_package` have no effect, and RepoPlone warns about them; the base package belongs to the component. `settings.backend` and `settings.frontend` still answer, reporting the base package versions of the component named `backend` (else the first Python one) and `frontend` (else the first `node-volto` one).
+
+`repoplone settings migrate --components` writes the derived components of a file out as `[[component]]` tables.
+
+#### GitHub Actions outputs
+
+```shell
+uvx repoplone settings github-outputs >> "$GITHUB_OUTPUT"
+```
+
+prints the step outputs a CI workflow builds its jobs from:
+
+| Output                       | Value                                                                          |
+|------------------------------|--------------------------------------------------------------------------------|
+| `components`                 | JSON list of the components: name, type, path, base package and versions, image name, packages, watch paths. |
+| `packages`                   | JSON list of the packages, each with the components it belongs to.              |
+| `image-name-prefix`          | `[repository] container_images_prefix`.                                         |
+| `<component>-version`        | The component's base package version.                                           |
+| `<component>-volto-version`  | The Volto core version, for `node-volto` components.                            |
+| `paths-filter`               | A [`dorny/paths-filter`](https://github.com/dorny/paths-filter) filter with one entry per component, covering its path and the paths of its packages. |
+
 ### What changed from specification 1
 
 | Specification 1                                    | Specification 2                                        |
@@ -667,6 +740,8 @@ The command rewrites `repository.toml` in place, preserving comments and formatt
 - leaves tables it does not own, such as `[cookieplone]`, alone
 
 Every change is reported. Use `--dry-run` to print the result without writing it, and `--path` to migrate a file other than the detected one.
+
+With `--components`, the command also writes the `backend` and `frontend` components RepoPlone derives for the file out as `[[component]]` tables, and adds a `components` list to each package. It works on a specification 2 file too, and refuses a file that already declares components.
 
 The command does **not** add `towncrier.section` options to keep the old `Backend` / `Frontend` changelog headings — migrating is the deliberate moment those become package names. It says so, and adding `towncrier.section = "Backend"` to a package restores the old heading.
 

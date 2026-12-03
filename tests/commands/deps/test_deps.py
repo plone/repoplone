@@ -161,13 +161,13 @@ def test_deps_upgrade_value_error(
     """A ValueError raised while upgrading is reported without a traceback."""
     from repoplone.commands import dependencies as deps_cmd
 
-    def check(settings):
+    def check(settings, component=None):
         return ("@kitconcept/volto-intranet", "1.0.0-alpha.17", "1.0.0-beta.1")
 
-    def upgrade(settings, version):
+    def upgrade(settings, component, version):
         raise ValueError(f"{version} is not valid SemVer string")
 
-    monkeypatch.setitem(deps_cmd.UPGRADE_FUNC, "frontend", (check, upgrade))
+    monkeypatch.setitem(deps_cmd.UPGRADE_FUNC, "node", (check, upgrade))
 
     result = runner.invoke(app, ["deps", "upgrade", "frontend", "1.0.0-beta.1"])
     assert result.exit_code == 1

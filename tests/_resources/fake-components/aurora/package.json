@@ -1,0 +1,10 @@
+{
+  "name": "fake-components-aurora",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@plone/aurora": "catalog:",
+    "@acme/aurora-videos": "workspace:*",
+    "@acme/videos-core": "workspace:*"
+  }
+}

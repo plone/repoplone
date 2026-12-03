@@ -1,0 +1,13 @@
+# A Volto add-on repository: the add-on is the repository itself.
+spec_version = "2"
+
+[repository]
+name = "fake-frontend-root-package"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-root"
+path = "."
+changelog = "CHANGELOG.md"

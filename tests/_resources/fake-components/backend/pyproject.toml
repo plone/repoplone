@@ -1,0 +1,10 @@
+[project]
+name = "fake-components-backend"
+version = "1.0.0"
+dependencies = [
+    "Products.CMFPlone",
+    "acme.videos",
+]
+
+[tool.uv]
+managed = true

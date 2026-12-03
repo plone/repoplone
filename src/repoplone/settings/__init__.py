@@ -5,11 +5,13 @@ from pathlib import Path
 from repoplone import _types as t
 from repoplone import utils
 from repoplone.release.config import build_release_steps
+from repoplone.utils import _components as components_utils
 from repoplone.utils import _git as git_utils
 from repoplone.utils._github import derive_issues_url
 from repoplone.utils._path import get_cwd_path
 from typing import Any
 
+import dataclasses
 import warnings
 
 
@@ -84,7 +86,10 @@ def _get_raw_settings(cwd_path: Path) -> tuple[LazySettings, int]:
 
 
 def _get_packages(
-    root_path: Path, raw_settings: LazySettings, spec_version: int
+    root_path: Path,
+    raw_settings: LazySettings,
+    spec_version: int,
+    component_tables: list | None = None,
 ) -> list[t.Package]:
     """Return every package declared in a file, in document order.
 
@@ -92,12 +97,20 @@ def _get_packages(
     into the same list: everything downstream then works the same for both
     specs.
 
+    In a file that declares components, the base package and the primary flag
+    belong to the components: packages read neither, and the first package of
+    each family stands in as primary for the changelog section ids.
+
     :param root_path: Repository root.
     :param raw_settings: Parsed settings.
     :param spec_version: Spec version the file selected.
+    :param component_tables: The raw ``[[component]]`` entries, if any.
     :returns: The enabled packages.
     """
     tables = spec.package_tables(raw_settings, spec_version)
+    explicit = bool(component_tables)
+    if spec_version == 2:
+        spec.check_components(component_tables or [], tables)
     packages: list[t.Package] = []
     declared_base_package: set[str] = set()
     if spec_version == 1:
@@ -107,15 +120,80 @@ def _get_packages(
     else:
         for position, table in enumerate(tables):
             package_type = spec.normalize_type(table.get("type", ""), position)
-            package = utils.build_package(root_path, table, package_type)
+            package = utils.build_package(
+                root_path, table, package_type, read_base_versions=not explicit
+            )
             if table.get("base_package", ""):
                 declared_base_package.add(package.name)
             packages.append(package)
+    if explicit:
+        spec.check_packages(packages, check_primaries=False)
+        for package in packages:
+            package.primary = False
+        spec.normalize_primaries(packages)
+        for warning in spec.component_warnings(tables):
+            warnings.warn(warning, UserWarning, 1)
+        return packages
     spec.check_packages(packages)
     spec.normalize_primaries(packages)
     for warning in spec.base_package_warnings(packages, declared_base_package):
         warnings.warn(warning, UserWarning, 1)
     return packages
+
+
+def _get_components(
+    root_path: Path,
+    raw_settings: LazySettings,
+    spec_version: int,
+    component_tables: list,
+    packages: list[t.Package],
+    backend: t.BackendPackage,
+    frontend: t.FrontendPackage,
+) -> list[t.Component]:
+    """Return the components of a repository, declared or implicit.
+
+    :param root_path: Repository root.
+    :param raw_settings: Parsed settings.
+    :param spec_version: Spec version the file selected.
+    :param component_tables: The raw ``[[component]]`` entries, if any.
+    :param packages: Every package of the file.
+    :param backend: The primary python package, or its placeholder.
+    :param frontend: The primary node package, or its placeholder.
+    :returns: The components, in document order.
+    """
+    prefix = raw_settings.repository.get("container_images_prefix", "") or ""
+    if component_tables:
+        tables = spec.package_tables(raw_settings, spec_version)
+        return components_utils.build_explicit(
+            root_path, component_tables, tables, packages, prefix
+        )
+    return components_utils.derive_implicit(
+        root_path, packages, backend, frontend, prefix
+    )
+
+
+def _with_component(package: Any, component: t.Component | None) -> Any:
+    """Return an alias package carrying its component's base package versions.
+
+    ``settings.backend`` and ``settings.frontend`` keep their package shape,
+    since project release hooks and CI read them. In a file with components,
+    the base package and its versions come from the component.
+
+    :param package: The family's primary package, or its placeholder.
+    :param component: The component the alias reports, if any.
+    :returns: The package, updated from the component.
+    """
+    if component is None or component.implicit:
+        return package
+    changes: dict[str, Any] = {
+        "base_package": component.base_package,
+        "base_package_version": component.base_package_version,
+    }
+    if isinstance(package, t.BackendPackage):
+        changes["managed_by_uv"] = component.managed_by_uv
+    if isinstance(package, t.FrontendPackage):
+        changes["volto_version"] = component.volto_version
+    return dataclasses.replace(package, **changes)
 
 
 def _family_primary(
@@ -159,10 +237,26 @@ def _get_settings(cwd_path: Path) -> t.RepositorySettings:
     version_format: str = repository.get("version_format", "semver")
     compose_path: list[Path] = _get_compose_path(root_path, raw_settings)
     repository_towncrier: dict | None = repository.get("towncrier", None)
-    packages = _get_packages(root_path, raw_settings, spec_version)
+    component_tables = spec.component_tables(raw_settings, spec_version)
+    packages = _get_packages(root_path, raw_settings, spec_version, component_tables)
     backend = _family_primary(root_path, raw_settings, packages, t.FAMILY_PYTHON)
-    managed_by_uv = backend.managed_by_uv
     frontend = _family_primary(root_path, raw_settings, packages, t.FAMILY_NODE)
+    components = _get_components(
+        root_path,
+        raw_settings,
+        spec_version,
+        component_tables,
+        packages,
+        backend,
+        frontend,
+    )
+    backend = _with_component(
+        backend, components_utils.alias_component(components, t.FAMILY_PYTHON)
+    )
+    frontend = _with_component(
+        frontend, components_utils.alias_component(components, t.FAMILY_NODE)
+    )
+    managed_by_uv = backend.managed_by_uv
     towncrier = utils.get_towncrier_settings(
         root_path, packages, repository_towncrier, spec_version
     )
@@ -193,6 +287,7 @@ def _get_settings(cwd_path: Path) -> t.RepositorySettings:
         issues_url=issues_url,
         spec_version=spec_version,
         packages=packages,
+        components=components,
     )
 
 

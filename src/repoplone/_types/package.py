@@ -1,3 +1,4 @@
+from .repository import Component
 from .repository import RepositorySettings
 from packaging.requirements import Requirement
 from typing import NotRequired
@@ -27,13 +28,17 @@ class PackageConstraintInfo(TypedDict):
 class VersionChecker(Protocol):
     """Protocol for version checkers."""
 
-    def __call__(self, settings: RepositorySettings) -> tuple[str, str, str]: ...
+    def __call__(
+        self, settings: RepositorySettings, component: Component | None = None
+    ) -> tuple[str, str, str]: ...
 
 
 class VersionUpgrader(Protocol):
     """Protocol for version upgraders."""
 
-    def __call__(self, settings: RepositorySettings, version: str) -> bool: ...
+    def __call__(
+        self, settings: RepositorySettings, component: Component, version: str
+    ) -> bool: ...
 
 
 class MrsDeveloperEntry(TypedDict):
