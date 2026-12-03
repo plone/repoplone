@@ -1,0 +1,16 @@
+# The repository heading defaults to "Project".
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[repository.towncrier]
+settings = "news/towncrier.toml"
+
+[[package]]
+type = "python-plone"
+name = "acme.core"
+path = "backend"
+changelog = "backend/CHANGELOG.md"

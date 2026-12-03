@@ -12,5 +12,5 @@ name = "acme-tool"
 path = "."
 code_path = "src/acme_tool"
 changelog = "CHANGELOG.md"
-towncrier_settings = "pyproject.toml"
+towncrier.settings = "pyproject.toml"
 publish = true

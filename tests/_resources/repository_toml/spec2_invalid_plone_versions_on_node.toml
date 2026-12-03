@@ -11,5 +11,5 @@ type = "node-volto"
 name = "@acme/volto-core"
 path = "frontend/packages/volto-core"
 changelog = "frontend/packages/volto-core/CHANGELOG.md"
-towncrier_settings = "frontend/packages/volto-core/towncrier.toml"
+towncrier.settings = "frontend/packages/volto-core/towncrier.toml"
 plone_versions = ["6.1"]

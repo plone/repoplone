@@ -13,6 +13,7 @@ offending package.
 from dynaconf.base import LazySettings
 from repoplone import _types as t
 from repoplone.exceptions import RepoPloneException
+from repoplone.utils import _towncrier as towncrier_utils
 from typing import Any
 
 
@@ -152,6 +153,50 @@ def _raw_tables(raw_settings: LazySettings) -> list:
     return list(raw)
 
 
+def _package_label(table: Any, position: int) -> str:
+    """Return how a ``[[package]]`` entry is named in error messages.
+
+    :param table: Raw ``[[package]]`` entry.
+    :param position: Zero-based position of the entry in the file.
+    :returns: The label, naming the package when it has a name.
+    """
+    name = table.get("name", "") if isinstance(table, dict) else ""
+    label = f"[[package]] #{position + 1}"
+    return f"{label} ({name})" if name else label
+
+
+def check_towncrier_tables(raw_settings: LazySettings, tables: list) -> None:
+    """Validate every ``towncrier`` table of a spec 2 file.
+
+    A typo in a ``towncrier`` table would otherwise fall back to a default
+    silently, so unknown keys are errors here as well as in the schema. The
+    flat spec 1 keys get a message naming their replacement.
+
+    :param raw_settings: Parsed settings.
+    :param tables: The raw ``[[package]]`` entries.
+    :raises RepositorySpecError: On the first problem found.
+    """
+    repository = raw_settings.get("repository", {}) or {}
+    raw_repository = repository.get("towncrier", None)
+    if raw_repository is not None:
+        errors = towncrier_utils.table_errors(raw_repository, "[repository]")
+        if errors:
+            _fail(errors[0])
+    for position, table in enumerate(tables):
+        label = _package_label(table, position)
+        for key, replacement in towncrier_utils.LEGACY_PACKAGE_KEYS.items():
+            if key in table:
+                _fail(
+                    f"{label} {key} is not part of spec 2. "
+                    f"Write {replacement} = {table[key]!r} instead."
+                )
+        raw = table.get("towncrier", None)
+        if raw is not None:
+            errors = towncrier_utils.table_errors(raw, label)
+            if errors:
+                _fail(errors[0])
+
+
 def package_tables(raw_settings: LazySettings, spec_version: int) -> list:
     """Return the raw package tables of a file, validated against its spec.
 
@@ -169,6 +214,7 @@ def package_tables(raw_settings: LazySettings, spec_version: int) -> list:
             )
         return []
     _reject_legacy_keys(raw_settings)
+    check_towncrier_tables(raw_settings, tables)
     return tables
 
 

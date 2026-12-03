@@ -10,6 +10,6 @@ type = "node-aurora"
 name = "@acme/aurora-core"
 path = "frontend/packages/aurora-core"
 changelog = "frontend/packages/aurora-core/CHANGELOG.md"
-towncrier_settings = "frontend/packages/aurora-core/towncrier.toml"
+towncrier.settings = "frontend/packages/aurora-core/towncrier.toml"
 base_package = "@acme/aurora-base"
 publish = true

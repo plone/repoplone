@@ -143,12 +143,174 @@ def test_notes_report_the_changelog_heading_change(spec1_file):
     _, notes = migrate.migrate_file(spec1_file)
     joined = "\n".join(notes)
     assert "Changelog sections" in joined
-    assert 'section = "Backend"' in joined
+    assert 'Add `towncrier.section = "Backend"` to a package' in joined
 
 
 def test_no_section_keys_are_written(migrated_data: dict):
     """Preserving the old headings would pin spec 1 behaviour into the file."""
-    assert all("section" not in entry for entry in migrated_data["package"])
+    for entry in migrated_data["package"]:
+        assert "section" not in entry
+        assert "section" not in entry["towncrier"]
+
+
+def test_towncrier_settings_become_a_table(migrated_data: dict):
+    assert [entry["towncrier"] for entry in migrated_data["package"]] == [
+        {"settings": "backend/pyproject.toml"},
+        {"settings": "frontend/packages/fake-project/towncrier.toml"},
+    ]
+    for entry in migrated_data["package"]:
+        assert "towncrier_settings" not in entry
+
+
+def test_towncrier_keys_are_written_dotted(migrated: str):
+    """Dotted keys keep the setting among the package's other keys."""
+    assert 'towncrier.settings = "backend/pyproject.toml"' in migrated
+    assert "[package.towncrier]" not in migrated
+    assert "towncrier_settings" not in migrated
+
+
+#: A spec 1 file for the towncrier rewrites, filled in per test.
+TOWNCRIER_SPEC1 = """[repository]
+name = "fake-project"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+{repository}
+[backend.package]
+name = "fake.project"
+path = "backend"
+changelog = "backend/CHANGELOG.md"
+{package}
+"""
+
+
+def _migrate_text(tmp_path: Path, repository: str = "", package: str = ""):
+    """Migrate a spec 1 file built from :data:`TOWNCRIER_SPEC1`.
+
+    :param tmp_path: Directory to write the file to.
+    :param repository: Lines inserted after the ``[repository]`` keys.
+    :param package: Lines inserted inside ``[backend.package]``.
+    :returns: The migrated text, its parsed data and the notes.
+    """
+    path = tmp_path / "repository.toml"
+    path.write_text(TOWNCRIER_SPEC1.format(repository=repository, package=package))
+    text, notes = migrate.migrate_file(path)
+    migrate.validate_migrated(text)
+    return text, tomlkit.parse(text).unwrap(), notes
+
+
+@pytest.mark.parametrize(
+    "package,expected",
+    [
+        [
+            'towncrier_settings = "backend/pyproject.toml"\nsection = "Backend"',
+            {"settings": "backend/pyproject.toml", "section": "Backend"},
+        ],
+        [
+            'section = "Backend"\ntowncrier_settings = "backend/pyproject.toml"',
+            {"section": "Backend", "settings": "backend/pyproject.toml"},
+        ],
+        ['section = "Backend"', {"section": "Backend"}],
+        ['towncrier_settings = "backend/news.toml"', {"settings": "backend/news.toml"}],
+    ],
+    ids=["settings-then-section", "section-then-settings", "section", "settings"],
+)
+def test_package_towncrier_keys_move_into_the_table(
+    tmp_path, package: str, expected: dict
+):
+    _, data, _ = _migrate_text(tmp_path, package=package)
+    assert data["package"][0]["towncrier"] == expected
+    assert list(data["package"][0]["towncrier"]) == list(expected)
+
+
+@pytest.mark.parametrize("package", ["", 'towncrier_settings = ""', 'section = ""'])
+def test_empty_or_missing_towncrier_keys_leave_the_default(tmp_path, package: str):
+    """An empty spec 1 value meant "unset"; spec 2 then applies its default."""
+    text, data, _ = _migrate_text(tmp_path, package=package)
+    assert "towncrier" not in data["package"][0]
+    assert "towncrier" not in text
+
+
+def test_heading_note_skips_packages_that_keep_a_section(tmp_path):
+    _, _, notes = _migrate_text(tmp_path, package='section = "Backend"')
+    assert not any("Changelog sections" in note for note in notes)
+
+
+def test_heading_note_lists_packages_without_a_section(tmp_path):
+    _, _, notes = _migrate_text(
+        tmp_path, package='towncrier_settings = "backend/pyproject.toml"'
+    )
+    assert any("Changelog sections will now be titled fake.project" in n for n in notes)
+
+
+def test_repository_towncrier_with_settings_is_kept(tmp_path):
+    repository = (
+        '\n[repository.towncrier]\nsection = "Project"\nsettings = "towncrier.toml"\n'
+    )
+    _, data, notes = _migrate_text(tmp_path, repository=repository)
+    assert data["repository"]["towncrier"] == {
+        "section": "Project",
+        "settings": "towncrier.toml",
+    }
+    assert not any("repository.towncrier" in note for note in notes)
+
+
+@pytest.mark.parametrize("enabled", ["true", "false"])
+def test_repository_towncrier_enabled_is_dropped(tmp_path, enabled: str):
+    """Spec 1 never read enabled: naming a settings file was what turned it on."""
+    repository = (
+        "\n[repository.towncrier]\n"
+        f'enabled = {enabled}\nsection = "Project"\nsettings = "towncrier.toml"\n'
+    )
+    _, data, notes = _migrate_text(tmp_path, repository=repository)
+    assert data["repository"]["towncrier"] == {
+        "section": "Project",
+        "settings": "towncrier.toml",
+    }
+    assert "Removed repository.towncrier.enabled" in notes
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        '[repository.towncrier]\nsection = "Project"\n',
+        '[repository.towncrier]\nsection = "Project"\nsettings = ""\n',
+        "[repository.towncrier]\nenabled = true\n",
+        "[repository.towncrier]\n",
+    ],
+    ids=["no-settings", "empty-settings", "enabled-only", "empty"],
+)
+def test_repository_towncrier_that_was_off_is_removed(tmp_path, table: str):
+    """Kept as is, spec 2 would turn on a section spec 1 had off."""
+    _, data, notes = _migrate_text(tmp_path, repository=f"\n{table}")
+    assert "towncrier" not in data["repository"]
+    assert any("Removed [repository.towncrier]" in note for note in notes)
+
+
+def test_repository_without_towncrier_is_left_alone(tmp_path):
+    _, data, notes = _migrate_text(tmp_path)
+    assert "towncrier" not in data["repository"]
+    assert not any("repository.towncrier" in note for note in notes)
+
+
+def test_migrated_file_loads_with_the_same_towncrier_sections(
+    test_project_root_changelog, bust_path_cache
+):
+    """Same settings files before and after; only the headings may change."""
+    from repoplone import settings
+
+    before = settings.get_settings()
+    path = test_project_root_changelog / "repository.toml"
+    text, _ = migrate.migrate_file(path)
+    path.write_text(text)
+    after = settings.get_settings()
+    assert after.spec_version == 2
+    assert [(s.section_id, s.path) for s in after.towncrier.sections] == [
+        (s.section_id, s.path) for s in before.towncrier.sections
+    ]
+    repository_before = before.towncrier.get("repository")
+    repository_after = after.towncrier.get("repository")
+    assert repository_before is not None and repository_after is not None
+    assert repository_after.name == repository_before.name
 
 
 def test_release_steps_are_renamed(tmp_path):

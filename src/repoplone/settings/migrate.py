@@ -32,6 +32,12 @@ DROPPED_KEYS: tuple[tuple[str, str], ...] = (
 #: Keys that never belonged on a package table.
 DROPPED_PACKAGE_KEYS: tuple[str, ...] = ("enabled",)
 
+#: Flat spec 1 package keys, mapped to their key in the ``towncrier`` table.
+TOWNCRIER_PACKAGE_KEYS: dict[str, str] = {
+    "towncrier_settings": "settings",
+    "section": "section",
+}
+
 
 class MigrationError(RepoPloneException):
     """Raised when a ``repository.toml`` cannot be migrated."""
@@ -57,9 +63,61 @@ def _package_entries(document: tomlkit.TOMLDocument) -> list[tomlkit.items.Table
         for key, value in package.items():
             if key in DROPPED_PACKAGE_KEYS:
                 continue
+            if key in TOWNCRIER_PACKAGE_KEYS:
+                _add_towncrier_key(entry, TOWNCRIER_PACKAGE_KEYS[key], value)
+                continue
             entry[key] = value
         entries.append(entry)
     return entries
+
+
+def _add_towncrier_key(entry: tomlkit.items.Table, key: str, value: object) -> None:
+    """Write one key of a package's ``towncrier`` table, as a dotted key.
+
+    ``towncrier.settings = ...`` keeps the setting next to the package's other
+    keys, where a ``[package.towncrier]`` sub-table would move it below them.
+    An empty value is left out, so the spec 2 default applies.
+
+    :param entry: The ``[[package]]`` entry being built.
+    :param key: Key inside the ``towncrier`` table.
+    :param value: The spec 1 value.
+    """
+    if not str(value or "").strip():
+        return
+    entry.append(tomlkit.key(["towncrier", key]), value)
+
+
+def _migrate_repository_towncrier(document: tomlkit.TOMLDocument) -> list[str]:
+    """Rewrite ``[repository.towncrier]`` for spec 2.
+
+    Spec 1 turned the table on only when it named a settings file; spec 2
+    turns it on by being present. A spec 1 table without ``settings`` was
+    therefore off, and is removed so it stays off. ``enabled`` is no longer
+    part of the table.
+
+    :param document: Parsed ``repository.toml``.
+    :returns: One note per change.
+    """
+    repository = document.get("repository", None)
+    if repository is None or "towncrier" not in repository:
+        return []
+    table = repository["towncrier"]
+    if not str(table.get("settings", "") or "").strip():
+        notes = [
+            "Removed [repository.towncrier]: it named no settings file, so it "
+            "was off. In spec 2 the table being present turns it on."
+        ]
+        if isinstance(table, tomlkit.items.Table):
+            notes.extend(
+                f"Dropped a comment that followed [repository.towncrier]: {comment}"
+                for comment in _trailing_comments(table)
+            )
+        del repository["towncrier"]
+        return notes
+    if "enabled" in table:
+        del table["enabled"]
+        return ["Removed repository.towncrier.enabled"]
+    return []
 
 
 def _normalize_compose(document: tomlkit.TOMLDocument) -> bool:
@@ -205,6 +263,7 @@ def migrate_document(document: tomlkit.TOMLDocument) -> list[str]:
     if _normalize_compose(document):
         notes.append("Turned repository.compose into a list")
     notes.extend(_rename_steps(document))
+    notes.extend(_migrate_repository_towncrier(document))
 
     notes.extend(_remove_components(document))
 
@@ -236,8 +295,9 @@ def changelog_heading_note(document: tomlkit.TOMLDocument) -> str:
     """Return the warning about changelog headings changing, if it applies.
 
     Migrating is the deliberate moment section titles become package names.
-    Writing ``section`` keys to preserve the old headings would pin spec 1
-    behaviour into every migrated file, so the change is reported instead.
+    Writing ``towncrier.section`` keys to preserve the old headings would pin
+    spec 1 behaviour into every migrated file, so the change is reported
+    instead.
 
     :param document: Migrated ``repository.toml``.
     :returns: The note, or an empty string when no package would change.
@@ -245,15 +305,15 @@ def changelog_heading_note(document: tomlkit.TOMLDocument) -> str:
     names = [
         str(entry["name"])
         for entry in document.get("package", [])
-        if not entry.get("section", "")
+        if not (entry.get("towncrier", None) or {}).get("section", "")
     ]
     if not names:
         return ""
     listed = ", ".join(names)
     return (
         f"Changelog sections will now be titled {listed}, rather than "
-        f'Backend / Frontend. Add `section = "Backend"` to a package to keep '
-        f"the old heading."
+        f'Backend / Frontend. Add `towncrier.section = "Backend"` to a package '
+        f"to keep the old heading."
     )
 
 
