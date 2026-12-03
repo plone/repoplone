@@ -1,6 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 from repoplone import _types as t
+from repoplone import logger
 from repoplone import utils
 from repoplone.integrations.towncrier import Towncrier
 from towncrier._builder import find_fragments
@@ -169,6 +170,11 @@ def _copy_to_components(settings: t.RepositorySettings, package: t.Package) -> N
         component_changelog = Path(component.path) / "CHANGELOG.md"
         if component_changelog.exists():
             component_changelog.write_text(package_changelog.read_text())
+        else:
+            logger.warning(
+                f"Not copying the changelog of {package.name} to "
+                f"{component_changelog}: the file does not exist."
+            )
 
 
 def update_frontend_changelog(
