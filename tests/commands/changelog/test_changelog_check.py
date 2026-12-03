@@ -212,7 +212,9 @@ def test_check_fails_and_names_the_missing_areas(project):
     _write(project, "README.md")
     result = runner.invoke(app, ["changelog", "check", "--compare-with", BASE])
     assert result.exit_code == 1
-    assert "Missing a news fragment: @acme/videos-core, repository" in result.stdout
+    assert "Missing a news fragment:" in result.stdout
+    assert "- @acme/videos-core: add one to packages/videos-core/news/" in result.stdout
+    assert "- repository: add one to news/" in result.stdout
     rows = [line for line in result.stdout.splitlines() if "videos-core" in line]
     assert "✅" in rows[0]
     assert "❌" in rows[0]
@@ -286,3 +288,5 @@ def test_check_table_folds_long_names(project):
     )
     for name in AREAS:
         assert name in text
+    # Paths are never broken mid-word.
+    assert "packages/aurora-videos" in result.stdout

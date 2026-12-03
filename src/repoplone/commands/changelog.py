@@ -89,10 +89,11 @@ def _print_table(report: news_utils.NewsReport, data: dict) -> None:
         [area["name"], area["path"], _requires(area), _has(area)]
         for area in data["areas"]
     ]
-    cols = [
-        # Fold long names, such as scoped npm packages, instead of cutting them.
+    cols: list[dict] = [
+        # Fold long names, such as scoped npm packages, instead of cutting
+        # them; paths keep their width, as a path broken mid-word misleads.
         {"header": "Area", "overflow": "fold"},
-        {"header": "Path", "overflow": "fold"},
+        {"header": "Path", "no_wrap": True},
         {"header": "Requires a fragment", "justify": "center"},
         {"header": "Has a fragment", "justify": "center"},
     ]
@@ -100,8 +101,10 @@ def _print_table(report: news_utils.NewsReport, data: dict) -> None:
         dutils.table(f"News fragments (compared with {report.base})", cols, rows)
     )
     if report.missing:
-        names = ", ".join(area.name for area in report.missing)
-        dutils.print(f"[bold red]Missing a news fragment:[/bold red] {names}")
+        dutils.print("[bold red]Missing a news fragment:[/bold red]")
+        for area in data["areas"]:
+            if area["missing"]:
+                dutils.print(f"- {area['name']}: add one to {area['news_folder']}/")
     else:
         dutils.print("Every area that changed has a news fragment.")
 
