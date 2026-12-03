@@ -1,0 +1,112 @@
+name: Release
+
+# Publishes repoplone to PyPI when a GitHub release is published.
+# `repoplone release` bumps the version, builds the changelog, tags and
+# creates that release; with `publish = false` in repository.toml it no
+# longer uploads anything itself.
+#
+# PyPI uses trusted publishing (OIDC), so no token is stored here. The
+# project needs a trusted publisher for this repository, this workflow file
+# (release.yml) and the "release" environment.
+#
+# To retry a release whose publishing failed, run this workflow by hand with
+# the release's tag. Files already on PyPI are skipped.
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (for example 2.0.0a0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # The tag being released, whichever event started the run.
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  build:
+    name: "Build repoplone"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Build
+        run: uv build
+
+      - name: Check metadata
+        run: uvx twine check --strict dist/*
+
+      - name: Read version
+        id: version
+        run: |
+          SDIST=$(basename dist/*.tar.gz .tar.gz)
+          echo "version=${SDIST#repoplone-}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload distribution
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: "Publish to PyPI"
+    needs:
+      - build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distribution
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # Lets a manual retry pass over files already on PyPI.
+          skip-existing: true
+
+  report:
+    name: "Final report"
+    if: ${{ always() }}
+    needs:
+      - build
+      - publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write report
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          RESULT: ${{ needs.publish.result }}
+        run: |
+          PACKAGE="repoplone"
+          if [ "$RESULT" = "success" ]; then
+            PACKAGE="[repoplone](https://pypi.org/project/repoplone/$VERSION/)"
+          fi
+          {
+            echo "# Release $RELEASE_TAG"
+            echo
+            echo "| Package | Registry | Version | Publish |"
+            echo "| --- | --- | --- | --- |"
+            echo "| $PACKAGE | PyPI | $VERSION | $RESULT |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -708,6 +708,8 @@ make release VERSION=2.0.0a0
 
 `make release` runs `uv run repoplone release $(VERSION)`. RepoPlone no longer uses zest.releaser.
 
+RepoPlone bumps the version, updates the changelog, tags and creates the GitHub release, but does not upload to PyPI (`publish = false` in `repository.toml`). Publishing the GitHub release starts the `Release` workflow (`.github/workflows/release.yml`), which builds the package from the tag and publishes it to PyPI with [trusted publishing](https://docs.pypi.org/trusted-publishers/), so no PyPI token is needed. If publishing fails, run that workflow by hand with the release tag; files already on PyPI are skipped.
+
 
 ## Support 📢
 
