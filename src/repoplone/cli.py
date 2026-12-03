@@ -39,8 +39,8 @@ def main(
 app.add_typer(
     app_changelog,
     name="changelog",
-    no_args_is_help=False,
-    help="Displays a draft of Change log entries",
+    no_args_is_help=True,
+    help="Preview and check the changelog of a repository",
 )
 app.add_typer(
     app_release,

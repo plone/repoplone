@@ -157,8 +157,43 @@ uvx repoplone versions dependencies
 To generate and display the draft changelog, run:
 
 ```bash
-uvx repoplone changelog
+uvx repoplone changelog preview
 ```
+
+## Check for news fragments
+
+To list which areas of the repository need a news fragment, run:
+
+```bash
+uvx repoplone changelog check
+```
+
+An *area* is a place with its own towncrier configuration: each package, and the repository itself when `[repository.towncrier]` is set. A changed file belongs to the most specific area holding it, so the repository area only gets the files no package holds. For each area, the command reports whether it **requires a fragment** (one of its files changed) and whether it **has a fragment** (the change adds one to its news folder). Files in a news folder are never changes that need news.
+
+The changes are those of the current branch since it left the branch given with `--compare-with` (default `origin/main`), plus uncommitted and untracked files. The command exits with 1 when an area that changed has no fragment.
+
+Two machine-readable forms are available:
+
+- `--json` prints the report: `base`, `areas` (with `name`, `path`, `news_folder`, `requires`, `has`, `missing`, `changes` and `fragments`), `missing` (the names of the areas without a fragment) and `unmatched` (changed files no area holds).
+- `--github` prints GitHub Actions step outputs: `missing` and `areas` as compact JSON, and `summary`, a Markdown table for the step summary.
+
+```yaml
+- name: Check for news fragments
+  id: news
+  run: |
+    git fetch --no-tags origin "${BASE_BRANCH}"
+    uvx repoplone changelog check --compare-with "origin/${BASE_BRANCH}" --github >> "$GITHUB_OUTPUT"
+  env:
+    BASE_BRANCH: ${{ github.base_ref }}
+
+- name: Report
+  if: ${{ always() }}
+  env:
+    SUMMARY: ${{ steps.news.outputs.summary }}
+  run: echo "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
+```
+
+The checkout needs the history of both branches (`fetch-depth: 0`) for the merge base to be found.
 
 ## Releasing Monorepo Packages
 

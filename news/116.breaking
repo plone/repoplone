@@ -1,0 +1,1 @@
+`repoplone changelog` is now a command group: the changelog draft moves to `repoplone changelog preview`, and `repoplone changelog` without a subcommand shows its help. @ericof

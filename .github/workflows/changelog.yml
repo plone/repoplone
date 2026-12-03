@@ -32,9 +32,19 @@ jobs:
             **/uv.lock
 
       - name: Check for presence of a Change Log fragment (only pull requests)
+        id: news
         if: github.event_name == 'pull_request'
         env:
           BASE_BRANCH: ${{ github.base_ref }}
+        # Runs the checked out RepoPlone, so a change to the check is tested
+        # by its own pull request.
         run: |
-          git fetch --no-tags origin ${BASE_BRANCH}
-          uvx towncrier check  --compare-with origin/${{ env.BASE_BRANCH }} --config pyproject.toml --dir .
+          git fetch --no-tags origin "${BASE_BRANCH}"
+          uv run repoplone changelog check --compare-with "origin/${BASE_BRANCH}" --github >> "$GITHUB_OUTPUT"
+
+      - name: Report
+        if: ${{ always() && steps.news.outputs.summary }}
+        env:
+          SUMMARY: ${{ steps.news.outputs.summary }}
+        run: |
+          echo "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"
