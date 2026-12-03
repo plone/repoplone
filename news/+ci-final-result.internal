@@ -1,1 +1,0 @@
-Run the coverage job alongside the tests, and add a "Final result" job that reports the lint, test and coverage results of a CI run. @ericof

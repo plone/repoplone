@@ -1,1 +1,0 @@
-Add `repoplone changelog check`, which reports for each area of a repository (each package, and the repository itself) whether the current branch changed it and whether it added a news fragment for it, and exits with 1 when one is missing. `--json` prints the report as JSON, and `--github` prints it as GitHub Actions step outputs, with a Markdown summary. @ericof

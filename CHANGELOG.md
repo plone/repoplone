@@ -2,6 +2,34 @@
 
 <!-- towncrier release notes start -->
 
+## 2.0.0a2 (2026-12-03)
+
+
+### Breaking changes:
+
+- In a specification 2 `repository.toml`, a package's Towncrier options move into a `towncrier` table, the same one `[repository.towncrier]` uses: write `towncrier.settings` and `towncrier.section` instead of `towncrier_settings` and `section`. Both are optional in a package: the settings file defaults to the `towncrier.toml` or `pyproject.toml` found in the package path, and the heading to the package name. A `[repository.towncrier]` table now turns the repository-level news fragments on by being present, with `towncrier.toml` and `Project` as defaults, and no longer accepts `enabled`. `repoplone settings migrate` writes the new form. @ericof [#112](https://github.com/plone/repoplone/issues/112)
+- `repoplone changelog` is now a command group: the changelog draft moves to `repoplone changelog preview`, and `repoplone changelog` without a subcommand shows its help. @ericof [#116](https://github.com/plone/repoplone/issues/116)
+
+
+### Feature
+
+- A specification 2 `repository.toml` can declare the apps its packages are developed in with a `[[component]]` array, such as a Volto site and an Aurora site sharing packages. Each package lists its components with `components`. `deps info`, `check`, `upgrade`, `sync` and `constraints`, `versions dependencies` and the frontend changelog copy work per component; an Aurora component reads and pins `@plone/aurora` as a pnpm config dependency. The new `settings github-outputs` command prints the components, packages, versions and a `dorny/paths-filter` filter as GitHub Actions step outputs, and `settings migrate --components` writes a file's derived `backend` and `frontend` components out as tables. Files without components keep working as before. @ericof [#113](https://github.com/plone/repoplone/issues/113)
+- Add `repoplone changelog check`, which reports for each area of a repository (each package, and the repository itself) whether the current branch changed it and whether it added a news fragment for it, and exits with 1 when one is missing. `--json` prints the report as JSON, and `--github` prints it as GitHub Actions step outputs, with a Markdown summary. @ericof [#116](https://github.com/plone/repoplone/issues/116)
+
+
+### Bugfix
+
+- Read every document of a pnpm 9 `pnpm-lock.yaml`, which pnpm writes as two YAML documents when a workspace has config dependencies, instead of failing to parse it. A frontend-only repository whose Node package sits at the repository root (`path = "."`) now uses the root as its workspace, and a frontend without `mrs.developer.json` reports no Volto version instead of failing. @ericof [#113](https://github.com/plone/repoplone/issues/113)
+- `repoplone deps check` no longer stops at a python component that uv does not manage: its row shows the version in use, says "not managed by uv" instead of the latest version, and the other components are still compared. @ericof [#117](https://github.com/plone/repoplone/issues/117)
+- In a repository with `[[component]]` tables, `repoplone settings dump` lists each package's `components` and no longer shows the `primary` and `base_package` keys of its packages, which have no effect there. @ericof [#118](https://github.com/plone/repoplone/issues/118)
+- Copying a package changelog over a component whose `CHANGELOG.md` does not exist now logs a warning naming the package and the missing file, instead of skipping silently, and `repoplone changelog preview` gives the same warning before the release. The file is still not created. @ericof [#119](https://github.com/plone/repoplone/issues/119)
+- `repoplone changelog check` folds long area names, such as scoped npm packages, instead of cutting them, keeps paths whole, and names the news folder of each area missing a fragment. Its `--github` `areas` output no longer lists every changed file, which `--json` still does. @ericof 
+
+
+### Internal
+
+- Run the coverage job alongside the tests, and add a "Final result" job that reports the lint, test and coverage results of a CI run. @ericof 
+
 ## 2.0.0a1 (2026-12-03)
 
 

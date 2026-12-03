@@ -1,1 +1,0 @@
-In a repository with `[[component]]` tables, `repoplone settings dump` lists each package's `components` and no longer shows the `primary` and `base_package` keys of its packages, which have no effect there. @ericof

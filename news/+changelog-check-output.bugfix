@@ -1,1 +1,0 @@
-`repoplone changelog check` folds long area names, such as scoped npm packages, instead of cutting them, keeps paths whole, and names the news folder of each area missing a fragment. Its `--github` `areas` output no longer lists every changed file, which `--json` still does. @ericof
