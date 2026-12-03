@@ -1,0 +1,15 @@
+repoplone
+[Cc]ookieplone
+[Tt]owncrier
+[Pp]npm
+uvx
+[Vv]olto
+Aurora
+[Mm]rs-developer
+[Cc]alver
+[Ss]emver
+monorepo(s)?
+TOML
+JSON
+[Dd]ry run
+Diátaxis

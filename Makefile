@@ -26,6 +26,15 @@ endif
 BACKEND_FOLDER=$(shell dirname $(realpath $(firstword $(MAKEFILE_LIST))))
 
 VENV_FOLDER=$(BACKEND_FOLDER)/.venv
+
+# Documentation
+DOCS_DIR=docs
+DOCS_BUILDDIR=$(DOCS_DIR)/_build
+DOCS_SPHINXOPTS?=
+DOCS_VALEOPTS?=
+# Read the Docs sets it; a local run of docs-rtd writes here instead.
+READTHEDOCS_OUTPUT?=$(DOCS_BUILDDIR)/rtd
+DOCS_VALEFILES=$(shell find $(DOCS_DIR) -type f -name "*.md" -not -path "$(DOCS_BUILDDIR)/*" -not -path "$(DOCS_DIR)/_styles/*" -print)
 BIN_FOLDER=$(VENV_FOLDER)/bin
 
 all: build
@@ -78,6 +87,48 @@ test: $(VENV_FOLDER) ## Test the code with pytest
 test-coverage: $(VENV_FOLDER) ## Test the code with pytest
 	@echo "🚀 Testing code: Running pytest"
 	@uv run pytest --cov=repoplone --cov-report term-missing
+
+############################################
+# Documentation
+############################################
+.PHONY: docs
+docs: $(VENV_FOLDER) ## Build the documentation (warnings are errors)
+	@echo "$(GREEN)==> Build documentation$(RESET)"
+	@uv run --group docs sphinx-build -W --keep-going -b html $(DOCS_DIR) "$(DOCS_BUILDDIR)/html" $(DOCS_SPHINXOPTS)
+
+.PHONY: docs-rtd
+docs-rtd: $(VENV_FOLDER) ## Build the pull request preview on Read the Docs (same build as docs)
+	@echo "$(GREEN)==> Build documentation preview$(RESET)"
+	@uv run --group docs sphinx-build -W --keep-going -b html $(DOCS_DIR) "$(READTHEDOCS_OUTPUT)/html" $(DOCS_SPHINXOPTS)
+
+.PHONY: docs-livehtml
+docs-livehtml: $(VENV_FOLDER) ## Rebuild the documentation on changes, with live reload in the browser
+	@uv run --group docs sphinx-autobuild --ignore "*.swp" --port 8050 -b html $(DOCS_DIR) "$(DOCS_BUILDDIR)/html" $(DOCS_SPHINXOPTS)
+
+.PHONY: docs-linkcheck
+docs-linkcheck: $(VENV_FOLDER) ## Check that all links in the documentation resolve
+	@echo "$(GREEN)==> Check documentation links$(RESET)"
+	@uv run --group docs sphinx-build -b linkcheck $(DOCS_DIR) "$(DOCS_BUILDDIR)/linkcheck"
+
+.PHONY: docs-vale
+docs-vale: $(VENV_FOLDER) ## Check the documentation with Vale
+	@echo "$(GREEN)==> Check documentation with Vale$(RESET)"
+	@uv run --group docs vale sync
+	@uv run --group docs vale --no-wrap $(DOCS_VALEOPTS) $(DOCS_VALEFILES)
+
+.PHONY: docs-generate
+docs-generate: $(VENV_FOLDER) ## Regenerate the command line reference
+	@echo "$(GREEN)==> Generate the command line reference$(RESET)"
+	@uv run --group docs python docs/_generate/cli.py
+
+.PHONY: docs-generate-check
+docs-generate-check: $(VENV_FOLDER) ## Fail when the command line reference is out of date
+	@echo "$(GREEN)==> Check the command line reference$(RESET)"
+	@uv run --group docs python docs/_generate/cli.py --check
+
+.PHONY: docs-clean
+docs-clean: ## Remove the built documentation
+	rm -rf "$(DOCS_BUILDDIR)"
 
 ############################################
 # Release

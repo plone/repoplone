@@ -12,3 +12,7 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Documentation
+docs/_build/
+docs/_styles/Microsoft/
