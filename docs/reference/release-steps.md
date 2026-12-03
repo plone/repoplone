@@ -126,13 +126,13 @@ Check that the warning lists only files the release wrote.
 | `changelog` | Same as a release. |
 | `version` | Same as a release. |
 | `repository` | Prints `Would update` for each file and writes nothing. |
-| `release_python` | Compiles `.po` files. Runs `uv build` for each package with `publish = true`. Sets no version, writes no changelog, publishes nothing. |
+| `release_python` | Runs `uv build` for each package with `publish = true`. Compiles no `.po` files, sets no version, writes no changelog, publishes nothing. |
 | `release_node` | Runs `release-it --dry-run` for every Node package. |
 | `git` | Skipped. |
 | `gh_release` | Skipped. |
 | `bye` | Same as a release. |
 
-A dry run leaves compiled `.mo` files in each Python package, and a `dist/` folder in each Python package with `publish = true`.
+A dry run leaves a `dist/` folder in each Python package with `publish = true`.
 
 (reference-release-steps-restart)=
 

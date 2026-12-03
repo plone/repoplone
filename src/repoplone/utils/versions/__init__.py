@@ -53,6 +53,15 @@ def convert_python_node_version(version: str) -> str:
     return version
 
 
+def is_post_release(version: str) -> bool:
+    """Return whether a PyPI version is a post release, such as ``1.0.0.post1``.
+
+    :param version: the PyPI version
+    :returns: True when the version has a post release part
+    """
+    return PyPIVersion(version).post is not None
+
+
 def convert_node_python_version(version: str) -> str:
     """Converts a semver version into a PyPI version
 
@@ -210,7 +219,11 @@ def report_next_versions(settings: t.RepositorySettings):
         raise ValueError(f"Unknown version format {version_format}")
     for bump in bumps:
         nv = next_version(bump, cur_version)
-        nv_semver = convert_python_node_version(nv)
+        # A post release has no semantic version form: show it as unavailable
+        # rather than the base version, which convert_python_node_version drops.
+        nv_semver = (
+            "not available" if is_post_release(nv) else convert_python_node_version(nv)
+        )
         versions.append({
             "bump": bump,
             "repository": nv,

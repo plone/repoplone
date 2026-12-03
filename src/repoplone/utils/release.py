@@ -49,6 +49,10 @@ def sanity_check(settings: t.RepositorySettings) -> ReleaseSanityCheckResult:
         uv = UV(python_packages[0].path)
         if not uv.check_authentication():
             errors.append("You are not authenticated to PyPi using UV.")
+        if not uv.check_version():
+            errors.append(
+                f"UV {uv.min_version} or higher is required to build Python packages."
+            )
     if node_packages:
         release_it = ReleaseIt(node_packages[0].path)
         if not release_it.check_authentication():
@@ -198,9 +202,10 @@ def release_backend(
     if package.publish and not dry_run and already_published(package, version):
         logger.info(f"Skip {package_name} {version}: already published to PyPI")
         return
-    # Compile .po files to .mo files
-    pocompile = PoCompile(package_path)
-    pocompile.run()
+    if not dry_run:
+        # Compile .po files to .mo files, which a dry run must not write
+        pocompile = PoCompile(package_path)
+        pocompile.run()
     # Update backend version
     uv = UV(package_path)
     if not dry_run:

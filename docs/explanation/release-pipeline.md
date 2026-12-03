@@ -63,10 +63,10 @@ A release that fails these checks never starts.
 It shows the changelog entry, the version, and the files each step would change.
 For Node packages, it runs release-it in its own dry-run mode.
 
-A dry run still compiles the `.po` files of each Python package.
-For each Python package it would publish, it also runs `uv build`.
+A dry run does not compile the `.po` files of each Python package, so it leaves no `.mo` files behind.
+For each Python package it would publish, it runs `uv build`.
 This catches a broken build before the real release.
-It also leaves compiled `.mo` files and `dist/` folders behind.
+It does leave `dist/` folders behind.
 
 (release-pipeline-restart)=
 

@@ -123,7 +123,7 @@ def create_release(
 ) -> str:
     if not check_token(settings):
         return (
-            f"Release {next_version} not created because GITHUB_TOKEN"
+            f"Release {next_version} not created because GITHUB_TOKEN "
             "is not present or does not have correct permissions"
         )
     changelog = settings._tmp_changelog
