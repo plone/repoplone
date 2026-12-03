@@ -65,6 +65,8 @@ linkcheck_ignore = [
     r"https://github\.com/.*#.*",
     # npm answers automated clients with 403.
     r"https://www\.npmjs\.com/.*",
+    # A released changelog entry links to a URL that never existed.
+    r"https://github\.com/kitconcept-website$",
 ]
 
 # -- HTML output ------------------------------------------------------------

@@ -1,5 +1,6 @@
 repoplone
 [Cc]ookieplone
+[Kk]itconcept
 [Tt]owncrier
 [Pp]npm
 uvx
