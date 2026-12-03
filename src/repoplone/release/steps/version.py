@@ -1,8 +1,43 @@
+from repoplone._types import FAMILY_NODE
 from repoplone.release import _types as t
 from repoplone.utils import display as dutils
 from repoplone.utils import release as utils
 from repoplone.utils import versions as vutils
 from typing import Any
+
+
+def draft_version(state: t.PipelineState) -> str:
+    """Return the version the bump keyword resolves to, when no prompt is needed.
+
+    The ``changelog`` step runs before the version is chosen, so it uses this
+    to name the draft. Resolution matches :func:`step_next_version`: a calver
+    project with no argument gets today's version, and an explicit keyword or
+    version is resolved as it would be in the version step.
+
+    :param state: pipeline state.
+    :returns: the resolved version, or an empty string when the version is
+        picked later in a menu or the input is invalid.
+    """
+    desired_version = state.next_version
+    if not desired_version:
+        if state.version_format != "calver":
+            return ""
+        desired_version = state.version_format
+    try:
+        return vutils.next_version(desired_version, state.original_version)
+    except ValueError:
+        return ""
+
+
+def _refuses_post_release(settings: t.RepositorySettings, next_version: str) -> bool:
+    """Return whether a post release cannot be set on this repository.
+
+    A post release has no semantic version form, so a Node package would take
+    the base version it already has. Refuse it when a Node package is enabled.
+    """
+    if not vutils.is_post_release(next_version):
+        return False
+    return any(package.enabled for package in settings.packages_for(FAMILY_NODE))
 
 
 def _get_next_version(
@@ -16,7 +51,13 @@ def _get_next_version(
         next_version = ""
         error = "Invalid version."
     else:
-        if not utils.valid_next_version(settings, next_version):
+        if _refuses_post_release(settings, next_version):
+            next_version = ""
+            error = (
+                "Cannot release a post release with Node packages: a post release "
+                "has no semantic version form, and the Node packages cannot take it."
+            )
+        elif not utils.valid_next_version(settings, next_version):
             error = f"The version {next_version} already exists as a tag in Git"
             next_version = ""
     return next_version, error
