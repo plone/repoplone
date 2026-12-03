@@ -97,11 +97,13 @@ def test_deps_check_reports_a_component_not_managed_by_uv(components, latest):
     pyproject.write_text(
         pyproject.read_text().replace("managed = true", "managed = false")
     )
-    result = runner.invoke(app, ["deps", "check"])
+    result = runner.invoke(app, ["deps", "check"], env={"COLUMNS": "200"})
     assert result.exit_code == 0, result.stdout
     (backend,) = _rows(result.stdout, "Backend")
     assert "Products.CMFPlone" in backend
-    assert "not managed by uv" in backend
+    # The version in use is known; only the latest one is not looked up.
+    assert backend.index("6.2.3") < backend.index("not managed by uv")
+    assert "6.2.4" not in backend
     (volto,) = _rows(result.stdout, "Volto")
     assert "19.0.0-alpha.7" in volto
     (aurora,) = _rows(result.stdout, "Aurora")
@@ -251,6 +253,28 @@ def test_changelog_copy_warns_when_component_has_no_changelog(components, caplog
     assert not missing.exists()
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert any("@acme/aurora-videos" in w and str(missing) in w for w in warnings)
+
+
+def test_changelog_preview_warns_before_the_release(components, caplog):
+    """The preview reports the copy a release would skip, and creates nothing."""
+    missing = components / "aurora" / "CHANGELOG.md"
+    missing.unlink()
+    with caplog.at_level(logging.WARNING, logger="repoplone"):
+        result = runner.invoke(app, ["changelog", "preview"])
+    assert result.exit_code == 0, result.output
+    assert not missing.exists()
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert [w for w in warnings if "Not copying" in w] == [
+        f"Not copying the changelog of @acme/aurora-videos to {missing}: "
+        "the file does not exist."
+    ]
+
+
+def test_changelog_preview_is_quiet_when_every_copy_has_a_file(components, caplog):
+    with caplog.at_level(logging.WARNING, logger="repoplone"):
+        result = runner.invoke(app, ["changelog", "preview"])
+    assert result.exit_code == 0, result.output
+    assert not [r for r in caplog.records if "Not copying" in r.getMessage()]
 
 
 def test_shared_package_changelog_is_not_copied(components):

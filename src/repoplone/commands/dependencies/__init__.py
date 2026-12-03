@@ -89,7 +89,8 @@ def _title(component: t.Component) -> str:
     return component.name.title()
 
 
-#: Current-version cell for a python component that uv does not manage.
+#: Latest-version cell for a python component that uv does not manage: its
+#: base package is not looked up on the registry.
 NOT_MANAGED_BY_UV = "not managed by uv"
 
 
@@ -130,12 +131,12 @@ def check(ctx: typer.Context):
         try:
             versions = check_func(settings, component)
         except RuntimeError:
-            # Not managed by uv: report it in the row and keep the others.
+            # Not managed by uv: report the version in use and keep going.
             rows.append([
                 _title(component),
                 component.base_package,
+                component.base_package_version or "-",
                 NOT_MANAGED_BY_UV,
-                "-",
             ])
             continue
         rows.append([_title(component), *versions])

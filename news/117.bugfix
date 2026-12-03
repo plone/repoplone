@@ -1,1 +1,1 @@
-`repoplone deps check` no longer stops at a python component that uv does not manage: its row says "not managed by uv" and the other components are still compared. @ericof
+`repoplone deps check` no longer stops at a python component that uv does not manage: its row shows the version in use, says "not managed by uv" instead of the latest version, and the other components are still compared. @ericof

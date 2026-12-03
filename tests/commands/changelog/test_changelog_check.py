@@ -244,7 +244,17 @@ def test_check_github(project):
     lines = result.stdout.splitlines()
     assert lines[0] == 'missing=["@acme/aurora-videos"]'
     assert lines[1].startswith("areas=[")
-    assert json.loads(lines[1].removeprefix("areas="))[2]["missing"] is True
+    areas = json.loads(lines[1].removeprefix("areas="))
+    assert areas[2]["missing"] is True
+    # File lists stay in --json: step outputs have size limits.
+    assert set(areas[2]) == {
+        "name",
+        "path",
+        "news_folder",
+        "requires",
+        "has",
+        "missing",
+    }
     start = lines.index("summary<<REPOPLONE_NEWS_SUMMARY")
     assert lines[-1] == "REPOPLONE_NEWS_SUMMARY"
     summary = lines[start + 1 : -1]
@@ -261,3 +271,18 @@ def test_check_unknown_base(project):
     result = runner.invoke(app, ["changelog", "check", "--compare-with", "nope"])
     assert result.exit_code == 1
     assert "Cannot compare with 'nope'" in result.output
+
+
+def test_check_table_folds_long_names(project):
+    """Scoped package names are folded, not cut, in a narrow terminal."""
+    _write(project, "packages/aurora-videos/index.js")
+    result = runner.invoke(
+        app, ["changelog", "check", "--compare-with", BASE], env={"COLUMNS": "60"}
+    )
+    assert result.exit_code == 1
+    assert "…" not in result.stdout
+    text = "".join(
+        line.split("│")[1].strip() for line in result.stdout.splitlines() if "│" in line
+    )
+    for name in AREAS:
+        assert name in text

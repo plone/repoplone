@@ -152,6 +152,34 @@ def update_backend_changelog(
     return result
 
 
+def _missing_copy_message(package_name: str, path: Path) -> str:
+    return (
+        f"Not copying the changelog of {package_name} to {path}: "
+        "the file does not exist."
+    )
+
+
+def warn_missing_component_changelogs(settings: t.RepositorySettings) -> list[Path]:
+    """Warn about the component changelogs a release would not write.
+
+    A release copies a component's ``changelog_package`` changelog over
+    ``<component path>/CHANGELOG.md`` only when that file exists, so a missing
+    one is reported before the release, with the warning the release gives.
+
+    :param settings: Repository settings.
+    :returns: The missing files, one per component that names a package.
+    """
+    missing = []
+    for component in settings.components:
+        if not component.changelog_package:
+            continue
+        path = Path(component.path) / "CHANGELOG.md"
+        if not path.exists():
+            logger.warning(_missing_copy_message(component.changelog_package, path))
+            missing.append(path)
+    return missing
+
+
 def _copy_to_components(settings: t.RepositorySettings, package: t.Package) -> None:
     """Copy a package changelog over the changelog of the components it feeds.
 
@@ -171,10 +199,7 @@ def _copy_to_components(settings: t.RepositorySettings, package: t.Package) -> N
         if component_changelog.exists():
             component_changelog.write_text(package_changelog.read_text())
         else:
-            logger.warning(
-                f"Not copying the changelog of {package.name} to "
-                f"{component_changelog}: the file does not exist."
-            )
+            logger.warning(_missing_copy_message(package.name, component_changelog))
 
 
 def update_frontend_changelog(
