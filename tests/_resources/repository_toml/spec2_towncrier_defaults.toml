@@ -1,0 +1,21 @@
+# No towncrier table anywhere: each package finds its settings the way
+# towncrier does, takes its name as heading, and the repository has no
+# section of its own.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[package]]
+type = "python-plone"
+name = "acme.core"
+path = "backend"
+changelog = "backend/CHANGELOG.md"
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-core"
+path = "frontend/packages/volto-core"
+changelog = "frontend/packages/volto-core/CHANGELOG.md"

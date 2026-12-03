@@ -1,0 +1,32 @@
+# The three ways TOML spells the same towncrier table.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[package]]
+type = "python-plone"
+name = "acme.core"
+path = "backend"
+changelog = "backend/CHANGELOG.md"
+towncrier.settings = "backend/pyproject.toml"
+towncrier.section = "Dotted"
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-core"
+path = "frontend/packages/volto-core"
+changelog = "frontend/packages/volto-core/CHANGELOG.md"
+towncrier = { settings = "frontend/packages/volto-core/towncrier.toml", section = "Inline" }
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-theme"
+path = "frontend/packages/volto-theme"
+changelog = "frontend/packages/volto-theme/CHANGELOG.md"
+
+[package.towncrier]
+settings = "frontend/packages/volto-theme/towncrier.toml"
+section = "Sub-table"

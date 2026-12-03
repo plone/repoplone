@@ -1,4 +1,4 @@
-# `section` overrides the changelog heading, which defaults to the package name.
+# `towncrier.section` overrides the changelog heading, which defaults to the package name.
 spec_version = "2"
 
 [repository]
@@ -10,14 +10,14 @@ version = "version.txt"
 type = "python-plone"
 name = "acme.core"
 path = "backend"
-section = "Backend"
+towncrier.section = "Backend"
 changelog = "backend/CHANGELOG.md"
-towncrier_settings = "backend/pyproject.toml"
+towncrier.settings = "backend/pyproject.toml"
 
 [[package]]
 type = "node-volto"
 name = "@acme/volto-core"
 path = "frontend/packages/volto-core"
-section = "Frontend"
+towncrier.section = "Frontend"
 changelog = "frontend/packages/volto-core/CHANGELOG.md"
-towncrier_settings = "frontend/packages/volto-core/towncrier.toml"
+towncrier.settings = "frontend/packages/volto-core/towncrier.toml"

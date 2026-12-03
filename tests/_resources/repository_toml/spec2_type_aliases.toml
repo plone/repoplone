@@ -12,7 +12,7 @@ type = "backend"
 name = "acme.core"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
-towncrier_settings = "backend/pyproject.toml"
+towncrier.settings = "backend/pyproject.toml"
 plone_versions = ["6.1"]
 
 [[package]]
@@ -20,4 +20,4 @@ type = "frontend"
 name = "@acme/volto-core"
 path = "frontend/packages/volto-core"
 changelog = "frontend/packages/volto-core/CHANGELOG.md"
-towncrier_settings = "frontend/packages/volto-core/towncrier.toml"
+towncrier.settings = "frontend/packages/volto-core/towncrier.toml"

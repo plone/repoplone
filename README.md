@@ -412,7 +412,7 @@ uvx repoplone settings sanity-check
 See [Migrating from specification 1](#migrating-from-specification-1) for everything the command changes. Before committing the result, review the following:
 
 - **Release step ids.** A specification 2 file accepts only `release_python` and `release_node`. The command renames them in `[repository.release]`. Update any script or CI job that passes `--start-step release_backend` or `release_frontend` too. `--start-step` still accepts the old ids, but the new ones are the names to use from now on.
-- **Changelog headings.** Package sections in the repository changelog are titled with the package name instead of `Backend` / `Frontend`. Add `section = "Backend"` or `section = "Frontend"` to a `[[package]]` entry to keep the old heading.
+- **Changelog headings.** Package sections in the repository changelog are titled with the package name instead of `Backend` / `Frontend`. Add `towncrier.section = "Backend"` or `towncrier.section = "Frontend"` to a `[[package]]` entry to keep the old heading.
 - **Comments.** A comment placed between the end of `[frontend.package]` and the next table may be dropped. The command reports each one so you can restore it.
 - **Project release hooks.** `settings.backend` and `settings.frontend` still return the primary package of the `python` and `node` families, so existing `local_step` hooks keep working.
 
@@ -489,7 +489,7 @@ primary = true
 name = "acme.core"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
-towncrier_settings = "backend/pyproject.toml"
+towncrier.section = "Backend"
 base_package = "Products.CMFPlone"
 publish = true
 
@@ -498,7 +498,6 @@ type = "python-plone"
 name = "acme.theme"
 path = "backend/sources/acme.theme"
 changelog = "backend/sources/acme.theme/CHANGELOG.md"
-towncrier_settings = "backend/sources/acme.theme/pyproject.toml"
 publish = true
 
 [[package]]
@@ -507,7 +506,7 @@ primary = true
 name = "@acme/volto-core"
 path = "frontend/packages/volto-core"
 changelog = "frontend/packages/volto-core/CHANGELOG.md"
-towncrier_settings = "frontend/packages/volto-core/towncrier.toml"
+towncrier.settings = "frontend/packages/volto-core/towncrier.toml"
 publish = true
 
 [[package]]
@@ -515,9 +514,10 @@ type = "node-volto"
 name = "@acme/volto-theme"
 path = "frontend/packages/volto-theme"
 changelog = "frontend/packages/volto-theme/CHANGELOG.md"
-towncrier_settings = "frontend/packages/volto-theme/towncrier.toml"
 publish = true
 ```
+
+Here `acme.theme` and `@acme/volto-theme` rely on the [`towncrier` defaults](#the-towncrier-table): their settings file is found in their `path`, and their changelog heading is their name.
 
 A repository that releases a single Python package living at its own root needs no frontend at all:
 
@@ -535,7 +535,7 @@ name = "acme-tool"
 path = "."
 code_path = "src/acme_tool"
 changelog = "CHANGELOG.md"
-towncrier_settings = "pyproject.toml"
+towncrier.settings = "pyproject.toml"
 publish = true
 ```
 
@@ -569,12 +569,65 @@ Mark it with `primary = true`. When a family marks none, the first one in the fi
 | `name`               | Package name, as published to PyPI or npm.                                   |
 | `path`               | Path to the package, relative to the repository root. Use `"."` for a package that *is* the repository. |
 | `changelog`          | Path to the package changelog.                                               |
-| `towncrier_settings` | Path to the package Towncrier settings.                                      |
+| `towncrier`          | News fragment settings: `settings` and `section`. See [The `towncrier` table](#the-towncrier-table). |
 | `code_path`          | Path to the source code, relative to `path`.                                 |
 | `publish`            | Whether to publish this package to its registry.                             |
 | `primary`            | Marks the primary package of its family.                                     |
-| `section`            | Heading for this package in the repository changelog. Defaults to its name.  |
 | `base_package`       | Package this one builds on. Only meaningful on a family's primary package.   |
+
+### The `towncrier` table
+
+The news fragments of a repository are configured with a `towncrier` table. The same table is used in two places, with the same two keys:
+
+| Key        | Description                                                                 |
+|------------|-----------------------------------------------------------------------------|
+| `settings` | Path to the Towncrier settings file, relative to the repository root.       |
+| `section`  | Heading for these news fragments in the repository changelog.               |
+
+What changes between the two places is the defaults.
+
+**In a `[[package]]` entry**, the table is optional:
+
+- `settings` defaults to the file Towncrier itself would use in the package `path`: `towncrier.toml` if it exists, otherwise `pyproject.toml`.
+- `section` defaults to the package `name`.
+
+A package that follows the usual layout needs no Towncrier lines at all. Set only what differs:
+
+```toml
+[[package]]
+type = "python-plone"
+name = "acme.core"
+path = "backend"
+changelog = "backend/CHANGELOG.md"
+towncrier.section = "Backend"
+```
+
+**In `[repository]`**, the table is opt-in: a `[repository.towncrier]` table turns the repository-level news fragments on, and leaving it out turns them off.
+
+- `settings` defaults to `towncrier.toml`.
+- `section` defaults to `"Project"`.
+
+```toml
+[repository.towncrier]
+```
+
+TOML offers three spellings of the same table, and all of them work:
+
+```toml
+# Dotted keys
+towncrier.settings = "backend/pyproject.toml"
+towncrier.section = "Backend"
+
+# An inline table
+towncrier = { settings = "backend/pyproject.toml", section = "Backend" }
+
+# A sub-table, after the package's other keys
+[package.towncrier]
+settings = "backend/pyproject.toml"
+section = "Backend"
+```
+
+A misspelled key, an empty value, or `enabled` in `[repository.towncrier]` is an error rather than a silent fall back to the default.
 
 ### What changed from specification 1
 
@@ -584,7 +637,9 @@ Mark it with `primary = true`. When a family marks none, the first one in the fi
 | `compose` as a string or a list                    | a list                                                  |
 | `repository.managed_by_uv`, `backend.path`, `frontend.path` | removed                                        |
 | release steps `release_backend`, `release_frontend`| `release_python`, `release_node`                        |
-| changelog sections titled `Backend` / `Frontend`   | titled with the package name, unless `section` says otherwise |
+| `towncrier_settings` and `section` on a package    | `towncrier.settings` and `towncrier.section`, both optional |
+| `repository.towncrier.enabled`                     | removed: the table being present turns it on            |
+| changelog sections titled `Backend` / `Frontend`   | titled with the package name, unless `towncrier.section` says otherwise |
 
 The release step ids are user-facing, so the rename is gradual: a specification 1 file accepts either spelling, a specification 2 file accepts only the new ones, and `--start-step` always accepts both.
 
@@ -606,12 +661,14 @@ The command rewrites `repository.toml` in place, preserving comments and formatt
 - turns each component's package table into a `[[package]]` entry, with its `type` and `primary = true`
 - normalizes `compose` to a list
 - removes the deprecated `repository.managed_by_uv`, `backend.path` and `frontend.path`
+- moves each package's `towncrier_settings` and `section` into its `towncrier` table, written as `towncrier.settings` and `towncrier.section`
+- removes `repository.towncrier.enabled`, and removes a `[repository.towncrier]` table that names no `settings` file, since specification 1 treated it as off
 - renames the release step ids
 - leaves tables it does not own, such as `[cookieplone]`, alone
 
 Every change is reported. Use `--dry-run` to print the result without writing it, and `--path` to migrate a file other than the detected one.
 
-The command does **not** add `section` options to keep the old `Backend` / `Frontend` changelog headings — migrating is the deliberate moment those become package names. It says so, and adding `section = "Backend"` to a package restores the old heading.
+The command does **not** add `towncrier.section` options to keep the old `Backend` / `Frontend` changelog headings — migrating is the deliberate moment those become package names. It says so, and adding `towncrier.section = "Backend"` to a package restores the old heading.
 
 ## Contribute 🤝
 

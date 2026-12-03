@@ -13,6 +13,7 @@ from pathlib import Path
 from pytest_jsonschema import schemas as plugin_schemas
 from repoplone import schemas
 
+import copy
 import jsonschema
 import pytest
 import tomlkit
@@ -108,16 +109,49 @@ PENDING_UPSTREAM: dict[str, str] = {
     ),
 }
 
+#: Invalid fixtures the *published* spec 2 schema still accepts. The other
+#: towncrier fixtures are rejected upstream too, if only because their
+#: packages lack the towncrier_settings key pytest-jsonschema 1.1.0 requires.
+PENDING_UPSTREAM_INVALID: dict[str, str] = {
+    "spec2_invalid_towncrier_flat_settings.toml": (
+        "the published schema still requires the flat towncrier_settings key"
+    ),
+}
 
-def _plugin_params(paths: list[Path]) -> list:
-    """Return parametrize entries, marking the ones the published schema rejects.
+#: Why a valid spec 2 file fails through the published schema when its
+#: packages use the towncrier table instead of the flat keys.
+TOWNCRIER_TABLE_PENDING = (
+    "the published schema still requires towncrier_settings on every package"
+)
+
+
+def _pending_reason(path: Path) -> str | None:
+    """Return why the published schema rejects a valid fixture, if it does.
+
+    :param path: Fixture path.
+    :returns: The reason, or ``None`` when the published schema accepts it.
+    """
+    if reason := PENDING_UPSTREAM.get(path.name):
+        return reason
+    packages = _load(path).get("package", [])
+    if any("towncrier_settings" not in package for package in packages):
+        return TOWNCRIER_TABLE_PENDING
+    return None
+
+
+def _plugin_params(paths: list[Path], valid: bool = True) -> list:
+    """Return parametrize entries, marking the ones where upstream lags.
 
     :param paths: Fixture paths.
+    :param valid: Whether the fixtures must pass validation.
     :returns: One entry per path, xfailed where upstream lags.
     """
     params = []
     for path in paths:
-        reason = PENDING_UPSTREAM.get(path.name)
+        if valid:
+            reason = _pending_reason(path)
+        else:
+            reason = PENDING_UPSTREAM_INVALID.get(path.name)
         marks = [pytest.mark.xfail(strict=True, reason=reason)] if reason else []
         params.append(
             pytest.param(path, marks=marks, id=f"{path.parent.name}/{path.name}")
@@ -218,10 +252,12 @@ def test_shipped_spec1_schema_matches_pytest_jsonschema():
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "repository-v2 dropped the node-aurora base_package requirement once "
-        "the default (@plone/aurora) was settled. pytest-jsonschema 1.1.0 "
-        "still ships the stricter copy. When a release carries the change "
-        "this XPASSes and fails strictly -- remove the marker then."
+        "repository-v2 dropped the node-aurora base_package requirement and "
+        "replaced towncrier_settings, section and the repository-level "
+        "repositoryTowncrier definition with a shared towncrier table. "
+        "pytest-jsonschema 1.1.0 still ships the older copy. When a release "
+        "carries the change this XPASSes and fails strictly -- remove the "
+        "marker then."
     ),
 )
 def test_shipped_spec2_schema_matches_pytest_jsonschema():
@@ -229,17 +265,66 @@ def test_shipped_spec2_schema_matches_pytest_jsonschema():
     assert schemas.load(name) == plugin_schemas.load(name)
 
 
+#: The repository-level towncrier definition pytest-jsonschema 1.1.0 ships.
+PUBLISHED_REPOSITORY_TOWNCRIER = {
+    "type": "object",
+    "description": "Repository-level towncrier settings.",
+    "properties": {
+        "enabled": {
+            "description": (
+                "Whether the repository-level towncrier is enabled. Derived "
+                "from the presence of this table."
+            ),
+            "type": "boolean",
+        },
+        "section": {
+            "description": (
+                "Heading used for this section in the repository changelog."
+            ),
+            "type": "string",
+        },
+        "settings": {
+            "description": "Path to the towncrier settings file.",
+            "type": "string",
+        },
+    },
+    "additionalProperties": True,
+}
+
+#: The flat package keys pytest-jsonschema 1.1.0 ships.
+PUBLISHED_PACKAGE_TOWNCRIER_KEYS = {
+    "towncrier_settings": {
+        "description": (
+            "Path to the package towncrier settings, relative to the repository root."
+        ),
+        "type": "string",
+        "minLength": 1,
+    },
+    "section": {
+        "description": (
+            "Heading used for this package in the repository changelog. "
+            "Defaults to the package name."
+        ),
+        "type": "string",
+        "minLength": 1,
+    },
+}
+
+
 def test_spec2_schemas_differ_only_in_the_known_way():
     """Pin exactly how the two spec 2 copies differ, so nothing else drifts.
 
     The plain equality check above is expected to fail until pytest-jsonschema
     ships the update; without this, any *other* edit to one copy would hide
-    behind that expected failure.
+    behind that expected failure. Two changes are pending upstream: the
+    node-aurora base_package branch, and the towncrier table.
     """
-    ours = schemas.load(schemas.SPEC_SCHEMAS[2])
-    theirs = plugin_schemas.load(schemas.SPEC_SCHEMAS[2])
-    ours_branches = ours["$defs"]["package"]["allOf"]
-    theirs_branches = theirs["$defs"]["package"]["allOf"]
+    ours = copy.deepcopy(schemas.load(schemas.SPEC_SCHEMAS[2]))
+    theirs = copy.deepcopy(plugin_schemas.load(schemas.SPEC_SCHEMAS[2]))
+    ours_package = ours["$defs"]["package"]
+    theirs_package = theirs["$defs"]["package"]
+
+    # 1. The node-aurora branch, which upstream still carries.
     aurora = {
         "$comment": (
             "node-aurora has no built-in base package default, so it must be declared."
@@ -250,15 +335,32 @@ def test_spec2_schemas_differ_only_in_the_known_way():
         },
         "then": {"required": ["base_package"]},
     }
-    assert theirs_branches == [*ours_branches, aurora]
+    assert theirs_package.pop("allOf") == [*ours_package.pop("allOf"), aurora]
 
-    # Everything outside that one branch is identical.
-    ours_rest = {k: v for k, v in ours.items() if k != "$defs"}
-    theirs_rest = {k: v for k, v in theirs.items() if k != "$defs"}
-    assert ours_rest == theirs_rest
-    ours_defs = {k: v for k, v in ours["$defs"].items() if k != "package"}
-    theirs_defs = {k: v for k, v in theirs["$defs"].items() if k != "package"}
-    assert ours_defs == theirs_defs
+    # 2. The towncrier table: one shared definition here, flat keys upstream.
+    assert theirs_package.pop("required") == [
+        *ours_package.pop("required"),
+        "towncrier_settings",
+    ]
+    ours_towncrier = ours_package["properties"].pop("towncrier")
+    assert ours_towncrier["$ref"] == "#/$defs/towncrier"
+    for key, published in PUBLISHED_PACKAGE_TOWNCRIER_KEYS.items():
+        assert theirs_package["properties"].pop(key) == published
+    ours_repository = ours["$defs"]["repository"]["properties"].pop("towncrier")
+    assert ours_repository["$ref"] == "#/$defs/towncrier"
+    assert theirs["$defs"]["repository"]["properties"].pop("towncrier") == {
+        "$ref": "#/$defs/repositoryTowncrier"
+    }
+    assert theirs["$defs"].pop("repositoryTowncrier") == (
+        PUBLISHED_REPOSITORY_TOWNCRIER
+    )
+    assert set(ours["$defs"].pop("towncrier")["properties"]) == {
+        "settings",
+        "section",
+    }
+
+    # Everything else is identical, key order included.
+    assert ours == theirs
 
 
 @pytest.mark.parametrize("path", VALID_SPEC1_FILES, ids=_ids(VALID_SPEC1_FILES))
@@ -272,6 +374,6 @@ def test_valid_spec2_file_through_plugin(schema_validate_file, path: Path):
     assert schema_validate_file(path=path, schema_name="repository-v2") is True
 
 
-@pytest.mark.parametrize("path", INVALID_SPEC2_FILES, ids=_ids(INVALID_SPEC2_FILES))
+@pytest.mark.parametrize("path", _plugin_params(INVALID_SPEC2_FILES, valid=False))
 def test_invalid_spec2_file_through_plugin(schema_validate_file, path: Path):
     assert schema_validate_file(path=path, schema_name="repository-v2") is False

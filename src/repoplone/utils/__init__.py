@@ -4,6 +4,7 @@ from dynaconf.utils.boxing import DynaBox
 from pathlib import Path
 from repoplone import _types as t
 from repoplone import defaults
+from repoplone.utils import _towncrier as towncrier_utils
 from repoplone.utils import versions
 from repoplone.utils._path import frontend_root
 from repoplone.utils.dependencies import frontend as frontend_utils
@@ -66,14 +67,15 @@ def _section_name(package: t.Package, spec_version: int) -> str:
 def get_towncrier_settings(
     root_path: Path,
     packages: list[t.Package],
-    repository: dict,
+    repository: dict | None,
     spec_version: int = 1,
 ) -> t.TowncrierSettings:
     """Return the towncrier sections of a repository, in document order.
 
     :param root_path: Repository root.
     :param packages: Every package declared in the file.
-    :param repository: The ``[repository.towncrier]`` table.
+    :param repository: The ``[repository.towncrier]`` table, or ``None`` when
+        the file has none.
     :param spec_version: Spec version of the file.
     :returns: The towncrier settings.
     """
@@ -87,11 +89,15 @@ def get_towncrier_settings(
         for package in packages
         if package.enabled
     ]
-    if repository and (towncrier := repository.get("settings", "")):
-        path: Path = root_path / towncrier
-        sections.append(
-            t.TowncrierSection("repository", repository["section"], path.resolve())
-        )
+    if spec_version == 1:
+        if repository and (towncrier := repository.get("settings", "")):
+            path: Path = root_path / towncrier
+            sections.append(
+                t.TowncrierSection("repository", repository["section"], path.resolve())
+            )
+    elif resolved := towncrier_utils.repository_section(root_path, repository):
+        settings_path, section = resolved
+        sections.append(t.TowncrierSection("repository", section, settings_path))
     return t.TowncrierSettings(sections=sections)
 
 
@@ -120,6 +126,7 @@ def _get_package_info(
     package_settings: DynaBox,
     package_type: str,
     version_func: Callable,
+    spec_version: int = 1,
 ) -> dict:
     """Return the fields shared by every package, whatever its type.
 
@@ -127,11 +134,20 @@ def _get_package_info(
     :param package_settings: Raw package table read from ``repository.toml``.
     :param package_type: Canonical package type.
     :param version_func: Callable reading the current version from the package.
+    :param spec_version: Spec version of the file. Spec 2 reads the towncrier
+        settings from the package's ``towncrier`` table; spec 1 from its flat
+        ``towncrier_settings`` and ``section`` keys.
     :returns: Keyword arguments for the package dataclass.
     """
     path = (root_path / str(package_settings.path)).resolve()
     changelog = (root_path / str(package_settings.changelog)).resolve()
-    towncrier = (root_path / str(package_settings.towncrier_settings)).resolve()
+    if spec_version == 1:
+        towncrier = (root_path / str(package_settings.towncrier_settings)).resolve()
+        section = str(package_settings.get("section", "") or "")
+    else:
+        raw_towncrier = package_settings.get("towncrier", None)
+        towncrier = towncrier_utils.package_settings(root_path, path, raw_towncrier)
+        section = towncrier_utils.package_section(raw_towncrier)
     raw_code_path = package_settings.get("code_path", "src")
     code_path = (path / str(raw_code_path)).resolve()
     package_name = package_settings.name
@@ -152,7 +168,7 @@ def _get_package_info(
         "towncrier": towncrier,
         "type": package_type,
         "primary": bool(package_settings.get("primary", False)),
-        "section": str(package_settings.get("section", "") or ""),
+        "section": section,
     }
     return payload
 
@@ -190,17 +206,19 @@ def _build_backend_package(
     root_path: Path,
     package_settings: DynaBox,
     package_type: str = "python-plone",
+    spec_version: int = 1,
 ) -> t.BackendPackage:
     """Build a package of the python family from one raw package table.
 
     :param root_path: Repository root.
     :param package_settings: Raw ``package`` table read from ``repository.toml``.
     :param package_type: Canonical package type.
+    :param spec_version: Spec version of the file.
     :returns: The package.
     """
     version_func = versions.get_backend_version
     package_info = _get_package_info(
-        root_path, package_settings, package_type, version_func
+        root_path, package_settings, package_type, version_func, spec_version
     )
     if package_info["enabled"]:
         package_path = package_info["path"]
@@ -245,17 +263,19 @@ def _build_frontend_package(
     root_path: Path,
     package_settings: DynaBox,
     package_type: str = "node-volto",
+    spec_version: int = 1,
 ) -> t.FrontendPackage:
     """Build a package of the node family from one raw package table.
 
     :param root_path: Repository root.
     :param package_settings: Raw ``package`` table read from ``repository.toml``.
     :param package_type: Canonical package type.
+    :param spec_version: Spec version of the file.
     :returns: The package.
     """
     version_func = versions.get_frontend_version
     package_info = _get_package_info(
-        root_path, package_settings, package_type, version_func
+        root_path, package_settings, package_type, version_func, spec_version
     )
     if package_info["enabled"]:
         path = frontend_root(root_path, package_info["path"])
@@ -292,6 +312,8 @@ def build_package(
 ) -> t.Package:
     """Build a package of any type from one raw ``[[package]]`` table.
 
+    Only specification 2 declares ``[[package]]`` tables.
+
     :param root_path: Repository root.
     :param package_settings: Raw ``[[package]]`` entry.
     :param package_type: Canonical package type.
@@ -299,4 +321,4 @@ def build_package(
     """
     family = t.PACKAGE_FAMILIES[package_type]
     builder = PACKAGE_BUILDERS[family]
-    return builder(root_path, package_settings, package_type)
+    return builder(root_path, package_settings, package_type, spec_version=2)

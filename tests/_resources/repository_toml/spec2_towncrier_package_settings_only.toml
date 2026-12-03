@@ -1,0 +1,14 @@
+# Only the settings file is set; the heading defaults to the package name.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[package]]
+type = "python-plone"
+name = "acme.core"
+path = "backend"
+changelog = "backend/CHANGELOG.md"
+towncrier.settings = "backend/news.toml"

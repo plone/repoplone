@@ -158,7 +158,7 @@ def _get_settings(cwd_path: Path) -> t.RepositorySettings:
     version: str = version_path.read_text().strip()
     version_format: str = repository.get("version_format", "semver")
     compose_path: list[Path] = _get_compose_path(root_path, raw_settings)
-    repository_towncrier: dict = repository.get("towncrier", {})
+    repository_towncrier: dict | None = repository.get("towncrier", None)
     packages = _get_packages(root_path, raw_settings, spec_version)
     backend = _family_primary(root_path, raw_settings, packages, t.FAMILY_PYTHON)
     managed_by_uv = backend.managed_by_uv
