@@ -9,10 +9,8 @@ import typer
 app = RepoPlone()
 
 
-@app.callback(invoke_without_command=True)
-def main(
-    ctx: typer.Context,
-):
+@app.command()
+def preview(ctx: typer.Context):
     """Generate a draft of the final changelog."""
     settings: t.RepositorySettings = ctx.obj.settings
     original_version = settings.version

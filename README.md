@@ -157,7 +157,7 @@ uvx repoplone versions dependencies
 To generate and display the draft changelog, run:
 
 ```bash
-uvx repoplone changelog
+uvx repoplone changelog preview
 ```
 
 ## Releasing Monorepo Packages
