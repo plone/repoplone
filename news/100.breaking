@@ -1,1 +1,0 @@
-Drop support for Python 3.10, which reached its end of life in October 2026. RepoPlone now requires Python 3.11 or later. @ericof

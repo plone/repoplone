@@ -1,1 +1,0 @@
-`repoplone deps upgrade frontend` now rejects a version that is not a semantic version with a short message instead of a traceback, and suggests the semantic version for a PyPI-style one, such as `2.0.0-beta.3` for `2.0.0b3`. @ericof

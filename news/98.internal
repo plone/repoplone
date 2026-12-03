@@ -1,1 +1,0 @@
-Configure Dependabot to keep GitHub Actions and Python dependencies up to date, and use `astral-sh/setup-uv@v7` in every workflow job. @ericof

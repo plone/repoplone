@@ -1,1 +1,0 @@
-Replace the deprecated `DataDict.to_dict()` call from dynaconf with `dict()`. @ericof

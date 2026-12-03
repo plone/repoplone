@@ -2,6 +2,42 @@
 
 <!-- towncrier release notes start -->
 
+## 2.0.0a1 (2026-12-03)
+
+
+### Breaking changes:
+
+- Drop support for Python 3.10, which reached its end of life in October 2026. RepoPlone now requires Python 3.11 or later. @ericof [#100](https://github.com/plone/repoplone/issues/100)
+
+
+### Feature
+
+- RepoPlone can release itself: the repository now ships a specification 2 `repository.toml` that declares it as a single Python package at the repository root. @ericof [#87](https://github.com/plone/repoplone/issues/87)
+- Added specification 2 of `repository.toml`, selected by a top-level `spec_version = "2"`. It replaces the `[backend]` and `[frontend]` component tables with a flat `[[package]]` array, where each entry declares a `type` (`python-plone`, `python`, `node-volto`, `node-aurora` or `node`) and optionally `primary = true`. A repository can now release several backend or frontend packages, and a single Python or Node package living at the repository root. Files without `spec_version` keep the specification 1 behavior. Both specifications are described by JSON Schemas shipped with repoplone, and `repoplone settings migrate` converts an existing file. @ericof [#88](https://github.com/plone/repoplone/issues/88)
+- When `GITHUB_TOKEN` is not set, repoplone now offers to reuse the authentication session from the GitHub CLI (`gh`), after asking for confirmation in the terminal. @fredvd 
+
+
+### Bugfix
+
+- `repoplone deps upgrade frontend` now rejects a version that is not a semantic version with a short message instead of a traceback, and suggests the semantic version for a PyPI-style one, such as `2.0.0-beta.3` for `2.0.0b3`. @ericof [#84](https://github.com/plone/repoplone/issues/84)
+- RepoPlone now looks for `repository.toml` only in the current directory and its parents. Before, a `repository.toml` next to the RepoPlone installation could be read instead of the managed project's, for example when running RepoPlone from its own checkout with `uv run --project`. @ericof 
+- The deprecation warnings for `repository.managed_by_uv`, `backend.path`, `frontend.path` and a string `repository.compose` no longer promise removal in version 1.0.0; they now say the setting is not supported in spec 2 and point to `repoplone settings migrate`. @ericof 
+
+
+### Internal
+
+- Remove zest.releaser: `make release` now releases RepoPlone with RepoPlone. @ericof [#87](https://github.com/plone/repoplone/issues/87)
+- Configure Dependabot to keep GitHub Actions and Python dependencies up to date, and use `astral-sh/setup-uv@v7` in every workflow job. @ericof [#98](https://github.com/plone/repoplone/issues/98)
+- Upgrade dependencies: dynaconf 3.3.5, GitPython 3.2.1, hatch 1.18.2, hatchling 1.33.0, mxdev 5.4.1, packaging 26.4, PyYAML 6.0.4, requests 2.34.2, semver 3.2.0, tomlkit 0.15.3, towncrier 26.9.0 and typer 0.29.3. @ericof [#101](https://github.com/plone/repoplone/issues/101)
+- RepoPlone 1.x is now maintained on the `1.x` branch, while `main` develops the next major release. The changelog check runs on pull requests to both, and the README documents the branch policy. @ericof [#102](https://github.com/plone/repoplone/issues/102)
+- Publish RepoPlone to PyPI from GitHub Actions with trusted publishing. @ericof [#110](https://github.com/plone/repoplone/issues/110)
+- Replace the deprecated `DataDict.to_dict()` call from dynaconf with `dict()`. @ericof 
+
+
+### Documentation
+
+- Added an "Upgrading from RepoPlone 1.x" section to the README, covering the upgrade itself and the move from specification 1 to specification 2 of `repository.toml`. @ericof 
+
 ## 1.1.4 (2026-10-08)
 
 

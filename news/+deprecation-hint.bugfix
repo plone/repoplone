@@ -1,1 +1,0 @@
-The deprecation warnings for `repository.managed_by_uv`, `backend.path`, `frontend.path` and a string `repository.compose` no longer promise removal in version 1.0.0; they now say the setting is not supported in spec 2 and point to `repoplone settings migrate`. @ericof
