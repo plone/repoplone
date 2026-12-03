@@ -1,0 +1,19 @@
+# The type is one of the package types.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[component]]
+name = "volto"
+type = "node-react"
+path = "volto"
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-core"
+path = "packages/volto-core"
+changelog = "packages/volto-core/CHANGELOG.md"
+components = ["volto"]

@@ -1,0 +1,9 @@
+{
+  "name": "fake-components-volto",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@acme/volto-videos": "workspace:*",
+    "@acme/videos-core": "workspace:*"
+  }
+}

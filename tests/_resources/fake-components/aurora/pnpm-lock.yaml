@@ -1,0 +1,31 @@
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies:
+      '@plone/aurora':
+        specifier: 1.0.0-alpha.30
+        version: 1.0.0-alpha.30
+
+packages:
+
+  '@plone/aurora@1.0.0-alpha.30':
+    resolution: {integrity: sha512-AAAA}
+
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      '@acme/aurora-videos':
+        specifier: workspace:*
+        version: link:../packages/aurora-videos
+
+packages:
+
+  react@19.2.7:
+    resolution: {integrity: sha512-BBBB}

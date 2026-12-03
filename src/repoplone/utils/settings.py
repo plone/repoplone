@@ -5,6 +5,8 @@ from pathlib import PosixPath
 from repoplone import _types as t
 from typing import Any
 
+import json
+
 
 def _serialize_value(value: Any) -> Any:
     if is_dataclass(value):
@@ -34,3 +36,100 @@ def settings_to_dict(settings: t.RepositorySettings) -> dict[str, Any]:
     """Recursevely convert the settings object to a dictionary."""
     data = asdict(settings)
     return _serialize_dict(data)
+
+
+#: Delimiter of the multi-line ``paths-filter`` output, in GitHub's
+#: ``name<<DELIMITER`` syntax for ``$GITHUB_OUTPUT``.
+GITHUB_OUTPUT_DELIMITER = "REPOPLONE_PATHS_FILTER"
+
+
+def _relative(settings: t.RepositorySettings, path: Path) -> str:
+    """Return a path relative to the repository root, in POSIX form."""
+    try:
+        return path.relative_to(settings.root_path).as_posix() or "."
+    except ValueError:
+        return path.as_posix()
+
+
+def components_summary(settings: t.RepositorySettings) -> list[dict[str, Any]]:
+    """Return what CI needs to know about each component.
+
+    :param settings: Repository settings.
+    :returns: One entry per component, with paths relative to the root.
+    """
+    return [
+        {
+            "name": component.name,
+            "type": component.type,
+            "path": _relative(settings, component.path),
+            "base_package": component.base_package,
+            "base_package_version": component.base_package_version,
+            "volto_version": component.volto_version,
+            "image_name": component.image_name,
+            "packages": list(component.packages),
+            "watch_paths": list(component.watch_paths),
+        }
+        for component in settings.components
+    ]
+
+
+def packages_summary(settings: t.RepositorySettings) -> list[dict[str, Any]]:
+    """Return what CI needs to know about each package.
+
+    :param settings: Repository settings.
+    :returns: One entry per package, with paths relative to the root.
+    """
+    return [
+        {
+            "name": package.name,
+            "type": package.type,
+            "family": package.family,
+            "path": _relative(settings, package.path),
+            "version": package.version,
+            "publish": package.publish,
+            "changelog": _relative(settings, package.changelog),
+            "towncrier": _relative(settings, package.towncrier),
+            "components": [
+                component.name for component in settings.components_of(package.name)
+            ],
+        }
+        for package in settings.packages
+        if package.enabled
+    ]
+
+
+def paths_filter(settings: t.RepositorySettings) -> str:
+    """Return a ``dorny/paths-filter`` filter with one entry per component.
+
+    :param settings: Repository settings.
+    :returns: The filters, as YAML.
+    """
+    lines = []
+    for component in settings.components:
+        lines.append(f"{component.name}:")
+        lines.extend(f"  - '{pattern}'" for pattern in component.watch_paths)
+    return "\n".join(lines)
+
+
+def github_outputs(settings: t.RepositorySettings) -> list[str]:
+    """Return the lines to append to ``$GITHUB_OUTPUT``.
+
+    :param settings: Repository settings.
+    :returns: ``key=value`` lines, and the multi-line ``paths-filter``.
+    """
+    compact = (",", ":")
+    components = json.dumps(components_summary(settings), separators=compact)
+    packages = json.dumps(packages_summary(settings), separators=compact)
+    lines = [
+        f"components={components}",
+        f"packages={packages}",
+        f"image-name-prefix={settings.container_images_prefix}",
+    ]
+    for component in settings.components:
+        lines.append(f"{component.name}-version={component.base_package_version}")
+        if component.type == "node-volto":
+            lines.append(f"{component.name}-volto-version={component.volto_version}")
+    lines.append(f"paths-filter<<{GITHUB_OUTPUT_DELIMITER}")
+    lines.append(paths_filter(settings))
+    lines.append(GITHUB_OUTPUT_DELIMITER)
+    return lines

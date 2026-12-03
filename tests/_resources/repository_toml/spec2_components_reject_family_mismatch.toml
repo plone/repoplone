@@ -1,0 +1,19 @@
+# A python package cannot be installed in a node app.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[component]]
+name = "volto"
+type = "node-volto"
+path = "volto"
+
+[[package]]
+type = "python-plone"
+name = "acme.core"
+path = "packages/acme-core"
+changelog = "packages/acme-core/CHANGELOG.md"
+components = ["volto"]

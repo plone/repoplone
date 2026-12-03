@@ -105,22 +105,39 @@ def node_latest_package_version(package_name: str) -> str | None:
     return version_latest(versions, allow_prerelease=True)
 
 
-def check_backend_base_package(settings: t.RepositorySettings) -> tuple[str, str, str]:
-    """Check latest version of the backend base package."""
-    package_name: str = settings.backend.base_package
-    if not settings.backend.managed_by_uv:
+def check_backend_base_package(
+    settings: t.RepositorySettings, component: t.Component | None = None
+) -> tuple[str, str, str]:
+    """Check latest version of a python component's base package.
+
+    :param settings: Repository settings.
+    :param component: The component to check; ``settings.backend`` when unset.
+    :returns: The base package, its current version and its latest version.
+    :raises RuntimeError: If the component is not managed by uv.
+    """
+    source: t.Component | t.BackendPackage = component or settings.backend
+    package_name: str = source.base_package
+    if not source.managed_by_uv:
         raise RuntimeError(
             "Backend version check is only available for installations managed by uv."
         )
-    current = settings.backend.base_package_version
+    current = source.base_package_version
 
     latest_version = python_latest_package_version(package_name) or "unknown"
     return package_name, current, latest_version
 
 
-def check_frontend_base_package(settings: t.RepositorySettings) -> tuple[str, str, str]:
-    """Check latest version of the frontend base package."""
-    package_name: str = settings.frontend.base_package
-    current = settings.frontend.base_package_version
+def check_frontend_base_package(
+    settings: t.RepositorySettings, component: t.Component | None = None
+) -> tuple[str, str, str]:
+    """Check latest version of a node component's base package.
+
+    :param settings: Repository settings.
+    :param component: The component to check; ``settings.frontend`` when unset.
+    :returns: The base package, its current version and its latest version.
+    """
+    source: t.Component | t.FrontendPackage = component or settings.frontend
+    package_name: str = source.base_package
+    current = source.base_package_version
     latest_version = node_latest_package_version(package_name) or "unknown"
     return package_name, current, latest_version

@@ -1,0 +1,52 @@
+# Three apps; a shared package belongs to both frontend apps.
+spec_version = "2"
+
+[repository]
+name = "acme-site"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[component]]
+name = "backend"
+type = "python-plone"
+path = "backend"
+base_package_version_file = "constraints.txt"
+
+[[component]]
+name = "volto"
+type = "node-volto"
+path = "volto"
+changelog_package = "@acme/volto-core"
+
+[[component]]
+name = "aurora"
+type = "node-aurora"
+path = "aurora"
+
+[[package]]
+type = "python-plone"
+name = "acme.core"
+path = "packages/acme-core"
+changelog = "packages/acme-core/CHANGELOG.md"
+components = ["backend"]
+
+[[package]]
+type = "node-volto"
+name = "@acme/volto-core"
+path = "packages/volto-core"
+changelog = "packages/volto-core/CHANGELOG.md"
+components = ["volto"]
+
+[[package]]
+type = "node-aurora"
+name = "@acme/aurora-core"
+path = "packages/aurora-core"
+changelog = "packages/aurora-core/CHANGELOG.md"
+components = ["aurora"]
+
+[[package]]
+type = "node"
+name = "@acme/shared"
+path = "packages/shared"
+changelog = "packages/shared/CHANGELOG.md"
+components = ["volto", "aurora"]

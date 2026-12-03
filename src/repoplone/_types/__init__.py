@@ -13,6 +13,7 @@ from .repository import PACKAGE_FAMILIES
 from .repository import PACKAGE_TYPE_ALIASES
 from .repository import BackendPackage
 from .repository import Changelogs
+from .repository import Component
 from .repository import FrontendPackage
 from .repository import Package
 from .repository import RepositorySettings
@@ -38,6 +39,7 @@ __all__ = [
     "BackendPackage",
     "CTLContextObject",
     "Changelogs",
+    "Component",
     "FrontendPackage",
     "MrsDeveloperEntry",
     "Package",

@@ -35,6 +35,25 @@ def dump(ctx: typer.Context):
     dutils.print_json(result)
 
 
+@app.command(name="github-outputs")
+def github_outputs(ctx: typer.Context):
+    """Print the repository settings as GitHub Actions step outputs.
+
+    Append the result to `$GITHUB_OUTPUT`:
+
+        uvx repoplone settings github-outputs >> "$GITHUB_OUTPUT"
+
+    Outputs: `components` and `packages` as compact JSON (for `fromJSON()`
+    matrices), `image-name-prefix`, one `<component>-version` per component,
+    `<component>-volto-version` for Volto components, and `paths-filter`, a
+    filter `dorny/paths-filter` accepts, with one entry per component.
+    """
+    settings: t.RepositorySettings = ctx.obj.settings
+    # Raw echo, not the rich console: it would wrap long lines and read the
+    # JSON brackets as markup.
+    typer.echo("\n".join(utils.github_outputs(settings)))
+
+
 @app.command(name="sanity-check")
 def sanity_check(ctx: typer.Context):
     """Validate `repository.toml` and resolve every release step.
@@ -122,15 +141,48 @@ def migrate(
             help="repository.toml to migrate. Defaults to the detected one.",
         ),
     ] = None,
+    components: Annotated[
+        bool,
+        typer.Option(
+            "--components",
+            help=(
+                "Also write the implicit backend and frontend components out "
+                "as \\[\\[component]] tables. Works on a specification 2 file too."
+            ),
+        ),
+    ] = False,
 ) -> None:
     """Rewrite `repository.toml` from specification 1 to specification 2.
 
     Comments and formatting are preserved. The result is validated against the
     specification 2 JSON Schema before anything is written.
+
+    With `--components`, the components repoplone derives for the file are
+    written out as `\\[\\[component]]` tables, and each package lists the
+    components it belongs to.
     """
     settings: t.RepositorySettings = ctx.obj.settings
-    target = path or (settings.root_path / migrate_utils.SETTINGS_FILE)
-    text, notes = migrate_utils.migrate_file(target)
+    default_target = settings.root_path / migrate_utils.SETTINGS_FILE
+    target = path or default_target
+    specs = None
+    if components:
+        if target.resolve() != default_target.resolve():
+            dutils.print(
+                "[bold red]--components only works on the detected "
+                "repository.toml[/bold red]: it writes out the components "
+                "repoplone derives for that file."
+            )
+            raise typer.Exit(code=1)
+        if settings.explicit_components:
+            # Raw echo: rich would read [[component]] as markup.
+            typer.echo("repository.toml already declares [[component]] tables.")
+            raise typer.Exit(code=1)
+        specs = migrate_utils.component_specs(settings.components, settings.root_path)
+    try:
+        text, notes = migrate_utils.migrate_file(target, specs)
+    except migrate_utils.MigrationError as exc:
+        typer.echo(f"Error: {exc}")
+        raise typer.Exit(code=1) from exc
     migrate_utils.validate_migrated(text)
     for note in notes:
         dutils.indented_print(f"- {note}")
@@ -141,4 +193,7 @@ def migrate(
         typer.echo(f"\nDry run: {target} was not modified.")
         return
     target.write_text(text)
-    typer.echo(f"\nMigrated {target} to specification 2.")
+    if components:
+        typer.echo(f"\nDeclared the components of {target}.")
+    else:
+        typer.echo(f"\nMigrated {target} to specification 2.")

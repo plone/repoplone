@@ -6,10 +6,13 @@ something a person reads, and losing their comments to a migration is a poor
 trade for a slightly simpler implementation.
 """
 
+from dataclasses import dataclass
+from dataclasses import field
 from pathlib import Path
 from repoplone import _types as t
 from repoplone.exceptions import RepoPloneException
 from repoplone.release.steps import RENAMED_STEPS
+from typing import Any
 
 import tomlkit
 
@@ -317,20 +320,149 @@ def changelog_heading_note(document: tomlkit.TOMLDocument) -> str:
     )
 
 
-def migrate_file(path: Path) -> tuple[str, list[str]]:
+#: Package keys that belong to the component once a file declares them.
+COMPONENT_OWNED_PACKAGE_KEYS: tuple[str, ...] = ("primary", "base_package")
+
+
+@dataclass
+class ComponentSpec:
+    """A component to write out as a ``[[component]]`` table."""
+
+    name: str
+    type: str
+    path: str
+    base_package: str = ""
+    changelog_package: str = ""
+    packages: list[str] = field(default_factory=list)
+
+
+def component_specs(
+    components: list[t.Component], root_path: Path
+) -> list[ComponentSpec]:
+    """Return the tables that declare a repository's implicit components.
+
+    :param components: The components repoplone derived for the file.
+    :param root_path: Root the component paths are written relative to.
+    :returns: One spec per component, in order.
+    """
+    specs = []
+    for component in components:
+        try:
+            path = component.path.relative_to(root_path).as_posix() or "."
+        except ValueError:
+            path = component.path.as_posix()
+        default = t.DEFAULT_BASE_PACKAGES.get(component.type, "")
+        base_package = (
+            component.base_package if component.base_package != default else ""
+        )
+        specs.append(
+            ComponentSpec(
+                name=component.name,
+                type=component.type,
+                path=path,
+                base_package=base_package,
+                changelog_package=component.changelog_package,
+                packages=list(component.packages),
+            )
+        )
+    return specs
+
+
+def _component_table(spec: ComponentSpec) -> tomlkit.items.Table:
+    """Return the ``[[component]]`` table of one component.
+
+    :param spec: The component.
+    :returns: The table, with only the keys that differ from the defaults.
+    """
+    table = tomlkit.table()
+    table["name"] = spec.name
+    table["type"] = spec.type
+    table["path"] = spec.path
+    if spec.base_package:
+        table["base_package"] = spec.base_package
+    if spec.changelog_package:
+        table["changelog_package"] = spec.changelog_package
+    return table
+
+
+def _link_packages(packages: Any, membership: dict[str, list[str]]) -> list[str]:
+    """List each package's components, and drop the keys components own.
+
+    :param packages: The ``[[package]]`` array.
+    :param membership: Component names, by package name.
+    :returns: Notes describing what changed.
+    """
+    notes = []
+    for entry in packages:
+        for key in COMPONENT_OWNED_PACKAGE_KEYS:
+            if key in entry:
+                del entry[key]
+                notes.append(f"Removed {key} from {entry['name']}")
+        names = membership.get(str(entry["name"]), [])
+        if names:
+            entry["components"] = names
+    return notes
+
+
+def declare_components(
+    document: tomlkit.TOMLDocument, specs: list[ComponentSpec]
+) -> list[str]:
+    """Write components out as ``[[component]]`` tables, in place.
+
+    Each package gets the ``components`` it belongs to, and loses ``primary``
+    and ``base_package``: both belong to the component now. The package
+    array is moved after the component array, so the file reads from the
+    apps to what they install.
+
+    :param document: A spec 2 document, or one :func:`migrate_document` rewrote.
+    :param specs: The components to declare.
+    :returns: Notes describing what changed.
+    :raises MigrationError: If the document already declares components.
+    """
+    if "component" in document:
+        raise MigrationError(f"{SETTINGS_FILE} already declares [[component]] tables.")
+    notes: list[str] = []
+    tables = tomlkit.aot()
+    membership: dict[str, list[str]] = {}
+    for spec in specs:
+        tables.append(_component_table(spec))
+        for name in spec.packages:
+            membership.setdefault(name, []).append(spec.name)
+        notes.append(f'Declared the component {spec.name} at "{spec.path}"')
+    packages = document.get("package", None)
+    if packages is not None:
+        del document["package"]
+    document["component"] = tables
+    if packages is not None:
+        notes.extend(_link_packages(packages, membership))
+        document["package"] = packages
+    return notes
+
+
+def migrate_file(
+    path: Path, components: list[ComponentSpec] | None = None
+) -> tuple[str, list[str]]:
     """Return the spec 2 rewrite of a ``repository.toml``, without writing it.
 
     :param path: File to migrate.
+    :param components: Components to write out as ``[[component]]`` tables.
+        With them, a spec 2 file without components is accepted too.
     :returns: The migrated text, and notes describing what changed.
-    :raises MigrationError: If the file is missing or already spec 2.
+    :raises MigrationError: If the file is missing, already spec 2 (and no
+        components were asked for), or already declares components.
     """
     if not path.exists():
         raise MigrationError(f"No {SETTINGS_FILE} found at {path}.")
     document = tomlkit.parse(path.read_text())
+    if components is not None and "spec_version" in document:
+        notes = declare_components(document, components)
+        return tomlkit.dumps(document), notes
     notes = migrate_document(document)
     note = changelog_heading_note(document)
     if note:
         notes.append(note)
+    if components is not None:
+        notes.extend(declare_components(document, components))
     return dump_migrated(document), notes
 
 

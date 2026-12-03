@@ -1,0 +1,12 @@
+packages:
+  - '../packages/videos-core'
+  - '../packages/aurora-videos'
+
+# Plone Aurora and its catalog. To upgrade:
+#
+#   pnpm add --config @plone/aurora@<version>
+configDependencies:
+  '@plone/aurora': 1.0.0-alpha.30
+
+overrides:
+  react: ^19.2.7
