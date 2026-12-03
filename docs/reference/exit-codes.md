@@ -45,6 +45,8 @@ In CI, check that the file exists before you rely on the exit code.
 |---|---|
 | any | `repository.toml` is not valid. |
 | `release` | PyPI or npm authentication is missing for a package with `publish = true`. |
+| `release` | The repository changelog is missing, or has no `<!-- towncrier release notes start -->` line. |
+| `release` | A tracked file has uncommitted changes, outside a dry run and a restart. |
 | `release` | `--start-step` names an unknown step. |
 | `release` | The version is not valid, is not higher than the current one, or already exists as a tag. |
 | `release` | `--start-step` skips `version`, and no version was given. |

@@ -17,10 +17,13 @@ def step_gh_release(
     try:
         check_token = ghutils.check_token(settings)
     except ValueError:
+        # The preflight check already warned about it. By now the release is
+        # tagged and pushed: failing here would report a release that
+        # happened as a failure.
         dutils.indented_print(
-            "- Skipping GitHub release creation as this is not a valid repository."
+            "- Skipping GitHub release creation: origin is not a GitHub repository."
         )
-        return False
+        return True
     if check_token:
         msg = ghutils.create_release(
             settings, state.original_version, state.next_version

@@ -14,10 +14,15 @@ app = RepoPlone()
 NO_VERSION: str = "next"
 
 
-def _preflight_check(settings: t.RepositorySettings) -> bool:
+def _preflight_check(
+    settings: t.RepositorySettings, dry_run: bool = False, restart: bool = False
+) -> bool:
     """Check if the repository is ready for a release."""
     status: bool = True
     sanity = utils.sanity_check(settings)
+    readiness = utils.readiness_check(settings, dry_run=dry_run, restart=restart)
+    sanity.errors.extend(readiness.errors)
+    sanity.warnings.extend(readiness.warnings)
 
     if sanity.warnings:
         dutils.print("\n[bold yellow]Warnings:[/bold yellow]")
@@ -62,7 +67,7 @@ def main(
     """Release the packages in this repository."""
     settings: t.RepositorySettings = ctx.obj.settings
     dutils.print(f"\n[bold green]Release {settings.name}[/bold green]")
-    if not _preflight_check(settings):
+    if not _preflight_check(settings, dry_run=dry_run, restart=bool(start_step)):
         raise typer.Exit(0)
     try:
         pipeline = ReleasePipeline(settings, dry_run, desired_version, start_step)

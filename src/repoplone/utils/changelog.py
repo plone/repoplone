@@ -69,7 +69,7 @@ def _cleanup_news(path: Path, towncrier_settings: Path):
         fragment_path.unlink()
 
 
-def _sections_owning_root(settings: t.RepositorySettings) -> set[str]:
+def sections_owning_root(settings: t.RepositorySettings) -> set[str]:
     """Return the ids of sections whose package owns the repository changelog.
 
     A package declared at the repository root points its ``changelog`` at the
@@ -99,7 +99,7 @@ def _update_project_changelog(
     header = f"## {version} ({datetime.now():%Y-%m-%d})"
     new_entry = f"{header}\n"
     has_root = False
-    owns_root = _sections_owning_root(settings)
+    owns_root = sections_owning_root(settings)
     written_sections = 0
     for section_id, section_data in sections.items():
         if section_id == "repository":
@@ -118,6 +118,12 @@ def _update_project_changelog(
         CHANGELOG_PLACEHOLDER, f"{CHANGELOG_PLACEHOLDER}\n{new_entry}"
     )
     if not draft and written_sections:
+        if CHANGELOG_PLACEHOLDER not in changelog_text:
+            # Writing would leave the file unchanged, and the cleanup below
+            # would then delete the fragments the entry was built from.
+            raise RuntimeError(
+                f"{root_changelog.name} has no '{CHANGELOG_PLACEHOLDER}' line."
+            )
         root_changelog.write_text(text)
         if has_root:
             # Cleanup top-level news folder

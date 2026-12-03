@@ -47,11 +47,18 @@ These checks run before the first step, in a dry run too.
 |---|---|---|
 | PyPI authentication: `UV_PUBLISH_TOKEN` is set, or `uv auth token pypi.org` succeeds | a Python package has `publish = true` | error, exit code 1 |
 | npm authentication: `npm whoami` succeeds | a Node package has `publish = true` | error, exit code 1 |
+| The repository changelog exists and has the line `<!-- towncrier release notes start -->` | repoplone writes the repository changelog itself, not a package at the root | error, exit code 1 |
+| No tracked file has uncommitted changes | always | error, exit code 1; a warning in a dry run or with `--start-step` |
 | The `origin` remote points to GitHub | always | warning |
 | `GITHUB_TOKEN` is set and can read the repository's releases | always | warning |
 
 After a warning, repoplone asks `Do you want to continue the release?`.
 Answering no exits with code 0.
+
+The `git` step commits every tracked change.
+A restart with `--start-step` follows steps that already changed files.
+There, uncommitted changes only give a warning.
+Check that the warning lists only files the release wrote.
 
 (reference-release-steps-each)=
 
@@ -74,7 +81,9 @@ Answering no exits with code 0.
 : Writes the changelog entry to the repository changelog, after the line `<!-- towncrier release notes start -->`.
   Deletes the repository's news fragments when `[repository.towncrier]` exists.
   Writes the new version to the `version` file.
-  Replaces the old version with the new one in each `compose` file.
+  In each `compose` file, replaces the old version with the new one in image tags.
+  It only changes `image:` lines that contain `container_images_prefix`, or every `image:` line when the prefix is empty.
+  A tag can be the plain version, such as `app-backend:1.0.0`, or a variable default, such as `app-backend:${VERSION:-1.0.0}`.
 
 `release_python`
 : For each enabled Python package, in file order:
@@ -98,16 +107,11 @@ Answering no exits with code 0.
 
 `gh_release`
 : Creates a GitHub release for the tag, with the repository changelog entry as its body.
-  Without a token, it prints a message and goes on.
+  Without a token, or when `origin` is not on GitHub, it prints a message and goes on.
   The token comes from `GITHUB_TOKEN`, or from `gh auth token` after a confirmation in an interactive terminal.
 
 `bye`
 : Prints `Completed the release of version <new> from version <old>`.
-
-```{warning}
-`git commit -am` commits every tracked file with changes, including files the release did not write.
-Start a release from a clean working tree.
-```
 
 (reference-release-steps-dry-run)=
 

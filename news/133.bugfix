@@ -1,0 +1,1 @@
+`repoplone release` now refuses to start while a tracked file has uncommitted changes, because the release commit includes every tracked change. A dry run and a restart with `--start-step` only warn and list the files. @ericof
