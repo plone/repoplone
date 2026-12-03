@@ -7,8 +7,8 @@ The step is split into three helpers, each covered here independently:
 * ``_update_version_file`` — writes ``next_version`` to ``settings.version_path``
   on a real run; leaves the file untouched on dry-run.
 * ``_update_compose_files`` — replaces ``original_version`` with
-  ``next_version`` in compose files; missing files are reported but never
-  created; writes are skipped on dry-run.
+  ``next_version`` in the image tags of compose files (#134); missing files
+  are reported but never created; writes are skipped on dry-run.
 
 A single orchestrator test then confirms ``step_update_repository`` wires the
 helpers together and reports success.
@@ -106,16 +106,92 @@ def test_update_compose_files_real_run_replaces_version(
     repo_settings, captured_output, tmp_path
 ):
     compose = tmp_path / "docker-compose.yml"
-    compose.write_text("image: example:1.0.0\n")
+    compose.write_text(
+        "services:\n"
+        "  backend:\n"
+        "    image: ghcr.io/example/app-backend:1.0.0\n"
+        "  db:\n"
+        "    image: postgres:1.0.0\n"
+    )
     repo_settings.compose_path = [compose]
+    repo_settings.container_images_prefix = "ghcr.io/example/app"
     state = t.PipelineState(
         dry_run=False, original_version="1.0.0", next_version="9.9.9"
     )
 
     repo_step._update_compose_files(repo_settings, state)
 
-    assert compose.read_text() == "image: example:9.9.9\n"
+    assert compose.read_text() == (
+        "services:\n"
+        "  backend:\n"
+        "    image: ghcr.io/example/app-backend:9.9.9\n"
+        "  db:\n"
+        "    image: postgres:1.0.0\n"
+    )
     assert captured_output == [f"- Updated {compose} file"]
+
+
+@pytest.mark.parametrize(
+    "prefix,line,expected",
+    [
+        # Plain tag
+        (
+            "ghcr.io/org/app",
+            "    image: ghcr.io/org/app-backend:1.0.0\n",
+            "    image: ghcr.io/org/app-backend:2.0.0\n",
+        ),
+        # Tag as a variable default
+        (
+            "ghcr.io/org/app",
+            "    image: ghcr.io/org/app-frontend:${APP_VERSION:-1.0.0}\n",
+            "    image: ghcr.io/org/app-frontend:${APP_VERSION:-2.0.0}\n",
+        ),
+        # Prefix as a variable default
+        (
+            "ghcr.io/org/app",
+            "    image: ${PREFIX:-ghcr.io/org/app}-volto:${VERSION:-1.0.0}\n",
+            "    image: ${PREFIX:-ghcr.io/org/app}-volto:${VERSION:-2.0.0}\n",
+        ),
+        # Quoted value
+        (
+            "ghcr.io/org/app",
+            '    image: "ghcr.io/org/app-backend:1.0.0"\n',
+            '    image: "ghcr.io/org/app-backend:2.0.0"\n',
+        ),
+        # Another image with the same tag
+        (
+            "ghcr.io/org/app",
+            "    image: plone/plone-zeo:1.0.0\n",
+            "    image: plone/plone-zeo:1.0.0\n",
+        ),
+        # The version outside an image line
+        (
+            "ghcr.io/org/app",
+            "      - APP_RELEASE=1.0.0\n",
+            "      - APP_RELEASE=1.0.0\n",
+        ),
+        # A longer version that starts with the old one
+        (
+            "ghcr.io/org/app",
+            "    image: ghcr.io/org/app-backend:1.0.0a1\n",
+            "    image: ghcr.io/org/app-backend:1.0.0a1\n",
+        ),
+        # A version that ends with the old one
+        (
+            "ghcr.io/org/app",
+            "    image: ghcr.io/org/app-backend:11.0.0\n",
+            "    image: ghcr.io/org/app-backend:11.0.0\n",
+        ),
+        # No prefix: every image tag
+        (
+            "",
+            "    image: example:1.0.0\n",
+            "    image: example:2.0.0\n",
+        ),
+    ],
+)
+def test_bump_image_tags(prefix, line, expected):
+    assert repo_step.bump_image_tags(line, prefix, "1.0.0", "2.0.0") == expected
 
 
 def test_update_compose_files_missing_file_reports_no_op(

@@ -1,3 +1,4 @@
+from . import changelog as chgutils
 from ._git import repo_for_project
 from ._git import repo_has_version
 from ._github import check_token as gh_check_token
@@ -11,6 +12,8 @@ from .versions import suggested_next_versions
 from .versions import update_backend_version
 from .versions import update_frontend_version
 from dataclasses import dataclass
+from git import InvalidGitRepositoryError
+from git import NoSuchPathError
 from repoplone import _types as t
 from repoplone import logger
 from repoplone.exceptions import RepoPloneExternalException
@@ -63,6 +66,87 @@ def sanity_check(settings: t.RepositorySettings) -> ReleaseSanityCheckResult:
                 "GITHUB_TOKEN is not present or does not have correct permissions."
                 " GitHub release will be skipped."
                 " Set the environment variable or authenticate with the `gh` CLI."
+            )
+    return ReleaseSanityCheckResult(errors=errors, warnings=warnings)
+
+
+def _changelog_marker_error(settings: t.RepositorySettings) -> str:
+    """Report a repository changelog that the release cannot write to.
+
+    The ``repository`` step inserts the new entry after the towncrier start
+    marker, then deletes the news fragments it came from. Without the marker
+    nothing is inserted, and the fragments would still be deleted, losing the
+    entry. Only a changelog that repoplone writes itself needs the marker: a
+    package at the repository root writes it with its own towncrier build.
+
+    :param settings: Repository settings.
+    :returns: An error message, or an empty string.
+    """
+    owned = chgutils.sections_owning_root(settings)
+    if all(section.section_id in owned for section in settings.towncrier.sections):
+        return ""
+    root = settings.changelogs.root
+    if not root.is_file():
+        return f"The repository changelog {root.name} does not exist."
+    if chgutils.CHANGELOG_PLACEHOLDER not in root.read_text():
+        return (
+            f"The repository changelog {root.name} has no "
+            f"'{chgutils.CHANGELOG_PLACEHOLDER}' line. Add it where new "
+            "releases go."
+        )
+    return ""
+
+
+def _uncommitted_files(settings: t.RepositorySettings) -> list[str]:
+    """List the tracked files with uncommitted changes.
+
+    The ``git`` step commits every tracked change, so these files would end up
+    in the release commit. A folder that is not a git repository answers an
+    empty list: the ``git`` step reports that on its own.
+
+    :param settings: Repository settings.
+    :returns: Paths, relative to the repository root, of the changed files.
+    """
+    try:
+        repo = repo_for_project(settings.root_path)
+    except (InvalidGitRepositoryError, NoSuchPathError):
+        return []
+    status = repo.git.status("--porcelain", "--untracked-files=no")
+    return [line[3:] for line in status.splitlines() if line.strip()]
+
+
+def readiness_check(
+    settings: t.RepositorySettings, dry_run: bool = False, restart: bool = False
+) -> ReleaseSanityCheckResult:
+    """Check that the repository can take a release without losing work.
+
+    :param settings: Repository settings.
+    :param dry_run: Whether the release is a dry run, which writes nothing.
+    :param restart: Whether the release restarts with ``--start-step``, after
+        earlier steps already changed files on purpose.
+    :returns: The errors and warnings found.
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+    if error := _changelog_marker_error(settings):
+        errors.append(error)
+    if changed := _uncommitted_files(settings):
+        files = ", ".join(changed)
+        if dry_run:
+            warnings.append(
+                f"These files have uncommitted changes: {files}."
+                " A release will refuse to start until they are committed."
+            )
+        elif restart:
+            warnings.append(
+                f"These files have uncommitted changes: {files}."
+                " The release commit will include them."
+            )
+        else:
+            errors.append(
+                f"These files have uncommitted changes: {files}."
+                " Commit or stash them before releasing:"
+                " the release commit includes every tracked change."
             )
     return ReleaseSanityCheckResult(errors=errors, warnings=warnings)
 

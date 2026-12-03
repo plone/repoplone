@@ -88,7 +88,7 @@ repoplone refuses them and points to `repoplone settings migrate`.
 | `version` | path | yes | | The file that holds the repository version, usually `version.txt`. |
 | `version_format` | string | no | `"semver"` | `"semver"` or `"calver"`. See {doc}`/explanation/versioning`. |
 | `container_images_prefix` | string | no | `""` | The prefix of the container image names. A component's image is `<prefix>-<component name>`. |
-| `compose` | list of paths | no | `[]` | Compose files. A release replaces each occurrence of the old version in them with the new one. |
+| `compose` | list of paths | no | `[]` | Compose files. A release replaces the old version with the new one in the tags of the images that match `container_images_prefix`. |
 | `issues_url` | string | no | derived | The issue tracker. Defaults to `https://github.com/<owner>/<repository>/issues` when the `origin` remote is on GitHub. |
 | `[repository.towncrier]` | table | no | | News fragments for the repository as a whole. See {ref}`reference-settings-file-towncrier`. |
 | `[repository.release]` | table | no | | The release pipeline. See {ref}`reference-settings-file-release`. |

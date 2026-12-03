@@ -3,6 +3,8 @@ from repoplone.utils import changelog as chgutils
 from repoplone.utils import display as dutils
 from typing import Any
 
+import re
+
 
 def _update_changelog(settings: t.RepositorySettings, state: t.PipelineState) -> None:
     """Update the root project changelog (skipped on dry-run).
@@ -34,10 +36,39 @@ def _update_version_file(
     dutils.indented_print(f"- {verb} {version_file} file")
 
 
+IMAGE_LINE = re.compile(r"^\s*(-\s*)?image\s*:")
+
+
+def bump_image_tags(text: str, prefix: str, original: str, new: str) -> str:
+    """Replace the ``original`` version with ``new`` in image tags.
+
+    Only ``image:`` lines change, and only those that mention ``prefix`` when
+    one is set: other services, and versions written elsewhere in the file,
+    keep their values. The version must be the whole tag, written after a
+    ``:`` (``app-backend:1.0.0``) or as a variable default
+    (``app-backend:${VERSION:-1.0.0}``).
+
+    :param text: Contents of a compose file.
+    :param prefix: The ``container_images_prefix`` of the repository.
+    :param original: Version to replace.
+    :param new: Version to write.
+    :returns: The updated contents.
+    """
+    tag = re.compile(rf"(?<=[:-]){re.escape(original)}(?=[}}\"'\s]|$)")
+    lines = text.splitlines(keepends=True)
+    for idx, line in enumerate(lines):
+        if not IMAGE_LINE.match(line):
+            continue
+        if prefix and prefix not in line:
+            continue
+        lines[idx] = tag.sub(new, line)
+    return "".join(lines)
+
+
 def _update_compose_files(
     settings: t.RepositorySettings, state: t.PipelineState
 ) -> None:
-    """Replace ``original_version`` with ``next_version`` in compose files.
+    """Replace ``original_version`` with ``next_version`` in compose image tags.
 
     Each compose file in ``settings.compose_path`` is processed independently;
     missing files are reported but never created. Writes are skipped on
@@ -50,8 +81,11 @@ def _update_compose_files(
             dutils.indented_print(f"- No {compose_file} file to update")
             continue
         if not dry_run:
-            contents = compose_file.read_text().replace(
-                state.original_version, state.next_version
+            contents = bump_image_tags(
+                compose_file.read_text(),
+                settings.container_images_prefix,
+                state.original_version,
+                state.next_version,
             )
             compose_file.write_text(contents)
         dutils.indented_print(f"- {verb} {compose_file} file")

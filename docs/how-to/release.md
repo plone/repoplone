@@ -32,7 +32,8 @@ git status --short
 ```
 
 The release commit includes every tracked file with changes.
-Commit or stash any changes first.
+repoplone refuses to start a release while a tracked file has uncommitted changes.
+Commit or stash them first.
 
 (how-to-release-preview)=
 
