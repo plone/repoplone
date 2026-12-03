@@ -1,0 +1,1 @@
+Fix two messages printed by `repoplone`: the notice about a missing `GITHUB_TOKEN` in the release was missing a space, and the `make` error in `repoplone deps` was missing its closing quote. @ericof
