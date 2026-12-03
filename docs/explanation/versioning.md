@@ -104,9 +104,9 @@ When it releases a Node package, it converts the version.
 | `1.0.0.post1` | `1.0.0` |
 
 A post release has no semantic versioning form.
-repoplone drops the suffix.
-A Node package would then publish a version it already has.
-Avoid `post` in a repository with Node packages.
+In a repository with Node packages, repoplone refuses a post release before anything is written.
+Without that check, a Node package would publish a version it already has.
+Use another bump in a repository with Node packages.
 
 The conversion runs the other way where a Node version comes in.
 `repoplone deps upgrade` takes a Volto version in semantic versioning syntax, such as `19.0.0-alpha.7`.

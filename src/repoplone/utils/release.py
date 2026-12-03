@@ -114,9 +114,10 @@ def release_backend(
     if package.publish and not dry_run and already_published(package, version):
         logger.info(f"Skip {package_name} {version}: already published to PyPI")
         return
-    # Compile .po files to .mo files
-    pocompile = PoCompile(package_path)
-    pocompile.run()
+    if not dry_run:
+        # Compile .po files to .mo files, which a dry run must not write
+        pocompile = PoCompile(package_path)
+        pocompile.run()
     # Update backend version
     uv = UV(package_path)
     if not dry_run:

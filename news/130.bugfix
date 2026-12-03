@@ -1,0 +1,1 @@
+The `changelog` step of `repoplone release` names the draft after the version its bump keyword resolves to, such as `1.1.0` for `minor`, instead of printing the keyword as the version. When no version can be computed yet, the draft names the current version. @ericof

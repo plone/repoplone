@@ -95,3 +95,22 @@ def test_options_next_version(
     func = release.options_next_version
     result = func(current_version)
     assert result[idx][key] == value
+
+
+@pytest.mark.parametrize(
+    "dry_run,expected_calls",
+    [
+        [True, 0],
+        [False, 1],
+    ],
+)
+def test_release_backend_compiles_translations_only_outside_dry_run(
+    settings, bust_path_cache, monkeypatch, dry_run: bool, expected_calls: int
+):
+    """A dry run must not write .mo files (the real run is the control)."""
+    calls: list[str] = []
+    monkeypatch.setattr(
+        release.PoCompile, "run", lambda self: calls.append(str(self.cwd))
+    )
+    release.release_backend(settings, settings.backend, "1.0.0a1", dry_run)
+    assert len(calls) == expected_calls
