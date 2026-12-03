@@ -1,4 +1,6 @@
+from collections.abc import Callable
 from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 from pathlib import Path
 from repoplone import _types as t
 from repoplone.utils._requests import get_remote_data
@@ -225,29 +227,73 @@ def _update_dependency(data: tomlkit.TOMLDocument, package: str, version: str) -
         # Removing a non-existent source is a no-op, so this is always safe.
         _uv_remove_source_package(data, package)
     project = _get_project_table(data)
-    deps = tomlkit.array()
-    deps.multiline(True)
-    project_dependencies = _get_project_dependencies(data)
-    for dep_name in project_dependencies:
-        if dep_name == package:
-            dep = package if from_branch else f"{package}=={version}"
+    dependencies = project.get("dependencies")
+    if dependencies is None:
+        dependencies = tomlkit.array()
+        dependencies.multiline(True)
+        project["dependencies"] = dependencies
+    dep = package if from_branch else f"{package}=={version}"
+    # Edit the entry in place so its line keeps its trailing comment.
+    for index, current in enumerate(list(dependencies)):
+        if Requirement(str(current)).name == package:
+            dependencies[index] = dep
+
+
+def _constraint_key(line: str) -> str:
+    """Return the canonical package name of a constraint specifier."""
+    return canonicalize_name(Requirement(line).name)
+
+
+def _sync_array(
+    array: items.Array, desired: list[str], key_of: Callable[[str], str]
+) -> None:
+    """Make an existing array hold the desired entries, editing it in place.
+
+    An entry whose key matches a desired entry keeps its position and its
+    comments; its value is replaced when it differs. Entries without a desired
+    match are removed, and desired entries missing from the array are appended.
+
+    :param array: Array to update in place.
+    :param desired: Entries the array must hold.
+    :param key_of: Function returning the identity of an entry.
+    """
+    pending: dict[str, list[str]] = {}
+    for value in dict.fromkeys(desired):
+        pending.setdefault(key_of(value), []).append(value)
+    to_remove: list[int] = []
+    for index, current in enumerate(list(array)):
+        candidates = pending.get(key_of(str(current)))
+        if not candidates:
+            to_remove.append(index)
+        elif str(current) in candidates:
+            candidates.remove(str(current))
         else:
-            # Keep dependency as stated before
-            dep = str(project_dependencies[dep_name])
-        deps.append(dep)
-    project.update({"dependencies": deps})
+            array[index] = candidates.pop(0)
+    for index in reversed(to_remove):
+        del array[index]
+    for values in pending.values():
+        for value in values:
+            array.append(value)
 
 
 def _update_constraints(data: tomlkit.TOMLDocument, raw_constraints: list[str]) -> None:
     """Write resolved constraints into ``[tool.uv] constraint-dependencies``.
 
+    An existing array is edited in place: changed entries keep their line and
+    comments, removed entries are dropped and new ones are appended. A missing
+    array is created sorted.
+
     :param data: Parsed ``pyproject.toml`` document to mutate.
-    :param raw_constraints: Constraint specifiers to write (sorted on output).
+    :param raw_constraints: Constraint specifiers to write.
     """
     tool_uv = _ensure_uv_table(data)
-    # We should sort items here to maintain consistency
-    constraints = multiline_array_from_iter(raw_constraints, True, True)
-    tool_uv.update({"constraint-dependencies": constraints})
+    existing = tool_uv.get("constraint-dependencies")
+    if existing is None:
+        tool_uv["constraint-dependencies"] = multiline_array_from_iter(
+            raw_constraints, True, True
+        )
+        return
+    _sync_array(existing, raw_constraints, _constraint_key)
 
 
 def _add_versions_to_classifiers(
@@ -306,10 +352,12 @@ def _update_classifiers(
     # Add updated Plone version classifiers
     _add_versions_to_classifiers(classifiers, "Framework :: Plone ::", plone_versions)
 
-    # Sorting and deduplicating
-    new_classifiers = multiline_array_from_iter(classifiers, True, True)
-    # Update project classifiers
-    project.update({"classifiers": new_classifiers})
+    existing = project.get("classifiers")
+    if existing is None:
+        project["classifiers"] = multiline_array_from_iter(classifiers, True, True)
+        return
+    # Edit the existing array so comments on the classifiers that stay survive
+    _sync_array(existing, sorted(classifiers), str)
 
 
 def _parse_pyproject(src: str) -> tomlkit.TOMLDocument:

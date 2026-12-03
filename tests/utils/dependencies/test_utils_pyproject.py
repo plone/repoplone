@@ -431,3 +431,69 @@ def test_update_pyproject_without_versions(pyproject_path):
     constraints = list(data["tool"]["uv"]["constraint-dependencies"])
     assert "Zope==5.10" in constraints
     assert pyproject_utils.python_versions(data) == before
+
+
+@pytest.fixture
+def commented_pyproject(get_resource_file, tmp_path) -> Path:
+    """Copy of a pyproject.toml whose comments must survive an update."""
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(get_resource_file("pyproject/comments.toml").read_text())
+    return pyproject
+
+
+def test_update_pyproject_keeps_inline_comment_on_changed_dependency(
+    commented_pyproject,
+):
+    """The changed pin keeps its line and its trailing comment."""
+    pyproject_utils.update_pyproject(
+        commented_pyproject, "Products.CMFPlone", "6.1.1", ["Zope==5.9"]
+    )
+    text = commented_pyproject.read_text()
+    assert '    "Products.CMFPlone==6.1.1",  # pinned for the site\n' in text
+    assert "6.1.0" not in text
+
+
+def test_update_pyproject_keeps_whole_line_comments_in_constraints(
+    commented_pyproject,
+):
+    """Constraints are edited in place: changed kept, removed dropped, new appended."""
+    pyproject_utils.update_pyproject(
+        commented_pyproject,
+        "Products.CMFPlone",
+        "6.1.0",
+        ["Zope==5.10", "plone.volto==1.0.0"],
+    )
+    text = commented_pyproject.read_text()
+    assert '    "Zope==5.10",  # pinned by the Plone release\n' in text
+    assert "    # separator\n" in text
+    data = pyproject_utils.parse_pyproject(commented_pyproject)
+    constraints = list(data["tool"]["uv"]["constraint-dependencies"])
+    assert constraints == ["Zope==5.10", "plone.volto==1.0.0"]
+
+
+def test_update_pyproject_keeps_comments_in_classifiers(commented_pyproject):
+    """Comments on classifiers that stay survive a classifier refresh."""
+    pyproject_utils.update_pyproject(
+        commented_pyproject,
+        "Products.CMFPlone",
+        "6.1.0",
+        ["Zope==5.9"],
+        python_versions=["3.12", "3.13"],
+        plone_versions=["6.1"],
+    )
+    text = commented_pyproject.read_text()
+    assert "    # the Python versions the tests cover\n" in text
+    assert '    "Development Status :: 4 - Beta",  # kept by hand\n' in text
+    assert "Framework :: Plone :: 6.0" not in text
+    assert "Framework :: Plone :: 6.1" in text
+
+
+def test_update_pyproject_keeps_comments_outside_arrays(commented_pyproject):
+    """Comments before tables and after array entries are not dropped."""
+    pyproject_utils.update_pyproject(
+        commented_pyproject, "Products.CMFPlone", "6.1.1", ["Zope==5.9"]
+    )
+    text = commented_pyproject.read_text()
+    assert text.startswith("# Header comment: this file is maintained by the team.\n")
+    assert 'requires = ["setuptools>=70"]  # build backend\n' in text
+    assert "    # keep the add-on on the same release line\n" in text
