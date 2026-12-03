@@ -46,6 +46,10 @@ def sanity_check(settings: t.RepositorySettings) -> ReleaseSanityCheckResult:
         uv = UV(python_packages[0].path)
         if not uv.check_authentication():
             errors.append("You are not authenticated to PyPi using UV.")
+        if not uv.check_version():
+            errors.append(
+                f"UV {uv.min_version} or higher is required to build Python packages."
+            )
     if node_packages:
         release_it = ReleaseIt(node_packages[0].path)
         if not release_it.check_authentication():

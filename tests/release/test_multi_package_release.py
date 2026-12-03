@@ -6,6 +6,7 @@ primary package.
 
 from repoplone import _types as t
 from repoplone import settings as settings_utils
+from repoplone.integrations.uv import UV
 from repoplone.release import pipeline
 from repoplone.release.steps import node as node_step
 from repoplone.release.steps import python as python_step
@@ -241,6 +242,9 @@ def test_authentication_is_checked_once_per_family(multi_settings, monkeypatch):
         def check_authentication(self):
             return True
 
+        def check_version(self):
+            return True
+
     class _ReleaseIt:
         def __init__(self, path):
             npm_calls.append(str(path))
@@ -256,3 +260,50 @@ def test_authentication_is_checked_once_per_family(multi_settings, monkeypatch):
     assert result.errors == []
     assert len(uv_calls) == 1
     assert len(npm_calls) == 1
+
+
+# --- uv version -----------------------------------------------------------
+
+
+def _fake_uv(monkeypatch, uv_version_ok: bool, calls: list[str]):
+    class _UV:
+        min_version = UV.min_version
+
+        def __init__(self, path):
+            pass
+
+        def check_authentication(self):
+            return True
+
+        def check_version(self):
+            calls.append("version")
+            return uv_version_ok
+
+    class _ReleaseIt:
+        def __init__(self, path):
+            pass
+
+        def check_authentication(self):
+            return True
+
+    monkeypatch.setattr(release_utils, "UV", _UV)
+    monkeypatch.setattr(release_utils, "ReleaseIt", _ReleaseIt)
+    monkeypatch.setattr(release_utils, "gh_check_token", lambda settings: "token")
+
+
+def test_sanity_check_reports_an_old_uv_when_python_is_published(
+    multi_settings, monkeypatch
+):
+    _fake_uv(monkeypatch, uv_version_ok=False, calls=[])
+    result = release_utils.sanity_check(multi_settings)
+    assert result.errors == [
+        f"UV {UV.min_version} or higher is required to build Python packages."
+    ]
+
+
+def test_uv_version_is_checked_once(multi_settings, monkeypatch):
+    calls: list[str] = []
+    _fake_uv(monkeypatch, uv_version_ok=True, calls=calls)
+    result = release_utils.sanity_check(multi_settings)
+    assert result.errors == []
+    assert calls == ["version"]

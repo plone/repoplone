@@ -208,7 +208,7 @@ def _sync_dependencies(settings: t.RepositorySettings, component: t.Component):
         typer.echo(f" - Will update lockfile by running 'make {target}'")
         make.run(target)
     except RuntimeError as e:
-        typer.echo(f" - Error running 'make {target}: {e}")
+        typer.echo(f" - Error running 'make {target}': {e}")
         raise typer.Exit(1) from e
     typer.echo("\n")
     typer.echo(f"Now, please, add a news entry in {towncrier_path}.")
