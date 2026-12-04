@@ -3,6 +3,7 @@ from dynaconf.base import LazySettings
 from pathlib import Path
 from repoplone import _types as t
 from repoplone import utils
+from repoplone.exceptions import RepoPloneException
 from repoplone.release.config import build_release_steps
 from repoplone.utils import _git as git_utils
 from repoplone.utils._github import derive_issues_url
@@ -67,8 +68,29 @@ def _get_compose_path(root_path: Path, raw_settings: LazySettings) -> list[Path]
     return paths
 
 
+def _check_spec_version(raw_settings: LazySettings) -> None:
+    """Refuse a repository.toml written for a specification this version does not read.
+
+    A missing ``spec_version`` and the specification 1 (int or string) are accepted.
+    Anything else would be read without error and yield no packages, so it stops here.
+
+    :raises RepoPloneException: When the file declares an unsupported specification.
+    """
+    spec_version = raw_settings.get("spec_version", None)
+    if spec_version is None:
+        return
+    if not isinstance(spec_version, bool) and str(spec_version) == "1":
+        return
+    raise RepoPloneException(
+        f"repository.toml uses specification {spec_version}, which needs repoplone 2. "
+        'Run this repository with `uvx --from "repoplone>=2" repoplone`, '
+        "or pin repoplone 2 in the project."
+    )
+
+
 def _get_raw_settings(cwd_path: Path) -> LazySettings:
     raw_settings = parse_config(cwd_path)
+    _check_spec_version(raw_settings)
     try:
         _ = raw_settings.repository.name
     except AttributeError:
