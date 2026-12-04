@@ -1,1 +1,0 @@
-`repoplone release` refuses a post release, such as `1.0.0.post1`, when the repository has an enabled Node package. The check runs before anything is written, because a Node package cannot take a post release and would otherwise publish a version it already has. `repoplone versions next` shows the frontend version of a post release as not available. @ericof

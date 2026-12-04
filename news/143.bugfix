@@ -1,1 +1,0 @@
-The help of `repoplone`, `release`, and `deps` describes each argument and option instead of asking a question, and no longer cuts the description of the `deps upgrade` version short. @ericof

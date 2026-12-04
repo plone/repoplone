@@ -1,1 +1,0 @@
-`repoplone deps upgrade backend <version>` no longer adds trove classifiers that do not match the project. It drops the Python classifiers below the `requires-python` floor, sets `Framework :: Plone` to the `major.minor` of the Plone version the upgrade pins, and adds no classifier to a project that has none. @ericof

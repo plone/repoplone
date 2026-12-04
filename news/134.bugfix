@@ -1,1 +1,0 @@
-A release now updates the version in compose files only in the tags of the repository's own images, the `image:` lines that contain `container_images_prefix`, either as a plain tag or as a variable default such as `${VERSION:-1.0.0}`. Other images and other mentions of the version keep their values. @ericof

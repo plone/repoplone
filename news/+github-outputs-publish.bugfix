@@ -1,1 +1,0 @@
-The packages that `repoplone settings github-outputs` prints no longer carry `publish`, which read `false` next to `mode = "trusted"`. Read `mode` instead. @ericof

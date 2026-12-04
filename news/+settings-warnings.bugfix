@@ -1,1 +1,0 @@
-Warnings about `repository.toml` print in one box after the output of the command, help included, instead of as Python warnings with a source line. @ericof

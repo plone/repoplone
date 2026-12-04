@@ -1,1 +1,0 @@
-A push that `origin` rejects fails the `git` step, and a GitHub release that GitHub refuses fails the `gh_release` step. Both end with `Release failed:` and exit code 1. @ericof

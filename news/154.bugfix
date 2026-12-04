@@ -1,1 +1,0 @@
-The `release_python` step fails when `uv publish` skips a file, and shows the warning of uv, instead of reporting the package as released. @ericof

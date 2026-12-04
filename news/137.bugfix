@@ -1,1 +1,0 @@
-`repoplone deps upgrade backend @<branch>` refuses a branch for Plone, with an error and exit code 1, because Plone publishes its constraints for release versions only. Base packages with uv constraints keep their branch support. @ericof

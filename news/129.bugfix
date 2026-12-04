@@ -1,1 +1,0 @@
-`repoplone release` now refuses to start when the repository changelog is missing or has no `<!-- towncrier release notes start -->` line. Before, the release reported the changelog as updated, left it unchanged, and deleted the news fragments of the lost entry. @ericof

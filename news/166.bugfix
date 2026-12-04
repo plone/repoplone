@@ -1,1 +1,0 @@
-A restart from the `gh_release` step creates the GitHub release with the changelog entry of the version as its body, instead of an empty one. The release targets the branch the release runs on, instead of `main`. @ericof

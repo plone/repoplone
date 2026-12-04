@@ -1,1 +1,0 @@
-A restart from `release_python` resumes a package that already has the new version. It builds and uploads the package without setting its version or building its changelog again. @ericof

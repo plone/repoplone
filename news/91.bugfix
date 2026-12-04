@@ -1,1 +1,0 @@
-`repoplone deps constraints`, and `repoplone deps upgrade` for a Python component, keep the comments in `pyproject.toml` on the dependencies, constraints and classifiers they update instead of dropping them. @ericof

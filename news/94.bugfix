@@ -1,1 +1,0 @@
-`deps check` and `deps upgrade` find the latest Plone release on `dist.plone.org` instead of PyPI, so a release that only updates other packages, such as 6.2.2.1, is no longer missed. PyPI is the fallback when `dist.plone.org` cannot be read or lists no final release. @ericof

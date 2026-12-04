@@ -2,6 +2,66 @@
 
 <!-- towncrier release notes start -->
 
+## 2.0.0a3 (2026-12-04)
+
+
+### Feature
+
+- RepoPlone supports Python 3.15. The package classifiers and the CI test matrix include it, and the older versions stay supported. @ericof [#99](https://github.com/plone/repoplone/issues/99)
+- A `[package.publishing]` table with `index` names the registry a package is published to, such as TestPyPI. With `local`, repoplone uploads to that index, checks the authentication against it, and checks the existing versions where it can read them: PyPI and TestPyPI. @ericof [#145](https://github.com/plone/repoplone/issues/145)
+- Add `repoplone settings init`, which writes a first specification 2 `repository.toml` from the Python and Node packages found in the repository. @ericof [#147](https://github.com/plone/repoplone/issues/147)
+- A `[package.publishing]` table with a `mode` replaces `publish` on a package: `local` uploads the package, `trusted` leaves the upload to a CI workflow, and `none` never publishes it. `publish` still works, with a deprecation warning. `repoplone settings migrate` rewrites it, `settings init` writes `mode = "none"` for each package, and `settings dump` and `settings github-outputs` show the mode and index of each package. @ericof [#164](https://github.com/plone/repoplone/issues/164)
+- `repoplone packages` and `repoplone components` list the packages and components, filtered by type, family, component or publishing mode. They print a table, or a compact JSON list with `--json` for a workflow. Each package carries its workspace component and a slug usable as an artifact name. @ericof [#165](https://github.com/plone/repoplone/issues/165)
+
+
+### Bugfix
+
+- `repoplone deps constraints`, and `repoplone deps upgrade` for a Python component, keep the comments in `pyproject.toml` on the dependencies, constraints and classifiers they update instead of dropping them. @ericof [#91](https://github.com/plone/repoplone/issues/91)
+- `deps check` and `deps upgrade` find the latest Plone release on `dist.plone.org` instead of PyPI, so a release that only updates other packages, such as 6.2.2.1, is no longer missed. PyPI is the fallback when `dist.plone.org` cannot be read or lists no final release. @ericof [#94](https://github.com/plone/repoplone/issues/94)
+- A `repository.toml` that cannot be loaded no longer prints `Did not find a repository.toml file.` with exit code 0. A missing file keeps that message. Any other load error prints `Error: <reason>` and exits with code 1, and names the package when a package's version cannot be read. `repoplone <command> --help` works in a folder without a file. @ericof [#123](https://github.com/plone/repoplone/issues/123)
+- A `[repository]` table without `changelog` or `version` no longer fails with a traceback. Both fall back to `CHANGELOG.md` and `version.txt`, as the documentation describes. A `[[package]]` without a `changelog` is reported as an error that names the package. @ericof [#124](https://github.com/plone/repoplone/issues/124)
+- An invalid `[repository.release]` table in `repository.toml` prints `Error: <message>` and exits with code 1, instead of a traceback. The same applies when the error is found while the settings load. @ericof [#125](https://github.com/plone/repoplone/issues/125)
+- A spec 2 `repository.toml` is checked against the specification 2 JSON Schema when it loads. A `[[package]]` or `[[component]]` key that repoplone does not know, or that does not apply to the type of the package, such as `plone_versions` on a `node-volto` package, prints a warning that names the table and the key. Loading still succeeds. `repoplone settings sanity-check` reports the same problems as errors and exits with code 1. @ericof [#126](https://github.com/plone/repoplone/issues/126)
+- A specification 1 `repository.toml` that sets `repository.managed_by_uv`, `backend.path`, `frontend.path` or a string `repository.compose` now prints a warning that points to `repoplone settings migrate`. Before, Python hid these deprecation warnings, so the file loaded without a word about the keys it no longer supports. @ericof [#127](https://github.com/plone/repoplone/issues/127)
+- `repoplone release` no longer fails at the GitHub release step when `origin` is not a GitHub repository, after the release was already tagged and pushed. The step now skips with a message, as the preflight warning announced. @ericof [#128](https://github.com/plone/repoplone/issues/128)
+- `repoplone release` now refuses to start when the repository changelog is missing or has no `<!-- towncrier release notes start -->` line. Before, the release reported the changelog as updated, left it unchanged, and deleted the news fragments of the lost entry. @ericof [#129](https://github.com/plone/repoplone/issues/129)
+- The `changelog` step of `repoplone release` names the draft after the version its bump keyword resolves to, such as `1.1.0` for `minor`, instead of printing the keyword as the version. When no version can be computed yet, the draft names the current version. @ericof [#130](https://github.com/plone/repoplone/issues/130)
+- `repoplone release` refuses a post release, such as `1.0.0.post1`, when the repository has an enabled Node package. The check runs before anything is written, because a Node package cannot take a post release and would otherwise publish a version it already has. `repoplone versions next` shows the frontend version of a post release as not available. @ericof [#131](https://github.com/plone/repoplone/issues/131)
+- A dry run of `repoplone release` no longer compiles the `.po` files of each Python package into `.mo` files. @ericof [#132](https://github.com/plone/repoplone/issues/132)
+- `repoplone release` now refuses to start while a tracked file has uncommitted changes, because the release commit includes every tracked change. A dry run and a restart with `--start-step` only warn and list the files. @ericof [#133](https://github.com/plone/repoplone/issues/133)
+- A release now updates the version in compose files only in the tags of the repository's own images, the `image:` lines that contain `container_images_prefix`, either as a plain tag or as a variable default such as `${VERSION:-1.0.0}`. Other images and other mentions of the version keep their values. @ericof [#134](https://github.com/plone/repoplone/issues/134)
+- Fix two messages printed by `repoplone`: the notice about a missing `GITHUB_TOKEN` in the release was missing a space, and the `make` error in `repoplone deps` was missing its closing quote. @ericof [#135](https://github.com/plone/repoplone/issues/135)
+- `repoplone release` checks that uv is at least version 0.8.15 before it builds or publishes a Python package, and reports an older uv during the preflight check. The check existed but only an unused code path ran it, so an older uv failed later with a less helpful error. @ericof [#136](https://github.com/plone/repoplone/issues/136)
+- `repoplone deps upgrade backend @<branch>` refuses a branch for Plone, with an error and exit code 1, because Plone publishes its constraints for release versions only. Base packages with uv constraints keep their branch support. @ericof [#137](https://github.com/plone/repoplone/issues/137)
+- The help of `repoplone`, `release`, and `deps` describes each argument and option instead of asking a question, and no longer cuts the description of the `deps upgrade` version short. @ericof [#143](https://github.com/plone/repoplone/issues/143)
+- `repoplone release` checks `GITHUB_TOKEN` and the GitHub origin only when the `gh_release` step runs. A repository whose steps leave that step out no longer gets the warning and its confirmation prompt. @ericof [#144](https://github.com/plone/repoplone/issues/144)
+- A restart from `release_python` resumes a package that already has the new version. It builds and uploads the package without setting its version or building its changelog again. @ericof [#149](https://github.com/plone/repoplone/issues/149)
+- A push that `origin` rejects fails the `git` step, and a GitHub release that GitHub refuses fails the `gh_release` step. Both end with `Release failed:` and exit code 1. @ericof [#150](https://github.com/plone/repoplone/issues/150)
+- A restart takes the version before the release from the latest version tag, so the compose files and the closing message get the right versions. A rerun of the `repository` step does not write the changelog entry a second time. @ericof [#151](https://github.com/plone/repoplone/issues/151)
+- The `release_python` step fails when `uv publish` skips a file, and shows the warning of uv, instead of reporting the package as released. @ericof [#154](https://github.com/plone/repoplone/issues/154)
+- Package sections in a changelog entry are separated by one blank line, not four. @ericof [#155](https://github.com/plone/repoplone/issues/155)
+- `repoplone deps upgrade backend <version>` no longer adds trove classifiers that do not match the project. It drops the Python classifiers below the `requires-python` floor, sets `Framework :: Plone` to the `major.minor` of the Plone version the upgrade pins, and adds no classifier to a project that has none. @ericof [#156](https://github.com/plone/repoplone/issues/156)
+- `repoplone deps upgrade frontend` keeps the final newline of `mrs.developer.json` when it rewrites the file, as it does for `package.json`. @ericof [#157](https://github.com/plone/repoplone/issues/157)
+- A restart from the `gh_release` step creates the GitHub release with the changelog entry of the version as its body, instead of an empty one. The release targets the branch the release runs on, instead of `main`. @ericof [#166](https://github.com/plone/repoplone/issues/166)
+- A restart from the `release_node` step publishes a Node package whose version and changelog are already set, as `release_python` does for Python packages. It no longer sets the version and builds the changelog a second time. @ericof [#167](https://github.com/plone/repoplone/issues/167)
+- The packages that `repoplone settings github-outputs` prints no longer carry `publish`, which read `false` next to `mode = "trusted"`. Read `mode` instead. @ericof 
+- Warnings about `repository.toml` print in one box after the output of the command, help included, instead of as Python warnings with a source line. @ericof 
+- `repoplone settings migrate` moves the comments above `publish` into the `[package.publishing]` table that replaces it, and keeps a blank line before the next `[[package]]`. @ericof 
+
+
+### Documentation
+
+- Add a documentation site at https://plone.github.io/repoplone/, built with Sphinx and organized by Diátaxis: why RepoPlone exists, a first-release tutorial, how-to guides, and a reference for every command, `repository.toml` key, and release step. The command line reference is generated from the code and checked in CI. The README is now a short front page that links to it. @ericof [#64](https://github.com/plone/repoplone/issues/64)
+- Rewrite the documentation for RepoPlone 2: a get-started section with a path per kind of repository, three new tutorials for a project with a backend and a frontend, a troubleshooting guide, recovery steps for each way a release can fail, a guide to choosing a `repository.toml`, a requirements page, and a migration guide that lists every change since RepoPlone 1. Commands on the site pin the documented version, and `make docs-check` runs the commands of the pages and compares their output in CI. @ericof [#143](https://github.com/plone/repoplone/issues/143)
+- The `local_step` reference and the release customization guide say that a hook runs in the environment of repoplone, and what that means for a hook that imports the project's packages. They show how to give the hook those packages, with `uvx --with` or `uv run repoplone`. @ericof [#146](https://github.com/plone/repoplone/issues/146)
+
+
+### Tests
+
+- The schema tests use `pytest-jsonschema` 1.3.0, which ships the same `repository-v1` and `repository-v2` schemas as repoplone. The strict `xfail` markers that waited for this release are removed, together with the helpers that only served them. @ericof [#152](https://github.com/plone/repoplone/issues/152)
+- The `test_release_sanity` test no longer depends on the npm login of the machine that runs it. It mocks the npm authentication check instead of running `npm whoami`. @ericof [#158](https://github.com/plone/repoplone/issues/158)
+- Require `pytest-jsonschema` 1.3.1, which ships the specification 2 schema with the `publishing` table, and drop the expected failure that waited for it. @ericof 
+
 ## 2.0.0a2 (2026-12-03)
 
 

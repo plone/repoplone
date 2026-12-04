@@ -1,1 +1,0 @@
-`repoplone release` no longer fails at the GitHub release step when `origin` is not a GitHub repository, after the release was already tagged and pushed. The step now skips with a message, as the preflight warning announced. @ericof

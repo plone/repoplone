@@ -1,1 +1,0 @@
-`repoplone release` checks that uv is at least version 0.8.15 before it builds or publishes a Python package, and reports an older uv during the preflight check. The check existed but only an unused code path ran it, so an older uv failed later with a less helpful error. @ericof

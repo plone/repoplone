@@ -1,1 +1,0 @@
-A dry run of `repoplone release` no longer compiles the `.po` files of each Python package into `.mo` files. @ericof

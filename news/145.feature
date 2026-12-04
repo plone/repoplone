@@ -1,1 +1,0 @@
-A `[package.publishing]` table with `index` names the registry a package is published to, such as TestPyPI. With `local`, repoplone uploads to that index, checks the authentication against it, and checks the existing versions where it can read them: PyPI and TestPyPI. @ericof

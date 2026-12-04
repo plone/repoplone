@@ -1,1 +1,0 @@
-`repoplone release` checks `GITHUB_TOKEN` and the GitHub origin only when the `gh_release` step runs. A repository whose steps leave that step out no longer gets the warning and its confirmation prompt. @ericof

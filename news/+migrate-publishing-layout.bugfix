@@ -1,1 +1,0 @@
-`repoplone settings migrate` moves the comments above `publish` into the `[package.publishing]` table that replaces it, and keeps a blank line before the next `[[package]]`. @ericof
