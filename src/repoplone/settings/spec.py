@@ -201,6 +201,39 @@ def check_towncrier_tables(raw_settings: LazySettings, tables: list) -> None:
                 _fail(errors[0])
 
 
+def check_repository_name(raw_settings: LazySettings) -> None:
+    """Check that ``[repository]`` declares a name.
+
+    A file without ``[repository]`` keeps the empty name of the shipped
+    defaults. A table without a ``name`` key replaces those defaults, so
+    the name has to be written in it.
+
+    :param raw_settings: Parsed settings.
+    :raises RepositorySpecError: If the table has no ``name`` key.
+    """
+    repository = raw_settings.get("repository", {}) or {}
+    if repository.get("name", None) is None:
+        _fail(
+            '[repository] has no name. Write name = "<project name>" in it, '
+            "the name that titles the release notes."
+        )
+
+
+def check_changelogs(tables: list) -> None:
+    """Check that every ``[[package]]`` entry names its changelog.
+
+    Unlike a spec 1 package, a spec 2 package has no default changelog: the
+    shipped defaults of ``[backend.package]`` do not apply to it.
+
+    :param tables: The raw ``[[package]]`` entries.
+    :raises RepositorySpecError: On the first entry without a changelog.
+    """
+    for position, table in enumerate(tables):
+        if not table.get("changelog", None):
+            label = _package_label(table, position)
+            _fail(f"{label} needs a changelog, relative to the repository root.")
+
+
 def package_tables(raw_settings: LazySettings, spec_version: int) -> list:
     """Return the raw package tables of a file, validated against its spec.
 
@@ -219,6 +252,7 @@ def package_tables(raw_settings: LazySettings, spec_version: int) -> list:
         return []
     _reject_legacy_keys(raw_settings)
     check_towncrier_tables(raw_settings, tables)
+    check_changelogs(tables)
     return tables
 
 

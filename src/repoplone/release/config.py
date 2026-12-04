@@ -1,6 +1,7 @@
 """Parse the ``[repository.release]`` section of ``repository.toml``."""
 
 from collections.abc import Mapping
+from repoplone.exceptions import RepoPloneException
 from repoplone.release import _types as t
 from repoplone.release.steps import BUILTIN_STEPS
 from repoplone.release.steps import DEFAULT_STEPS
@@ -9,8 +10,12 @@ from repoplone.release.steps import canonical_step_id
 from typing import Any
 
 
-class RepositoryConfigError(ValueError):
-    """Raised when ``[repository.release]`` is misconfigured."""
+class RepositoryConfigError(RepoPloneException, ValueError):
+    """Raised when ``[repository.release]`` is misconfigured.
+
+    It is a :class:`RepoPloneException`, so the command line prints it as an
+    error. It stays a :class:`ValueError` for callers that catch that.
+    """
 
 
 def _default_pipeline() -> list[t.PipelineReleaseStep]:

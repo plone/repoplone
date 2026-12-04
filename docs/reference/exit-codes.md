@@ -43,7 +43,10 @@ In CI, check that the file exists before you rely on the exit code.
 
 | Command | Situation |
 |---|---|
-| any | `repository.toml` is not valid. |
+| any | `repository.toml` is not valid TOML, or its `[repository]` table has no `name`. |
+| any | A `[[package]]` has no `changelog`, or `[repository.release]` is invalid. |
+| any | The version file of `[repository]` does not exist. |
+| any | The version of a package cannot be read, for example a Python package without a version. The message names the package. |
 | `release` | PyPI or npm authentication is missing for a package with `publish = true`. |
 | `release` | The repository changelog is missing, or has no `<!-- towncrier release notes start -->` line. |
 | `release` | A tracked file has uncommitted changes, outside a dry run and a restart. |

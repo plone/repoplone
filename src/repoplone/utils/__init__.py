@@ -4,6 +4,7 @@ from dynaconf.utils.boxing import DynaBox
 from pathlib import Path
 from repoplone import _types as t
 from repoplone import defaults
+from repoplone.exceptions import RepoPloneException
 from repoplone.utils import _towncrier as towncrier_utils
 from repoplone.utils import versions
 from repoplone.utils._path import frontend_root
@@ -121,6 +122,26 @@ def get_next_version(settings: t.RepositorySettings) -> str:
     return next_version
 
 
+def _read_package_version(
+    version_func: Callable, package_name: str, relative: DynaBox | str, path: Path
+) -> str:
+    """Return the version a package reports, naming the package when it cannot.
+
+    :param version_func: Callable reading the version from the package folder.
+    :param package_name: Name of the package, for the message.
+    :param relative: Path of the package as written in ``repository.toml``.
+    :param path: Absolute path of the package folder.
+    :returns: The version.
+    :raises RepoPloneException: If the version cannot be read.
+    """
+    try:
+        return version_func(path)
+    except (OSError, KeyError, RuntimeError, ValueError) as exc:
+        raise RepoPloneException(
+            f"Cannot read the version of package {package_name!r} at {relative}: {exc}"
+        ) from exc
+
+
 def _get_package_info(
     root_path: Path,
     package_settings: DynaBox,
@@ -152,7 +173,11 @@ def _get_package_info(
     code_path = (path / str(raw_code_path)).resolve()
     package_name = package_settings.name
     enabled = bool(package_name)
-    version = version_func(path) if enabled else ""
+    version = (
+        _read_package_version(version_func, package_name, package_settings.path, path)
+        if enabled
+        else ""
+    )
     publish = bool(package_settings.get("publish", True))
     default_base_package = t.DEFAULT_BASE_PACKAGES.get(package_type, "")
     base_package = package_settings.get("base_package", default_base_package)

@@ -1,0 +1,6 @@
+# The [repository] table leaves out changelog and version: they default to
+# CHANGELOG.md and version.txt, the names the documentation describes.
+spec_version = "2"
+
+[repository]
+name = "acme-site"

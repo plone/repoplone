@@ -1,0 +1,1 @@
+An invalid `[repository.release]` table in `repository.toml` prints `Error: <message>` and exits with code 1, instead of a traceback. The same applies when the error is found while the settings load. @ericof

@@ -1,0 +1,1 @@
+A `repository.toml` that cannot be loaded no longer prints `Did not find a repository.toml file.` with exit code 0. A missing file keeps that message. Any other load error prints `Error: <reason>` and exits with code 1, and names the package when a package's version cannot be read. `repoplone <command> --help` works in a folder without a file. @ericof

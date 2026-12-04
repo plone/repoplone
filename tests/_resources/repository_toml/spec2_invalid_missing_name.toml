@@ -1,0 +1,12 @@
+# [repository] must declare a name, even when the table is written in full.
+spec_version = "2"
+
+[repository]
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[package]]
+type = "python-plone"
+name = "acme.core"
+path = "backend"
+changelog = "backend/CHANGELOG.md"

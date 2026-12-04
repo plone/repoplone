@@ -7,12 +7,40 @@ from repoplone.commands.release import app as app_release
 from repoplone.commands.settings import app as app_settings
 from repoplone.commands.versions import app as app_versions
 from repoplone.settings import get_settings
+from repoplone.settings.parser import RepositoryNotFound
+from typer import _click
+from typer.core import TyperGroup
 from typing import Annotated
 
 import typer
 
 
-app = RepoPlone(no_args_is_help=True)
+HELP_REQUESTED = "repoplone.help_requested"
+
+
+class _RootGroup(TyperGroup):
+    """Record whether the command line asks for help, before the callback runs.
+
+    Click runs the root callback before a subcommand parses its own ``--help``,
+    so the callback cannot see the flag. The group sees every argument while it
+    parses them, and leaves a note for the callback in the context.
+    """
+
+    def parse_args(self, ctx: _click.Context, args: list[str]) -> list[str]:
+        ctx.meta[HELP_REQUESTED] = "--help" in args
+        return super().parse_args(ctx, args)
+
+
+app = RepoPlone(no_args_is_help=True, cls=_RootGroup)
+
+
+def _help_requested(ctx: typer.Context) -> bool:
+    """Return whether the settings are not needed to answer this command line.
+
+    :param ctx: Context of the root command.
+    :returns: ``True`` for ``--help`` on any command, and for shell completion.
+    """
+    return ctx.resilient_parsing or bool(ctx.meta.get(HELP_REQUESTED, False))
 
 
 @app.callback(invoke_without_command=True)
@@ -26,9 +54,13 @@ def main(
     if version:
         typer.echo(f"repoplone {__version__}")
         return
+    if _help_requested(ctx):
+        # Help prints the commands and their options, which do not need the
+        # settings. Loading them here would fail outside a repository.
+        return
     try:
         settings = get_settings()
-    except RuntimeError:
+    except RepositoryNotFound:
         typer.echo("Did not find a repository.toml file.")
         raise typer.Exit() from None
     ctx_obj = t.CTLContextObject(settings=settings)

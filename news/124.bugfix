@@ -1,0 +1,1 @@
+A `[repository]` table without `changelog` or `version` no longer fails with a traceback. Both fall back to `CHANGELOG.md` and `version.txt`, as the documentation describes. A `[[package]]` without a `changelog` is reported as an error that names the package. @ericof
