@@ -1,4 +1,6 @@
+from . import schema_check
 from . import spec
+from .parser import find_settings_file
 from .parser import parse_config
 from dynaconf.base import LazySettings
 from pathlib import Path
@@ -84,7 +86,12 @@ def _get_raw_settings(cwd_path: Path) -> tuple[LazySettings, int]:
         # Spec 2 carries no legacy keys: there they are errors, raised while
         # the packages are read, not deprecation warnings.
         for deprecation in _check_deprecations(raw_settings):
-            warnings.warn(deprecation, DeprecationWarning, 1)
+            warnings.warn(deprecation, UserWarning, 1)
+    else:
+        settings_path = find_settings_file(cwd_path)
+        if settings_path is not None:
+            for problem in schema_check.problems(settings_path):
+                warnings.warn(problem, UserWarning, 1)
     return raw_settings, spec_version
 
 
