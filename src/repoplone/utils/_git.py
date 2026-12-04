@@ -1,7 +1,10 @@
 from git import InvalidGitRepositoryError
+from git import PushInfo
 from git import Remote
 from git import Repo
 from git import Tag
+from packaging.version import InvalidVersion
+from packaging.version import Version as PyPIVersion
 from pathlib import Path
 from repoplone import logger
 
@@ -37,13 +40,57 @@ def remote_origin(path: Path) -> str:
     return origin.url if origin else ""
 
 
+def _push_errors(infos: list[PushInfo]) -> list[str]:
+    """Return the summaries of the pushes that the remote refused or failed.
+
+    :param infos: The results of ``Remote.push``.
+    :returns: One summary per failed push, empty when every push went through.
+    """
+    failed = PushInfo.REJECTED | PushInfo.REMOTE_REJECTED
+    failed |= PushInfo.REMOTE_FAILURE | PushInfo.ERROR
+    return [
+        info.summary.strip() or "the remote refused the push"
+        for info in infos
+        if info.flags & failed
+    ]
+
+
 def push_changes(repo: Repo, ref: Tag | None = None):
+    """Push the branch, or a tag, to ``origin``.
+
+    :param repo: Repository to push from.
+    :param ref: Tag to push. When empty, the current branch is pushed.
+    :raises RuntimeError: if the remote refuses the push.
+    """
     if not (origin := _get_remote(repo)):
         return
-    if ref:
-        origin.push(ref)
-    else:
-        origin.push()
+    infos = origin.push(ref) if ref else origin.push()
+    if errors := _push_errors(infos):
+        raise RuntimeError(f"Push to origin failed: {'; '.join(errors)}")
+
+
+def latest_version_tag(repo: Repo, exclude: str = "") -> str:
+    """Return the latest tag reachable from HEAD that is a version.
+
+    A tag counts when it is written exactly as its version, such as ``1.0.0``
+    or ``2.0.0a2``: a tag such as ``v1.0.0`` is not a version for this purpose.
+    The most recently created tag comes first.
+
+    :param repo: Repository to read the tags of.
+    :param exclude: A tag to skip, such as the version being released.
+    :returns: The tag name, or an empty string when there is none.
+    """
+    names = repo.git.tag("--merged", "HEAD", "--sort=-creatordate").splitlines()
+    for name in names:
+        if name == exclude:
+            continue
+        try:
+            canonical = str(PyPIVersion(name))
+        except InvalidVersion:
+            continue
+        if canonical == name:
+            return name
+    return ""
 
 
 def commit_pending_changes(repo: Repo, message: str):

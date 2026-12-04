@@ -1,0 +1,1 @@
+A restart takes the version before the release from the latest version tag, so the compose files and the closing message get the right versions. A rerun of the `repository` step does not write the changelog entry a second time. @ericof

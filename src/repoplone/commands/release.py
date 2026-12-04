@@ -15,11 +15,21 @@ NO_VERSION: str = "next"
 
 
 def _preflight_check(
-    settings: t.RepositorySettings, dry_run: bool = False, restart: bool = False
+    settings: t.RepositorySettings,
+    dry_run: bool = False,
+    restart: bool = False,
+    step_ids: list[str] | None = None,
 ) -> bool:
-    """Check if the repository is ready for a release."""
+    """Check if the repository is ready for a release.
+
+    :param settings: Repository settings.
+    :param dry_run: Whether the release is a dry run.
+    :param restart: Whether the release restarts with ``--start-step``.
+    :param step_ids: Ids of the steps that will run, when known.
+    :returns: Whether the release may go on.
+    """
     status: bool = True
-    sanity = utils.sanity_check(settings)
+    sanity = utils.sanity_check(settings, step_ids=step_ids)
     readiness = utils.readiness_check(settings, dry_run=dry_run, restart=restart)
     sanity.errors.extend(readiness.errors)
     sanity.warnings.extend(readiness.warnings)
@@ -70,13 +80,20 @@ def main(
     """Release the packages in this repository."""
     settings: t.RepositorySettings = ctx.obj.settings
     dutils.print(f"\n[bold green]Release {settings.name}[/bold green]")
-    if not _preflight_check(settings, dry_run=dry_run, restart=bool(start_step)):
-        raise typer.Exit(0)
     try:
         pipeline = ReleasePipeline(settings, dry_run, desired_version, start_step)
     except ValueError as e:
         dutils.print(f"\n[bold red]{e}[/bold red]")
         raise typer.Exit(1) from e
+    # Only the steps that will run need their requirements checked.
+    step_ids = [step.id for step in pipeline.steps[pipeline.start_index :]]
+    if not _preflight_check(
+        settings,
+        dry_run=dry_run,
+        restart=bool(start_step),
+        step_ids=step_ids,
+    ):
+        raise typer.Exit(0)
     try:
         pipeline()
     except RuntimeError as e:

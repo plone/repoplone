@@ -21,7 +21,10 @@ def step_release_python(
     if not packages:
         dutils.indented_print("- No Python package to release")
         return True
+    resume = state.resumed_step == step_id
     for package in packages:
-        utils.release_backend(settings, package, state.next_version, state.dry_run)
+        utils.release_backend(
+            settings, package, state.next_version, state.dry_run, resume=resume
+        )
         dutils.indented_print(f"- Released {package.name}: {state.next_version}")
     return True

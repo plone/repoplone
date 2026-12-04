@@ -7,6 +7,8 @@ from repoplone.integrations.towncrier import Towncrier
 from towncrier._builder import find_fragments
 from towncrier._settings import load_config_from_options
 
+import re
+
 
 CHANGELOG_PLACEHOLDER = "<!-- towncrier release notes start -->"
 
@@ -87,6 +89,26 @@ def sections_owning_root(settings: t.RepositorySettings) -> set[str]:
     }
 
 
+def _existing_entry(changelog_text: str, version: str) -> str:
+    """Return the entry of ``version`` already in the changelog.
+
+    The entry starts with a line ``## <version> (<date>)`` and ends before the
+    next ``## `` heading. The space or the end of the line after the version
+    keeps ``1.1.0`` from matching ``1.1.0.post1``.
+
+    :param changelog_text: Contents of the repository changelog.
+    :param version: Version whose entry to look for.
+    :returns: The entry, without its trailing blank lines, or an empty string.
+    """
+    pattern = rf"^## {re.escape(version)}(\s|$)"
+    start = re.search(pattern, changelog_text, flags=re.MULTILINE)
+    if not start:
+        return ""
+    following = re.search(r"^## ", changelog_text[start.end() :], flags=re.MULTILINE)
+    end = start.end() + following.start() if following else len(changelog_text)
+    return changelog_text[start.start() : end].rstrip()
+
+
 # Update Changelog at root
 def _update_project_changelog(
     settings: t.RepositorySettings,
@@ -96,6 +118,12 @@ def _update_project_changelog(
 ) -> tuple[str, str]:
     root_changelog = settings.changelogs.root
     changelog_text = root_changelog.read_text()
+    if not draft and version and (entry := _existing_entry(changelog_text, version)):
+        # The entry was written by an earlier run, such as the one this
+        # repository step restarts. Writing it again would duplicate it, and
+        # the news fragments it came from are gone already.
+        logger.info(f"{root_changelog.name} already has the entry of {version}")
+        return entry, changelog_text
     header = f"## {version} ({datetime.now():%Y-%m-%d})"
     new_entry = f"{header}\n"
     has_root = False
@@ -111,8 +139,11 @@ def _update_project_changelog(
             continue
         written_sections += 1
         section_name = section_data["name"]
-        text = section_data["changes"]
-        new_entry = f"{new_entry}\n### {section_name}\n{text}"
+        # One blank line before each package section, and none after the
+        # last one: the entry ends with its final line.
+        text = section_data["changes"].rstrip()
+        new_entry = f"{new_entry}\n### {section_name}\n{text}\n"
+    new_entry = new_entry.rstrip("\n")
 
     text = f"{changelog_text}".replace(
         CHANGELOG_PLACEHOLDER, f"{CHANGELOG_PLACEHOLDER}\n{new_entry}"

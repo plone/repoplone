@@ -40,7 +40,7 @@ git push -u origin main
 
 Release a minor version, and answer `y` to each question.
 
-<!-- check: stdin y y y y -->
+<!-- check: stdin y y y -->
 ```shell
 uvx repoplone@{{ repoplone_version }} release minor
 ```
@@ -48,9 +48,6 @@ uvx repoplone@{{ repoplone_version }} release minor
 ```console
 Release my-site
 
-Warnings:
-- GITHUB_TOKEN is not present or does not have correct permissions. GitHub release will be skipped. Set the environment variable or authenticate with the `gh` CLI.
-   Do you want to continue the release? [y/n] (y):
 01/07 Display Changelog
    ==================================================
    ## 1.1.0 (2026-12-04)
@@ -61,18 +58,11 @@ Warnings:
 
    - Add a content type for events. (#1)
 
-
-
-
    ### volto-my-site
 
    #### Features
 
    - Show events on the home page. (#2)
-
-
-
-
    ==================================================
    Continue? [y/n] (y):
 02/07 Next version
@@ -180,7 +170,8 @@ chmod +x ../my-site.git/hooks/pre-receive
 
 Release a patch version.
 
-<!-- check: stdin y y y y -->
+<!-- check: exit 1 -->
+<!-- check: stdin y y -->
 ```shell
 uvx repoplone@{{ repoplone_version }} release patch
 ```
@@ -188,9 +179,6 @@ uvx repoplone@{{ repoplone_version }} release patch
 ```console
 Release my-site
 
-Warnings:
-- GITHUB_TOKEN is not present or does not have correct permissions. GitHub release will be skipped. Set the environment variable or authenticate with the `gh` CLI.
-   Do you want to continue the release? [y/n] (y):
 01/07 Display Changelog
    ==================================================
    ## 1.1.1 (2026-12-04)
@@ -201,16 +189,9 @@ Warnings:
 
    - Fix the dates of events. (#3)
 
-
-
-
    ### volto-my-site
 
    No significant changes.
-
-
-
-
    ==================================================
    Continue? [y/n] (y):
 02/07 Next version
@@ -231,17 +212,14 @@ New: 1.1.1
 
 06/07 Commit changes, create tag
 Error lines received while pushing: error: failed to push some refs to '../my-site.git'
-Error lines received while pushing: error: failed to push some refs to '../my-site.git'
-   - Created tag 1.1.1
 
-07/07 Summary and goodbye
-   - Completed the release of version 1.1.1 from version 1.1.0
-   Continue? [y/n] (y):
+Release failed: Push to origin failed:  (pre-receive hook declined)
 ```
 
-Notice the lines that start with `Error lines received while pushing`.
-The remote refused the commit and the tag.
-The release still completed, and the command exits with code 0.
+Notice the last line, `Release failed: Push to origin failed`.
+The remote refused the push.
+The `git` step failed, and the release stopped with exit code 1.
+The `Summary and goodbye` step did not run.
 
 Look at the tags of the remote.
 

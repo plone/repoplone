@@ -168,19 +168,12 @@ uvx repoplone@{{ repoplone_version }} changelog preview
 - Add a content type for events. (#1)
 - Upgrade Plone to 6.1.2. (#4)
 
-
-
-
 ### volto-my-site
 
 #### Features
 
 - Show events on the home page. (#2)
 - Upgrade Volto to 18.10.1. (#4)
-
-
-
-
 ==================================================
 ```
 

@@ -1,4 +1,5 @@
 from . import changelog as chgutils
+from ._git import latest_version_tag
 from ._git import repo_for_project
 from ._git import repo_has_version
 from ._github import check_token as gh_check_token
@@ -8,12 +9,15 @@ from .changelog import update_frontend_changelog
 from .python_release import list_release_files
 from .python_release import remove_release_files
 from .versions import convert_python_node_version
+from .versions import get_backend_version
 from .versions import suggested_next_versions
 from .versions import update_backend_version
 from .versions import update_frontend_version
+from collections.abc import Iterable
 from dataclasses import dataclass
 from git import InvalidGitRepositoryError
 from git import NoSuchPathError
+from pathlib import Path
 from repoplone import _types as t
 from repoplone import logger
 from repoplone.exceptions import RepoPloneExternalException
@@ -29,10 +33,22 @@ class ReleaseSanityCheckResult:
     warnings: list[str]
 
 
-def sanity_check(settings: t.RepositorySettings) -> ReleaseSanityCheckResult:
-    """Check if components needed for release are propertly configured."""
+def sanity_check(
+    settings: t.RepositorySettings, step_ids: Iterable[str] | None = None
+) -> ReleaseSanityCheckResult:
+    """Check if components needed for release are propertly configured.
+
+    The GitHub token and origin are only checked when the ``gh_release`` step
+    will run.
+
+    :param settings: Repository settings.
+    :param step_ids: Ids of the steps that will run. ``None`` checks every
+        requirement, as when no restart or step list is known.
+    :returns: The errors and warnings found.
+    """
     errors: list[str] = []
     warnings: list[str] = []
+    github_runs = step_ids is None or "gh_release" in step_ids
     # Authentication is per registry, not per package: check it once for each
     # family that publishes anything.
     python_packages = [
@@ -57,20 +73,21 @@ def sanity_check(settings: t.RepositorySettings) -> ReleaseSanityCheckResult:
         release_it = ReleaseIt(node_packages[0].path)
         if not release_it.check_authentication():
             errors.append("You are not authenticated to NPM.")
-    try:
-        gh_token = gh_check_token(settings)
-    except ValueError:
-        warnings.append(
-            "Could not find a valid origin pointing to a GitHub repository."
-            " GitHub release will be skipped."
-        )
-    else:
-        if not gh_token:
+    if github_runs:
+        try:
+            gh_token = gh_check_token(settings)
+        except ValueError:
             warnings.append(
-                "GITHUB_TOKEN is not present or does not have correct permissions."
+                "Could not find a valid origin pointing to a GitHub repository."
                 " GitHub release will be skipped."
-                " Set the environment variable or authenticate with the `gh` CLI."
             )
+        else:
+            if not gh_token:
+                warnings.append(
+                    "GITHUB_TOKEN is not present or does not have correct permissions."
+                    " GitHub release will be skipped."
+                    " Set the environment variable or authenticate with the `gh` CLI."
+                )
     return ReleaseSanityCheckResult(errors=errors, warnings=warnings)
 
 
@@ -184,18 +201,50 @@ def already_published(package: t.Package, version: str) -> bool:
     return version in published
 
 
+def version_before_release(settings: t.RepositorySettings, release_version: str) -> str:
+    """Return the version the repository had before the release.
+
+    A release that already wrote the version file holds the new version in it.
+    The latest version tag reachable from HEAD is the old one, so it wins. The
+    tag of ``release_version`` is skipped: a release that was tagged already
+    must not count as its own predecessor. Without such a tag, the version
+    file is the only source.
+
+    :param settings: Repository settings.
+    :param release_version: The version being released.
+    :returns: The version before the release.
+    """
+    try:
+        repo = repo_for_project(settings.root_path)
+    except (InvalidGitRepositoryError, NoSuchPathError):
+        return settings.version
+    return latest_version_tag(repo, exclude=release_version) or settings.version
+
+
+def _backend_is_at_version(package_path: Path, version: str) -> bool:
+    """Return whether a backend package already declares ``version``."""
+    return get_backend_version(package_path) == version
+
+
 def release_backend(
     settings: t.RepositorySettings,
     package: t.Package,
     version: str,
     dry_run: bool,
+    resume: bool = False,
 ):
     """Release one backend package.
+
+    A restart from this step (``resume``) finds the package already at
+    ``version`` when an earlier run set the version and built the changelog
+    before it failed. Such a package is built and uploaded without setting the
+    version or building the changelog again, which would fail.
 
     :param settings: Repository settings.
     :param package: Backend package to release.
     :param version: Version to release.
     :param dry_run: Whether to skip every write and upload.
+    :param resume: Whether the run restarts from the release step.
     """
     package_name = package.name
     package_path = package.path
@@ -209,8 +258,11 @@ def release_backend(
     # Update backend version
     uv = UV(package_path)
     if not dry_run:
-        update_backend_version(package_path, version)
-        update_backend_changelog(settings, package, dry_run, version)
+        if resume and _backend_is_at_version(package_path, version):
+            logger.info(f"Resume {package_name} {version}: version and changelog set")
+        else:
+            update_backend_version(package_path, version)
+            update_backend_changelog(settings, package, dry_run, version)
     if not package.publish:
         return
     with change_cwd(package_path):

@@ -141,18 +141,18 @@ def create_release(
         response = session.post(
             f"https://api.github.com/repos/{remote_path}/releases", json=payload
         )
-        if response.status_code == 201:
+        if response.status_code != 201:
+            # The tag is already pushed: the release fails, and says why.
             data = response.json()
-            url = data.get("html_url")
-            msg = f"Release {next_version} created at {url}"
-        else:
-            data = response.json()
-            msg = (
+            raise RuntimeError(
                 f"Release {next_version} failed to be created "
                 f"({response.status_code} {data['message']})"
             )
+        data = response.json()
+        url = data.get("html_url")
+        msg = f"Release {next_version} created at {url}"
     else:
-        msg = f"Release {next_version} failed to be created."
+        raise RuntimeError(f"Release {next_version} failed to be created.")
     # Remove tmp changelog
     settings._tmp_changelog = ""
     return msg

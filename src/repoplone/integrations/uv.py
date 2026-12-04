@@ -51,8 +51,41 @@ class UV(ExternalCommand):
         return True
 
     def publish(self) -> bool:
-        """Build the package."""
+        """Upload the built files in ``dist/``.
+
+        uv exits with code 0 when it skips a file, such as one whose name is
+        not normalized, and it only says so in a warning. That is a failed
+        upload here: the package would not reach its registry.
+
+        :returns: Whether every file was uploaded.
+        :raises RuntimeError: if uv fails, or skips a file.
+        """
         result = self._run(self.command, ["publish"])
         if result.returncode:
             raise RuntimeError(f"UV publish failed {result.stderr}")
+        skipped = skipped_upload_warnings(result.stdout + result.stderr)
+        if skipped:
+            warnings = "; ".join(skipped)
+            raise RuntimeError(
+                f"UV publish skipped {len(skipped)} file(s), so they did not "
+                f"reach the registry: {warnings}"
+            )
         return True
+
+
+def skipped_upload_warnings(output: str) -> list[str]:
+    """Return the warnings in uv's output about files it skipped.
+
+    A skipped file gets a line such as
+    ``warning: `hello.plone-1.1.0-py3-none-any.whl` has a non-normalized
+    filename (expected `hello_plone-1.1.0-py3-none-any.whl`), skipping``.
+
+    :param output: Standard output and error of ``uv publish``.
+    :returns: The warnings, without the ``warning:`` prefix.
+    """
+    skipped: list[str] = []
+    for line in output.splitlines():
+        text = line.strip()
+        if text.startswith("warning:") and text.endswith(", skipping"):
+            skipped.append(text.removeprefix("warning:").strip())
+    return skipped

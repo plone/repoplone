@@ -51,7 +51,9 @@ def test_release_python_step_covers_every_package(
     monkeypatch.setattr(
         python_step.utils,
         "release_backend",
-        lambda settings, package, version, dry_run: released.append(package.name),
+        lambda settings, package, version, dry_run, resume=False: released.append(
+            package.name
+        ),
     )
     assert python_step.step_release_python("id", "t", multi_settings, state) is True
     assert released == ["acme.core", "acme.theme"]
@@ -76,7 +78,9 @@ def test_release_steps_run_at_each_package_path(multi_settings, state, monkeypat
     monkeypatch.setattr(
         python_step.utils,
         "release_backend",
-        lambda settings, package, version, dry_run: paths.append(package.path.name),
+        lambda settings, package, version, dry_run, resume=False: paths.append(
+            package.path.name
+        ),
     )
     python_step.step_release_python("id", "t", multi_settings, state)
     assert paths == ["backend", "acme.theme"]
