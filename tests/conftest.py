@@ -214,7 +214,11 @@ def bust_path_cache():
 def bust_package_versions_cache():
     from repoplone.utils.dependencies import versions
 
-    for name in ("npm_package_versions", "pypi_package_versions"):
+    for name in (
+        "npm_package_versions",
+        "pypi_package_versions",
+        "plone_release_versions",
+    ):
         func = getattr(versions, name)
         func.cache_clear()
 

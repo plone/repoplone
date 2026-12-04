@@ -35,7 +35,7 @@ uvx repoplone@{{ repoplone_version }} deps check
 
 The table has one row per app.
 `Current Version` is the version the project pins: Plone 6.1.1 in the backend, and Volto 18.10.0 in the frontend.
-`Latest Version` is the newest release on PyPI or npm, which changes over time.
+`Latest Version` is the newest release on `dist.plone.org` for Plone, or on PyPI or npm for the other packages, which changes over time.
 
 We will upgrade to the next patch release of each, a small and safe step.
 

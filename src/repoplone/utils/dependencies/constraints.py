@@ -1,4 +1,6 @@
 from .pyproject import get_remote_uv_dependencies
+from .versions import is_plone_release
+from .versions import plone_release_versions
 from .versions import pypi_package_versions
 from mxdev.processing import resolve_dependencies
 from packaging.requirements import Requirement
@@ -151,6 +153,26 @@ def plone_version_from_constraints(constraints: list[str]) -> str | None:
     return None
 
 
+def _is_published(package_name: str, version: str) -> bool:
+    """Return whether a version of a base package is published.
+
+    PyPI is checked first. A Plone release that PyPI does not have, such as a
+    release that only updates other packages, is looked up on dist.plone.org.
+
+    :param package_name: Name of the base package.
+    :param version: Version to check.
+    :returns: ``True`` when the version is published, ``False`` otherwise.
+    """
+    if version in pypi_package_versions(package_name):
+        return True
+    if not is_plone_release(package_name):
+        return False
+    try:
+        return version in plone_release_versions()
+    except exceptions.RepoPloneExternalException:
+        return False
+
+
 def fetch_package_constraints(
     package_name: str, version: str, existing_pins: t.Requirements
 ) -> tuple[list[str], list[str]]:
@@ -164,10 +186,11 @@ def fetch_package_constraints(
     :param version: Version to pin, or ``@branch`` to install from a branch.
     :param existing_pins: Pins already declared in ``pyproject.toml``.
     :returns: ``(filtered, upstream)``.
-    :raises RuntimeError: If the version is not available on PyPI.
+    :raises RuntimeError: If the version is not published on PyPI, or, for a
+        Plone release, on dist.plone.org.
     """
     from_branch = version.startswith("@")
-    if not from_branch and version not in pypi_package_versions(package_name):
+    if not from_branch and not _is_published(package_name, version):
         raise RuntimeError(f"{package_name} {version} not available.")
     excluded = {
         canonicalize_name(name) for name in existing_pins if name != package_name

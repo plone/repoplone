@@ -27,6 +27,26 @@ def default_cassette_name(request: SubRequest) -> str:
     return name
 
 
+@pytest.fixture(autouse=True)
+def plone_release_listing(monkeypatch):
+    """Answer the dist.plone.org listing without the network.
+
+    The cassettes of these tests record PyPI, where the latest Products.CMFPlone
+    was 6.1.3. This listing has the same newest final release, so the recorded
+    answers still hold.
+    """
+    from repoplone.utils.dependencies import versions
+
+    listing = ["6.0.13", "6.1.0", "6.1.1", "6.1.3"]
+
+    def stub() -> list[str]:
+        return listing
+
+    # Keep the attribute the cache-busting fixtures call.
+    stub.cache_clear = lambda: None
+    monkeypatch.setattr(versions, "plone_release_versions", stub)
+
+
 @pytest.fixture
 def pyproject_toml_plone(test_public_project):
     return test_public_project / "backend" / "pyproject.toml"

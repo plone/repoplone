@@ -3,7 +3,14 @@ from packaging.version import InvalidVersion
 from packaging.version import Version
 from repoplone import _types as t
 from repoplone import exceptions
+from repoplone.distributions import PACKAGE_CONSTRAINTS
 from repoplone.utils._requests import get_remote_data
+
+import re
+
+
+PLONE_RELEASES_URL = "https://dist.plone.org/release/"
+_LISTING_FOLDER = re.compile(r'href="([^"/?#]+)/"')
 
 
 def is_valid_version(
@@ -93,8 +100,75 @@ def plone_versions() -> list[str]:
     return pypi_package_versions("Products.CMFPlone")
 
 
+def is_plone_release(package_name: str) -> bool:
+    """Return whether a base package is a Plone release, published on dist.plone.org.
+
+    :param package_name: Name of the base package.
+    :returns: ``True`` for the packages whose constraints come from ``pip``.
+    """
+    info = PACKAGE_CONSTRAINTS.get(package_name)
+    return info is not None and info["type"] == "pip"
+
+
+def parse_plone_release_listing(html: str) -> list[str]:
+    """Return the final Plone release versions named in a dist.plone.org listing.
+
+    The listing is the Apache index of ``/release/``, one ``<a href="<folder>/">``
+    per folder. Folders that do not parse as a version (``3-latest``,
+    ``pip-resolver-test``, ``..``) are skipped, and so are pre-releases and
+    development folders (``6.2.0rc1``, ``6.3-dev``).
+
+    :param html: The HTML of the listing.
+    :returns: The folder names of the final releases, in listing order.
+    """
+    finals: list[str] = []
+    for folder in _LISTING_FOLDER.findall(html):
+        try:
+            version = Version(folder)
+        except InvalidVersion:
+            continue
+        if not version.is_prerelease:
+            finals.append(folder)
+    return finals
+
+
+@cache
+def plone_release_versions() -> list[str]:
+    """Return the final Plone release versions listed by dist.plone.org.
+
+    :returns: The folder names of the final releases.
+    :raises exceptions.RepoPloneExternalException: If the listing cannot be read.
+    """
+    resp = get_remote_data(PLONE_RELEASES_URL, headers={"Accept": "text/html"})
+    return parse_plone_release_listing(resp.text)
+
+
+def plone_latest_version(package_name: str) -> str | None:
+    """Return the newest final Plone release.
+
+    dist.plone.org is the primary source. PyPI is the fallback, used when
+    dist.plone.org cannot be read or lists no final release.
+
+    :param package_name: Name of the base package, used for the PyPI fallback.
+    :returns: The version, or ``None`` when neither source has one.
+    """
+    try:
+        versions = plone_release_versions()
+    except exceptions.RepoPloneExternalException:
+        versions = []
+    if latest := version_latest(versions):
+        return latest
+    return version_latest(pypi_package_versions(package_name), allow_prerelease=True)
+
+
 def python_latest_package_version(package_name: str) -> str | None:
-    """Latest version for base package."""
+    """Latest version for base package.
+
+    Plone releases come from dist.plone.org, see :func:`plone_latest_version`.
+    Other python base packages come from PyPI.
+    """
+    if is_plone_release(package_name):
+        return plone_latest_version(package_name)
     versions = pypi_package_versions(package_name)
     return version_latest(versions, allow_prerelease=True)
 
