@@ -9,11 +9,15 @@ from repoplone.commands.settings import app as app_settings
 from repoplone.commands.versions import app as app_versions
 from repoplone.settings import get_settings
 from repoplone.settings.parser import RepositoryNotFound
+from rich.console import Console
+from rich.panel import Panel
+from rich.text import Text
 from typer import _click
 from typer.core import TyperGroup
 from typing import Annotated
 
 import typer
+import warnings
 
 
 HELP_REQUESTED = "repoplone.help_requested"
@@ -52,6 +56,44 @@ def _help_requested(ctx: typer.Context) -> bool:
     )
 
 
+def _print_warnings(messages: list[str]) -> None:
+    """Print the settings warnings in a box on standard error.
+
+    :param messages: The warnings, in the order they were raised.
+    """
+    if not messages:
+        return
+    body = Text("\n").join(Text(f"- {message}") for message in messages)
+    console = Console(stderr=True)
+    console.print(
+        Panel(body, title="Warnings", title_align="left", border_style="yellow")
+    )
+
+
+def _load_settings(messages: list[str]) -> t.RepositorySettings:
+    """Load the settings, and collect their warnings.
+
+    Python prints a warning with the file and the source line that raised it,
+    which tells a user nothing about their ``repository.toml``. The warnings
+    are still raised, so code that loads the settings can catch them.
+
+    :param messages: List that receives each warning once, even when loading
+        fails: a warning often explains the error that follows.
+    :returns: The repository settings.
+    :raises RepositoryNotFound: When no ``repository.toml`` is found.
+    """
+    caught: list[warnings.WarningMessage] = []
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            return get_settings()
+    finally:
+        for item in caught:
+            message = str(item.message)
+            if message not in messages:
+                messages.append(message)
+
+
 @app.callback(invoke_without_command=True)
 def main(
     ctx: typer.Context,
@@ -67,8 +109,11 @@ def main(
         # Help prints the commands and their options, which do not need the
         # settings. Loading them here would fail outside a repository.
         return
+    messages: list[str] = []
+    # The box goes after everything the command prints, help included.
+    ctx.call_on_close(lambda: _print_warnings(messages))
     try:
-        settings = get_settings()
+        settings = _load_settings(messages)
     except RepositoryNotFound:
         typer.echo("Did not find a repository.toml file.")
         raise typer.Exit() from None
