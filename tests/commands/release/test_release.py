@@ -51,6 +51,19 @@ def test_release_defines_start_step_option():
     assert "--start-step" in flags
 
 
+@pytest.fixture
+def npm_logged_out(monkeypatch):
+    """Report that npm has no login, whatever the developer's npm config says.
+
+    The sanity check runs the real ``npm whoami``, which succeeds on a machine
+    logged in to npm. Patching the check keeps the expectation independent of
+    that login.
+    """
+    from repoplone.integrations.release_it import ReleaseIt
+
+    monkeypatch.setattr(ReleaseIt, "check_authentication", lambda self: False)
+
+
 @pytest.mark.parametrize(
     "env_vars, expected_strings",
     [
@@ -76,6 +89,7 @@ def test_release_sanity(
     bust_path_cache,
     test_public_project,
     set_environment_variables,
+    npm_logged_out,
     env_vars: dict[str, str],
     expected_strings: list[str],
 ):

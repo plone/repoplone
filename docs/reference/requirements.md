@@ -23,7 +23,7 @@ This page lists what repoplone needs: platforms, Python, tools, `Makefile` targe
 |---|---|
 | Operating systems | Linux, macOS, and Windows with WSL. |
 | Python | 3.11 or later. |
-| Tested in CI | Python 3.11, 3.12, 3.13, and 3.14, on Linux. |
+| Tested in CI | Python 3.11, 3.12, 3.13, 3.14, and 3.15, on Linux. |
 
 repoplone installs its Python dependencies itself, among them hatch, towncrier, GitPython, and zest.pocompile.
 
