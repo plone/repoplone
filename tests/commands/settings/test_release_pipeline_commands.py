@@ -79,6 +79,25 @@ def test_sanity_check_fails_when_local_step_module_missing(
     assert "ImportError" in result.stdout or "ModuleNotFoundError" in result.stdout
 
 
+def test_sanity_check_reports_a_hook_importing_an_uninstalled_package(
+    bust_path_cache, project_with_release_section
+):
+    """The hook module is in the project, its import is not in repoplone's env."""
+    scripts = project_with_release_section / "scripts"
+    scripts.mkdir(exist_ok=True)
+    (scripts / "__init__.py").write_text("")
+    (scripts / "notify.py").write_text(
+        "import repoplone_test_uninstalled\n\n"
+        "def hook(step_id, title, settings, state, **kwargs):\n"
+        "    return True\n"
+    )
+    result = runner.invoke(app, ["settings", "sanity-check"])
+    assert result.exit_code == 1
+    assert "notify_slack" in result.stdout
+    assert "ModuleNotFoundError" in result.stdout
+    assert "repoplone_test_uninstalled" in result.stdout
+
+
 def test_release_steps_table_default(bust_path_cache, project):
     result = runner.invoke(app, ["settings", "release-steps"])
     assert result.exit_code == 0

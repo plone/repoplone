@@ -4,6 +4,7 @@ from packaging.version import Version
 from repoplone import _types as t
 from repoplone import exceptions
 from repoplone.utils._requests import get_remote_data
+from urllib.parse import urlparse
 
 
 def is_valid_version(
@@ -48,9 +49,44 @@ def version_latest(
     return valid[0][1] if valid else None
 
 
-def get_npm_package_versions(package: str) -> list[str]:
-    """Get versions for a npm package."""
-    url: str = f"https://registry.npmjs.org/{package}"
+#: npm registry read when a call names none.
+NPM_REGISTRY = "https://registry.npmjs.org/"
+
+#: PyPI JSON API read when a call names none.
+PYPI_JSON_API = "https://pypi.org/pypi"
+
+#: JSON API base of each PyPI-family host. Only these hosts are checked: any
+#: other index has no JSON API repoplone can rely on, so it is not checked.
+PYPI_JSON_APIS: dict[str, str] = {
+    "upload.pypi.org": "https://pypi.org/pypi",
+    "pypi.org": "https://pypi.org/pypi",
+    "test.pypi.org": "https://test.pypi.org/pypi",
+}
+
+
+def pypi_json_api(index: str) -> str | None:
+    """Return the JSON API base of a PyPI upload index, or ``None``.
+
+    ``https://upload.pypi.org/legacy/`` and ``https://test.pypi.org/legacy/``
+    are the upload endpoints of PyPI and TestPyPI; their JSON APIs live under
+    ``pypi.org`` and ``test.pypi.org``. Another index answers ``None``: a
+    private registry does not publish a JSON API that repoplone can rely on.
+
+    :param index: Upload URL of the registry.
+    :returns: The JSON API base, or ``None`` when the index is not PyPI-family.
+    """
+    host = urlparse(index).hostname or ""
+    return PYPI_JSON_APIS.get(host)
+
+
+def get_npm_package_versions(package: str, registry: str = NPM_REGISTRY) -> list[str]:
+    """Get versions for a npm package.
+
+    :param package: Package name.
+    :param registry: Registry URL the package document is read from.
+    :returns: The versions the package document tags.
+    """
+    url: str = f"{registry.rstrip('/')}/{package}"
     resp = get_remote_data(
         url, headers={"Accept": "application/vnd.npm.install-v1+json"}
     )
@@ -58,18 +94,25 @@ def get_npm_package_versions(package: str) -> list[str]:
     return list(data["dist-tags"].values())
 
 
-def get_pypi_package_versions(package: str) -> list[str]:
-    """Get versions for a PyPi package."""
-    url: str = f"https://pypi.org/pypi/{package}/json"
+def get_pypi_package_versions(package: str, api: str = PYPI_JSON_API) -> list[str]:
+    """Get versions for a PyPi package.
+
+    :param package: Distribution name.
+    :param api: JSON API base to read the package from.
+    :returns: The versions the index lists.
+    """
+    url: str = f"{api.rstrip('/')}/{package}/json"
     resp = get_remote_data(url)
     data = resp.json()
     return list(data.get("releases").keys())
 
 
 @cache
-def pypi_package_versions(package_name: str = "Products.CMFPlone") -> list[str]:
+def pypi_package_versions(
+    package_name: str = "Products.CMFPlone", api: str = PYPI_JSON_API
+) -> list[str]:
     try:
-        versions = sorted(get_pypi_package_versions(package_name))
+        versions = sorted(get_pypi_package_versions(package_name, api))
     except exceptions.RepoPloneExternalException as exc:
         raise exceptions.RepoPloneExternalException(
             f"Failed to fetch versions for package {package_name}: {exc}"
@@ -78,9 +121,11 @@ def pypi_package_versions(package_name: str = "Products.CMFPlone") -> list[str]:
 
 
 @cache
-def npm_package_versions(package_name: str = "@plone/volto") -> list[str]:
+def npm_package_versions(
+    package_name: str = "@plone/volto", registry: str = NPM_REGISTRY
+) -> list[str]:
     try:
-        versions = sorted(get_npm_package_versions(package_name))
+        versions = sorted(get_npm_package_versions(package_name, registry))
     except exceptions.RepoPloneExternalException as exc:
         raise exceptions.RepoPloneExternalException(
             f"Failed to fetch versions for package {package_name}: {exc}"

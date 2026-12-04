@@ -27,6 +27,20 @@ PACKAGE_FAMILIES: dict[str, str] = {
     "node": FAMILY_NODE,
 }
 
+#: Publishing modes: ``local`` uploads the package from repoplone, ``trusted``
+#: leaves the upload to a CI workflow with trusted publishing, ``none`` never
+#: publishes it.
+PUBLISH_LOCAL = "local"
+PUBLISH_TRUSTED = "trusted"
+PUBLISH_NONE = "none"
+PUBLISH_MODES: tuple[str, ...] = (PUBLISH_LOCAL, PUBLISH_TRUSTED, PUBLISH_NONE)
+
+#: Registry a family publishes to when a package names no ``index``.
+DEFAULT_PUBLISH_INDEXES: dict[str, str] = {
+    FAMILY_PYTHON: "https://upload.pypi.org/legacy/",
+    FAMILY_NODE: "https://registry.npmjs.org/",
+}
+
 #: Deprecated spellings accepted when reading a file, so a hand-migrated
 #: ``repository.toml`` still loads. ``settings migrate`` writes the canonical
 #: name, and the documentation only mentions those.
@@ -87,7 +101,8 @@ class Package:
     base_package: str
     code_path: Path
     base_package_version: str = ""
-    publish: bool = True
+    publishing_mode: str = PUBLISH_LOCAL
+    publishing_index: str = ""
     version: str = ""
     type: str = ""
     primary: bool = False
@@ -97,6 +112,16 @@ class Package:
     def family(self) -> str:
         """Return the family this package belongs to, or an empty string."""
         return PACKAGE_FAMILIES.get(self.type, "")
+
+    @property
+    def publish(self) -> bool:
+        """Whether repoplone uploads this package itself (``mode = "local"``)."""
+        return self.publishing_mode == PUBLISH_LOCAL
+
+    @publish.setter
+    def publish(self, value: bool) -> None:
+        """Set ``local`` when true, ``none`` when false."""
+        self.publishing_mode = PUBLISH_LOCAL if value else PUBLISH_NONE
 
     def sanity(self) -> bool:
         if not self.enabled:

@@ -68,8 +68,13 @@ def sanity_check(ctx: typer.Context):
     """
     settings: t.RepositorySettings = ctx.obj.settings
     failures: list[str] = []
+    warnings: list[str] = []
     if settings.spec_version == 2:
         failures.extend(schema_check.problems(settings.root_path / SETTINGS_FILE))
+        warnings.extend(schema_check.deprecations(settings.root_path / SETTINGS_FILE))
+    for warning in warnings:
+        # Deprecations do not fail the check: the key keeps working.
+        dutils.print(f"[bold yellow]Warning:[/bold yellow] {escape(warning)}")
     for step in settings.release_steps:
         function_id = _function_id_for(step)
         if function_id != "local_step":

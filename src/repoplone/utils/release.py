@@ -10,6 +10,7 @@ from .python_release import list_release_files
 from .python_release import remove_release_files
 from .versions import convert_python_node_version
 from .versions import get_backend_version
+from .versions import get_frontend_version
 from .versions import suggested_next_versions
 from .versions import update_backend_version
 from .versions import update_frontend_version
@@ -33,6 +34,60 @@ class ReleaseSanityCheckResult:
     warnings: list[str]
 
 
+def _publishing_packages(settings: t.RepositorySettings, family: str) -> list:
+    """Return the enabled packages of a family that repoplone uploads itself.
+
+    :param settings: Repository settings.
+    :param family: Family, :data:`FAMILY_PYTHON` or :data:`FAMILY_NODE`.
+    :returns: The packages with mode ``local``, in document order.
+    """
+    return [
+        package
+        for package in settings.packages_for(family)
+        if package.enabled and package.publish
+    ]
+
+
+def _python_registry_errors(settings: t.RepositorySettings) -> list[str]:
+    """Check uv's credentials for each index of the Python packages uploaded here.
+
+    Authentication is per registry, not per package: each index is checked once.
+
+    :param settings: Repository settings.
+    :returns: The errors found.
+    """
+    packages = _publishing_packages(settings, t.FAMILY_PYTHON)
+    if not packages:
+        return []
+    errors: list[str] = []
+    uv = UV(packages[0].path)
+    for index in dict.fromkeys(package.publishing_index for package in packages):
+        if not uv.check_authentication(index):
+            errors.append(f"You are not authenticated to PyPi using UV for {index}.")
+    if not uv.check_version():
+        errors.append(
+            f"UV {uv.min_version} or higher is required to build Python packages."
+        )
+    return errors
+
+
+def _node_registry_errors(settings: t.RepositorySettings) -> list[str]:
+    """Check npm's credentials for each registry of the Node packages uploaded here.
+
+    :param settings: Repository settings.
+    :returns: The errors found.
+    """
+    packages = _publishing_packages(settings, t.FAMILY_NODE)
+    if not packages:
+        return []
+    release_it = ReleaseIt(packages[0].path)
+    return [
+        f"You are not authenticated to NPM for {index}."
+        for index in dict.fromkeys(package.publishing_index for package in packages)
+        if not release_it.check_authentication(index)
+    ]
+
+
 def sanity_check(
     settings: t.RepositorySettings, step_ids: Iterable[str] | None = None
 ) -> ReleaseSanityCheckResult:
@@ -49,30 +104,8 @@ def sanity_check(
     errors: list[str] = []
     warnings: list[str] = []
     github_runs = step_ids is None or "gh_release" in step_ids
-    # Authentication is per registry, not per package: check it once for each
-    # family that publishes anything.
-    python_packages = [
-        package
-        for package in settings.packages_for(t.FAMILY_PYTHON)
-        if package.enabled and package.publish
-    ]
-    node_packages = [
-        package
-        for package in settings.packages_for(t.FAMILY_NODE)
-        if package.enabled and package.publish
-    ]
-    if python_packages:
-        uv = UV(python_packages[0].path)
-        if not uv.check_authentication():
-            errors.append("You are not authenticated to PyPi using UV.")
-        if not uv.check_version():
-            errors.append(
-                f"UV {uv.min_version} or higher is required to build Python packages."
-            )
-    if node_packages:
-        release_it = ReleaseIt(node_packages[0].path)
-        if not release_it.check_authentication():
-            errors.append("You are not authenticated to NPM.")
+    errors.extend(_python_registry_errors(settings))
+    errors.extend(_node_registry_errors(settings))
     if github_runs:
         try:
             gh_token = gh_check_token(settings)
@@ -181,6 +214,11 @@ def already_published(package: t.Package, version: str) -> bool:
     again, and fail -- turning a restart into a second failure rather than a
     resumption.
 
+    The check reads the package's publishing index. For PyPI and TestPyPI it
+    reads their JSON API. For npm it reads the package document of the
+    registry. Any other PyPI-style index has no reliable lookup, so it is not
+    checked: a restart re-uploads there, and the registry rejects a duplicate.
+
     A registry that cannot be reached answers ``False``: publishing and
     letting the registry reject a duplicate is a better failure than skipping
     a package that was never published.
@@ -189,13 +227,20 @@ def already_published(package: t.Package, version: str) -> bool:
     :param version: Version about to be published.
     :returns: Whether that version is already on the registry.
     """
-    lookup = (
-        dep_versions.pypi_package_versions
-        if package.family == t.FAMILY_PYTHON
-        else dep_versions.npm_package_versions
-    )
     try:
-        published = lookup(package.name)
+        if package.family == t.FAMILY_PYTHON:
+            api = dep_versions.pypi_json_api(package.publishing_index)
+            if api is None:
+                logger.info(
+                    f"Not checking {package.publishing_index} for {package.name}: "
+                    "repoplone cannot read its versions"
+                )
+                return False
+            published = dep_versions.pypi_package_versions(package.name, api)
+        else:
+            published = dep_versions.npm_package_versions(
+                package.name, package.publishing_index
+            )
     except RepoPloneExternalException:
         return False
     return version in published
@@ -280,7 +325,12 @@ def release_backend(
             logger.info(f"Publish backend package {package_name}")
             debug_msg = ", ".join([file.name for file in existing_files])
             logger.debug(f" - Files to be uploaded {debug_msg}")
-            uv.publish()
+            uv.publish(package.publishing_index)
+
+
+def _frontend_is_at_version(package_path: Path, version: str) -> bool:
+    """Return whether a frontend package already declares ``version``."""
+    return get_frontend_version(package_path) == version
 
 
 def release_frontend(
@@ -288,13 +338,21 @@ def release_frontend(
     package: t.Package,
     project_version: str,
     dry_run: bool,
+    resume: bool = False,
 ):
     """Release one frontend package.
+
+    A restart from this step (``resume``) finds the package already at
+    ``version`` when an earlier run set the version and built the changelog
+    before it failed. Such a package is published without setting the version
+    or building the changelog again: release-it runs with ``--no-increment``,
+    and the changelog is left as it is.
 
     :param settings: Repository settings.
     :param package: Frontend package to release.
     :param project_version: Repository version, converted to a node version.
     :param dry_run: Whether to skip every write and upload.
+    :param resume: Whether the run restarts from the release step.
     """
     version = convert_python_node_version(project_version)
     should_publish = package.publish
@@ -308,14 +366,28 @@ def release_frontend(
         # second, empty entry.
         logger.info(f"Skip {volto_addon_name} {version}: already published to npm")
         return
+    resume_at_version = (
+        resume and not dry_run and _frontend_is_at_version(package_path, version)
+    )
     if not should_publish and not dry_run:
+        if resume_at_version:
+            logger.info(
+                f"Resume {volto_addon_name} {version}: version and changelog set"
+            )
+            return
         # Just update version and changelog
         update_frontend_version(package_path, version)
         update_frontend_changelog(settings, package, dry_run, version)
     else:
         # Use release-it to release and publish
         release_it = ReleaseIt(package_path)
-        release_it.run(dry_run=dry_run, publish=should_publish, version=version)
+        release_it.run(
+            dry_run=dry_run,
+            publish=should_publish,
+            version=version,
+            bump=not resume_at_version,
+            index=package.publishing_index,
+        )
 
 
 def valid_next_version(settings: t.RepositorySettings, next_version: str) -> bool:

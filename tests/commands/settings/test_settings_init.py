@@ -78,6 +78,7 @@ def test_init_writes_a_single_python_package_at_the_root(
             "name": "acme.tool",
             "path": ".",
             "changelog": "CHANGELOG.md",
+            "publishing": {"mode": "none"},
         }
     ]
     assert "repository.towncrier" not in data

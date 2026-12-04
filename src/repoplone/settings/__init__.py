@@ -92,6 +92,8 @@ def _get_raw_settings(cwd_path: Path) -> tuple[LazySettings, int]:
         if settings_path is not None:
             for problem in schema_check.problems(settings_path):
                 warnings.warn(problem, UserWarning, 1)
+            for deprecation in schema_check.deprecations(settings_path):
+                warnings.warn(deprecation, UserWarning, 1)
     return raw_settings, spec_version
 
 

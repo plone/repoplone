@@ -1,5 +1,6 @@
 from repoplone.release import _types as t
 from repoplone.utils import _github as ghutils
+from repoplone.utils import changelog as chgutils
 from repoplone.utils import display as dutils
 from typing import Any
 
@@ -25,6 +26,11 @@ def step_gh_release(
         )
         return True
     if check_token:
+        if not settings._tmp_changelog:
+            # A restart from this step skipped the steps that write the entry.
+            settings._tmp_changelog = chgutils.repository_entry(
+                settings, state.next_version
+            )
         msg = ghutils.create_release(
             settings, state.original_version, state.next_version
         )

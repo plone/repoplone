@@ -219,6 +219,22 @@
         }
       ]
     },
+    "publishing": {
+      "type": "object",
+      "description": "Where and how the package is published. `local`: repoplone uploads it to `index`. `trusted`: a CI workflow publishes it with trusted publishing; repoplone bumps, tags and creates the release, uploads nothing, and skips the registry authentication check. `none`: never published.",
+      "properties": {
+        "mode": {
+          "description": "How the package is published. Defaults to `local`.",
+          "enum": ["local", "trusted", "none"]
+        },
+        "index": {
+          "description": "Registry URL. Defaults to the PyPI upload URL for Python packages and the npm registry for Node packages. With `local`, repoplone uploads there and checks authentication and existing versions against it; with `trusted`, the index is only reported.",
+          "type": "string",
+          "pattern": "^https?://"
+        }
+      },
+      "additionalProperties": false
+    },
     "package": {
       "type": "object",
       "description": "One package released from this repository. The language prefix of `type` decides how the package is built and published; the ecosystem suffix decides which extra keys apply.",
@@ -267,8 +283,12 @@
           "uniqueItems": true
         },
         "publish": {
-          "description": "Whether to publish this package to its registry.",
-          "type": "boolean"
+          "description": "Deprecated: whether to publish this package to its registry. `true` reads as mode `local` and `false` as mode `none` of `publishing`. Setting both is an error. `repoplone settings migrate` rewrites it.",
+          "type": "boolean",
+          "deprecated": true
+        },
+        "publishing": {
+          "$ref": "#/$defs/publishing"
         },
         "primary": {
           "description": "Marks this package as the primary one of its family. At most one per family; the first in document order is primary when none is marked.",
@@ -296,6 +316,10 @@
       },
       "additionalProperties": false,
       "allOf": [
+        {
+          "$comment": "publish and publishing say the same thing: set one of them.",
+          "not": { "required": ["publish", "publishing"] }
+        },
         {
           "$comment": "Node packages carry no Python or Plone version keys.",
           "if": {

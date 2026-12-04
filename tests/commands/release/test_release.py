@@ -61,7 +61,7 @@ def npm_logged_out(monkeypatch):
     """
     from repoplone.integrations.release_it import ReleaseIt
 
-    monkeypatch.setattr(ReleaseIt, "check_authentication", lambda self: False)
+    monkeypatch.setattr(ReleaseIt, "check_authentication", lambda self, index="": False)
 
 
 @pytest.mark.parametrize(

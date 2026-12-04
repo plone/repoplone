@@ -1,0 +1,226 @@
+"""List the packages and components of a repository, filtered, for people and CI."""
+
+from repoplone import _types as t
+from repoplone.utils import display as dutils
+from repoplone.utils import settings as utils
+from typing import Annotated
+
+import json
+import typer
+
+
+FAMILIES = (t.FAMILY_PYTHON, t.FAMILY_NODE)
+
+
+def _checked(values: list[str] | None, allowed: tuple[str, ...], option: str) -> list:
+    """Return the filter values, or exit when one is not an allowed value.
+
+    :param values: Values given on the command line.
+    :param allowed: The values the option accepts.
+    :param option: Option name, for the message.
+    :returns: The values, in the order given.
+    :raises typer.Exit: If a value is not allowed.
+    """
+    for value in values or []:
+        if value not in allowed:
+            # Raw echo: rich would read the brackets of the choices as markup.
+            typer.echo(
+                f"Error: {option} {value!r} is not one of: {', '.join(allowed)}."
+            )
+            raise typer.Exit(code=1)
+    return list(values or [])
+
+
+def _print_json(rows: list) -> None:
+    """Print the rows as compact JSON, for ``fromJSON()`` in a workflow.
+
+    :param rows: The rows to print.
+    """
+    # Raw echo: rich would wrap the line and read the brackets as markup.
+    typer.echo(json.dumps(rows, separators=(",", ":")))
+
+
+def _canonical_types(values: list[str]) -> list[str]:
+    """Map deprecated type aliases, such as ``backend``, to canonical types.
+
+    :param values: Types given on the command line.
+    :returns: The canonical type names.
+    """
+    return [t.PACKAGE_TYPE_ALIASES.get(value, value) for value in values]
+
+
+def _workspace_cell(row: dict) -> str:
+    """Return the workspace of a package as text for the table.
+
+    :param row: A package entry.
+    :returns: The workspace name, or a dash when there is none.
+    """
+    workspace = row["workspace"]
+    return workspace["name"] if workspace else "-"
+
+
+def packages(
+    ctx: typer.Context,
+    package_type: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--type",
+            help=(
+                "Keep packages of this type, such as python-plone or node-volto. "
+                "Repeat the option to keep several types."
+            ),
+        ),
+    ] = None,
+    family: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--family",
+            help=(
+                "Keep packages of this family: python or node. Repeat to keep several."
+            ),
+        ),
+    ] = None,
+    component: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--component",
+            help="Keep packages installed in this component. Repeat to keep several.",
+        ),
+    ] = None,
+    publishing: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--publishing",
+            help=(
+                "Keep packages with this publishing mode: local, trusted or none. "
+                "Repeat to keep several."
+            ),
+        ),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option(
+            "--json",
+            help="Print a compact JSON list, for a workflow, instead of a table.",
+        ),
+    ] = False,
+) -> None:
+    """List the packages of the repository, in document order.
+
+    A package must match every filter given. Repeating a filter keeps any of
+    its values. Each entry carries the publishing mode and index, the workspace
+    component (name, path and type, or null) and a slug usable as an artifact
+    name.
+    """
+    settings: t.RepositorySettings = ctx.obj.settings
+    rows = utils.package_listing(
+        settings,
+        types=_canonical_types(
+            _checked(
+                package_type,
+                tuple(t.PACKAGE_FAMILIES) + tuple(t.PACKAGE_TYPE_ALIASES),
+                "--type",
+            )
+        ),
+        families=_checked(family, FAMILIES, "--family"),
+        components=list(component or []),
+        publishing=_checked(publishing, t.PUBLISH_MODES, "--publishing"),
+    )
+    if as_json:
+        _print_json(rows)
+        return
+    table = dutils.table(
+        "Packages",
+        [
+            {"header": "Name"},
+            {"header": "Type"},
+            {"header": "Publishing"},
+            {"header": "Workspace"},
+            {"header": "Slug"},
+        ],
+        [
+            [
+                row["name"],
+                row["type"],
+                row["mode"],
+                _workspace_cell(row),
+                row["slug"],
+            ]
+            for row in rows
+        ],
+    )
+    dutils.print(table)
+
+
+def components(
+    ctx: typer.Context,
+    component_type: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--type",
+            help=(
+                "Keep components of this type, such as python-plone or node-volto. "
+                "Repeat the option to keep several types."
+            ),
+        ),
+    ] = None,
+    family: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--family",
+            help=(
+                "Keep components of this family: python or node. "
+                "Repeat to keep several."
+            ),
+        ),
+    ] = None,
+    name: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--component",
+            help="Keep the component with this name. Repeat to keep several.",
+        ),
+    ] = None,
+    as_json: Annotated[
+        bool,
+        typer.Option(
+            "--json",
+            help="Print a compact JSON list, for a workflow, instead of a table.",
+        ),
+    ] = False,
+) -> None:
+    """List the components of the repository, in document order.
+
+    A component must match every filter given. Repeating a filter keeps any of
+    its values.
+    """
+    settings: t.RepositorySettings = ctx.obj.settings
+    rows = utils.component_listing(
+        settings,
+        types=_canonical_types(
+            _checked(
+                component_type,
+                tuple(t.PACKAGE_FAMILIES) + tuple(t.PACKAGE_TYPE_ALIASES),
+                "--type",
+            )
+        ),
+        families=_checked(family, FAMILIES, "--family"),
+        components=list(name or []),
+    )
+    if as_json:
+        _print_json(rows)
+        return
+    table = dutils.table(
+        "Components",
+        [
+            {"header": "Name"},
+            {"header": "Type"},
+            {"header": "Path"},
+            {"header": "Packages"},
+        ],
+        [
+            [row["name"], row["type"], row["path"], ", ".join(row["packages"])]
+            for row in rows
+        ],
+    )
+    dutils.print(table)

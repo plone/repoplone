@@ -40,11 +40,11 @@ It does not check the versions of the other tools.
 | Tool | Needed by | Checked version |
 |---|---|---|
 | git | `release`, `changelog check` | |
-| uv | `release`, for each Python package with `publish = true`, and to run towncrier with `uvx` | 0.8.15 or later, checked before a release that publishes a Python package |
+| uv | `release`, for each Python package with `mode = "local"`, and to run towncrier with `uvx` | 0.8.15 or later, checked before a release that publishes a Python package |
 | towncrier | `release`, `changelog preview` | 25.8.0 or later, run as `uvx towncrier` |
 | make | `deps upgrade`, `deps sync` | |
-| Node.js and npm | `release`, for each Node package with `publish = true` | |
-| release-it | `release`, for each Node package with `publish = true`, run as `npx release-it` | |
+| Node.js and npm | `release`, for each Node package with `mode = "local"` | |
+| release-it | `release`, for each Node package with `mode = "local"`, run as `npx release-it` | |
 | GitHub CLI, `gh` | `release`, only to read a token when `GITHUB_TOKEN` is not set | |
 
 {doc}`environment-variables` lists the exact commands repoplone runs.
@@ -79,7 +79,7 @@ The targets of the cookieplone templates fit this contract.
 
 <!-- source: src/repoplone/integrations/release_it.py; src/repoplone/utils/release.py release_frontend; the cookieplone templates' .release-it.json -->
 
-For a Node package with `publish = true`, the `release_node` step runs this command in the package folder.
+For a Node package with `mode = "local"`, the `release_node` step runs this command in the package folder.
 
 ```shell
 npx release-it --ci --no-git --no-github.release --plonePrePublish.publish -i <version>
@@ -96,11 +96,11 @@ The package needs these.
 - An npm login.
   Before the release, repoplone runs `npm whoami` and stops when it fails.
 
-repoplone itself does not build the changelog of a Node package with `publish = true`.
+repoplone itself does not build the changelog of a Node package with `mode = "local"`.
 The release-it hook does.
 `--no-git` and `--no-github.release` leave the commit, the tag, and the GitHub release to the `git` and `gh_release` steps.
 
-For a Node package with `publish = false`, repoplone needs none of these.
+For a Node package with `mode = "trusted"` or `"none"`, repoplone needs none of these.
 It writes the version to `package.json` and builds the changelog with towncrier itself.
 
 ```{seealso}

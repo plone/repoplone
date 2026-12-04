@@ -174,7 +174,9 @@ name = "fake.project"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
 towncrier.settings = "backend/pyproject.toml"
-publish = false
+
+[package.publishing]
+mode = "none"
 
 [[package]]
 type = "node-volto"
@@ -183,7 +185,9 @@ name = "fake-project"
 path = "frontend/packages/fake-project"
 changelog = "frontend/packages/fake-project/CHANGELOG.md"
 towncrier.settings = "frontend/packages/fake-project/towncrier.toml"
-publish = false
+
+[package.publishing]
+mode = "none"
 ```
 
 Before the file, the command lists its changes.
@@ -194,6 +198,8 @@ Before the file, the command lists its changes.
 - Removed deprecated backend.path
 - Removed deprecated frontend.path
 - Turned repository.compose into a list
+- Replaced publish = false of fake.project with mode = "none": change it to mode = "trusted" if a workflow publishes it with trusted publishing
+- Replaced publish = false of fake-project with mode = "none": change it to mode = "trusted" if a workflow publishes it with trusted publishing
 - Declared fake.project as type = "python-plone"
 - Declared fake-project as type = "node-volto"
 - Changelog sections will now be titled fake.project, fake-project, rather than Backend / Frontend. Add `towncrier.section = "Backend"` to a package to keep the old heading.

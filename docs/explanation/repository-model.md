@@ -43,8 +43,8 @@ A package without a second part, such as `python` or `node`, builds on no Plone 
 The ecosystem gives the package a default {term}`base package`: `Products.CMFPlone` for Plone, `@plone/volto` for Volto, and `@plone/aurora` for Aurora.
 The base package is the one whose version `repoplone deps` reports and upgrades.
 
-A package with `publish = false` still gets a version and a changelog.
-repoplone only skips publishing it to a registry.
+A package with `mode = "trusted"` or `"none"` still gets a version and a changelog.
+repoplone only skips uploading it to a registry.
 Most Plone projects keep the backend and frontend packages of the site itself unpublished, and publish the add-ons they extract from it.
 
 (repository-model-families)=

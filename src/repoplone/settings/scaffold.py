@@ -352,6 +352,10 @@ def build(root: Path) -> Scaffold:
             f"name = {_quote(package.name)}",
             f"path = {_quote(package.path)}",
             f"changelog = {_quote(package.changelog)}",
+            "",
+            "[package.publishing]",
+            # Nothing is published until a mode is chosen.
+            'mode = "none"',
         ])
     text = "\n".join(lines) + "\n"
     tomlkit.parse(text)

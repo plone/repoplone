@@ -37,7 +37,7 @@ class _UV:
     def __init__(self, path):
         pass
 
-    def check_authentication(self):
+    def check_authentication(self, index=""):
         return True
 
     def check_version(self):
@@ -48,7 +48,7 @@ class _ReleaseIt:
     def __init__(self, path):
         pass
 
-    def check_authentication(self):
+    def check_authentication(self, index=""):
         return True
 
 

@@ -96,14 +96,18 @@ type = "python-plone"
 name = "my.project"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
-publish = false
+
+[package.publishing]
+mode = "none"
 
 [[package]]
 type = "node-volto"
 name = "volto-my-project"
 path = "frontend/packages/volto-my-project"
 changelog = "frontend/packages/volto-my-project/CHANGELOG.md"
-publish = false
+
+[package.publishing]
+mode = "none"
 ```
 
 (reference-settings-file-top)=
@@ -185,7 +189,8 @@ An `enabled` key, or any other key, is an error.
 | `path` | path | yes | | The folder of the package. `"."` is the root of the repository. |
 | `changelog` | path | yes | | The package changelog. |
 | `code_path` | path | no | `"src"` | The source folder, relative to `path`. |
-| `publish` | boolean | no | `true` | Whether a release uploads the package to PyPI or npm. |
+| `publishing` | table | no | `mode = "local"` | How and where the package is published. See {ref}`reference-settings-file-publishing`. |
+| `publish` | boolean | no | | Deprecated. `true` reads as `mode = "local"`, and `false` as `mode = "none"`. See {ref}`reference-settings-file-publishing`. |
 | `primary` | boolean | no | `false` | Marks the primary package of its family. Without it, the first package of the family is primary. |
 | `components` | list of strings | no | | The components that install this package. Only with `[[component]]` tables. |
 | `base_package` | string | no | by type | The package this one builds on. Only on `python-plone`, `node-volto`, and `node-aurora`. |
@@ -209,6 +214,44 @@ There, `primary` and `base_package` on a package give a warning and have no effe
 
 `towncrier_settings` and a flat `section` key belong to specification 1.
 repoplone refuses them, and names the `towncrier.settings` or `towncrier.section` key to use instead.
+
+(reference-settings-file-publishing)=
+
+### Publishing
+
+```{versionadded} 2.0.0a3
+```
+
+<!-- source: src/repoplone/utils/__init__.py, src/repoplone/_types/repository.py, src/repoplone/schemas/repository-v2.json -->
+
+A `[package.publishing]` table says how a package is published.
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `mode` | string | `"local"` | `"local"`: `repoplone release` uploads the package. `"trusted"`: a CI workflow publishes it with trusted publishing, and the release bumps the version, writes the changelog, tags, and creates the GitHub release, but uploads nothing and skips the registry authentication check. `"none"`: the package is never published. |
+| `index` | URL | the PyPI upload URL for Python packages, and the npm registry for Node packages | The registry the package is published to. With `local`, repoplone uploads there and checks authentication and existing versions against it. With `trusted`, the index is only reported, for the workflow to use. |
+
+A package without a `publishing` table is `local`.
+The `index` must be an `http` or `https` URL.
+
+With `local`, repoplone checks whether a version already exists in the registry.
+A restart then skips the packages that were published before a failure.
+It reads the JSON API of PyPI and of TestPyPI.
+For any other Python index, repoplone cannot read the versions reliably.
+It does not check.
+A restart uploads the package again, and the index rejects the duplicate.
+For npm, it reads the package document of the registry.
+
+Set `publish` and `publishing` together and loading the file fails.
+
+```{deprecated} 2.0.0a3
+Use a `[package.publishing]` table instead of `publish`.
+`publish = true` reads as `mode = "local"`, and `publish = false` reads as `mode = "none"`.
+The key still works, and the load warns about it.
+```
+
+`repoplone settings migrate` rewrites `publish` as a `publishing` table.
+For `publish = false`, it writes `mode = "none"`, and asks you to change it to `"trusted"` where a workflow publishes the package.
 
 (reference-settings-file-types)=
 

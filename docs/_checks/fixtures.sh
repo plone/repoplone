@@ -50,7 +50,9 @@ name = "hello-plone"
 path = "."
 changelog = "CHANGELOG.md"
 towncrier.settings = "pyproject.toml"
-publish = ${publish}
+
+[package.publishing]
+mode = "$( [ "$publish" = true ] && echo local || echo none )"
 EOF
     printf '# Changelog\n\n<!-- towncrier release notes start -->\n' > CHANGELOG.md
     printf '__version__ = "1.0.0"\n' > src/hello_plone/__init__.py

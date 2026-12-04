@@ -37,6 +37,7 @@ def settings():
 
 
 def _refuse(monkeypatch, status_code: int, payload: dict) -> None:
+    monkeypatch.setattr(ghutils, "release_target", lambda settings: "main")
     monkeypatch.setattr(ghutils, "check_token", lambda settings: True)
     session = _Session(_Response(status_code, payload))
     monkeypatch.setattr(ghutils, "gh_session", lambda: session)

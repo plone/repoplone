@@ -151,6 +151,51 @@ The image is then built against the Plone or Volto version the repository pins.
           docker build --build-arg PLONE_VERSION="${PLONE_VERSION}" -t backend backend
 ```
 
+(how-to-use-in-github-actions-publish)=
+
+## Publish the trusted packages from a workflow
+
+A package with `mode = "trusted"` is published by a workflow, and repoplone only prepares the release.
+`repoplone packages` lists the packages to publish, and filters them by family and publishing mode.
+With `--json`, it prints a compact list that `fromJSON()` reads.
+
+```{versionadded} 2.0.0a3
+`repoplone packages` and `repoplone components`.
+```
+
+```yaml
+  publish-python:
+    needs: config
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        package: ${{ fromJSON(needs.config.outputs.python-trusted) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Publish ${{ matrix.package.name }}
+        run: echo "Build ${{ matrix.package.path }} and publish it to ${{ matrix.package.index }}"
+```
+
+Add the list to the `config` job, with one output per family:
+
+```yaml
+      - name: Read the trusted packages
+        run: |
+          echo "python-trusted=$(uvx repoplone@{{ repoplone_version }} packages --family python --publishing trusted --json)" >> "$GITHUB_OUTPUT"
+```
+
+Each entry carries the package `name`, its `path`, its `index`, and a `slug`, which is the name without `@`, with `/` replaced by `-`.
+The `slug` is usable as an artifact name.
+The `workspace` of an entry names the component whose workspace packs the package, with its `path` and `type`, or is `null`.
+
+Filters combine: a package must match each filter given.
+Repeat a filter to keep any of its values, such as `--publishing local --publishing trusted`.
+
+Add `--type` or `--component` to narrow the list further.
+`repoplone components --json` lists the components in the same way.
+
 (how-to-use-in-github-actions-whole)=
 
 ## Put it together

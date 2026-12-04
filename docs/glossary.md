@@ -86,7 +86,7 @@ towncrier
   See [towncrier](https://towncrier.readthedocs.io).
 
 release-it
-  The tool that releases a Node package with `publish = true` to npm.
+  The tool that releases a Node package with `mode = "local"` to npm.
 
 lockfile
   The file that pins every installed version of an app: `uv.lock` for a backend, `pnpm-lock.yaml` for a frontend.

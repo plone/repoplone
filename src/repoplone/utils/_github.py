@@ -1,5 +1,6 @@
 from repoplone import _types as t
 from repoplone.utils import display as dutils
+from repoplone.utils._git import repo_for_project
 
 import os
 import re
@@ -116,6 +117,21 @@ def check_token(settings: t.RepositorySettings) -> bool:
     return status
 
 
+def release_target(settings: t.RepositorySettings) -> str:
+    """Return the commit a GitHub release points at: the branch it runs on.
+
+    A release made from a maintenance branch must not point at ``main``. With
+    a detached HEAD there is no branch, so the commit itself is the target.
+
+    :param settings: Repository settings.
+    :returns: The active branch name, or the commit SHA of a detached HEAD.
+    """
+    repo = repo_for_project(settings.root_path)
+    if repo.head.is_detached:
+        return repo.head.commit.hexsha
+    return repo.active_branch.name
+
+
 def create_release(
     settings: t.RepositorySettings,
     original_version: str,
@@ -131,7 +147,7 @@ def create_release(
     if session := gh_session():
         payload = {
             "tag_name": next_version,
-            "target_commitish": "main",
+            "target_commitish": release_target(settings),
             "name": next_version,
             "body": changelog,
             "draft": False,

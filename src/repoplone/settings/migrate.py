@@ -248,6 +248,42 @@ def _remove_components(document: tomlkit.TOMLDocument) -> list[str]:
     return notes
 
 
+#: Note for a package that was published by a workflow and not by repoplone.
+NONE_TO_TRUSTED_NOTE = (
+    'change it to mode = "trusted" if a workflow publishes it with trusted publishing'
+)
+
+
+def migrate_publishing(document: tomlkit.TOMLDocument) -> list[str]:
+    """Rewrite each ``publish`` key of a ``[[package]]`` as a publishing table.
+
+    ``publish = true`` becomes ``[package.publishing]`` with ``mode = "local"``.
+    ``publish = false`` becomes ``mode = "none"``. Repoplone cannot know whether
+    a workflow publishes such a package, so the note asks for ``trusted`` there.
+
+    :param document: Parsed ``repository.toml``, changed in place.
+    :returns: One note per package rewritten, empty when none sets ``publish``.
+    """
+    notes: list[str] = []
+    for entry in document.get("package", None) or []:
+        if "publish" not in entry:
+            continue
+        name = str(entry.get("name", ""))
+        publish = bool(entry["publish"])
+        del entry["publish"]
+        table = tomlkit.table()
+        table["mode"] = t.PUBLISH_LOCAL if publish else t.PUBLISH_NONE
+        entry["publishing"] = table
+        if publish:
+            notes.append(f'Replaced publish = true of {name} with mode = "local"')
+        else:
+            notes.append(
+                f'Replaced publish = false of {name} with mode = "none": '
+                f"{NONE_TO_TRUSTED_NOTE}"
+            )
+    return notes
+
+
 def migrate_document(document: tomlkit.TOMLDocument) -> list[str]:
     """Rewrite a parsed spec 1 document into spec 2, in place.
 
@@ -274,6 +310,7 @@ def migrate_document(document: tomlkit.TOMLDocument) -> list[str]:
     for entry in entries:
         packages.append(entry)
     document["package"] = packages
+    notes.extend(migrate_publishing(document))
 
     for entry in entries:
         notes.append(f'Declared {entry["name"]} as type = "{entry["type"]}"')
@@ -454,8 +491,15 @@ def migrate_file(
     if not path.exists():
         raise MigrationError(f"No {SETTINGS_FILE} found at {path}.")
     document = tomlkit.parse(path.read_text())
-    if components is not None and "spec_version" in document:
-        notes = declare_components(document, components)
+    if "spec_version" in document:
+        notes = migrate_publishing(document)
+        if components is not None:
+            notes.extend(declare_components(document, components))
+        elif not notes:
+            raise MigrationError(
+                f"{SETTINGS_FILE} already declares "
+                f"spec_version = {document['spec_version']!r}; nothing to migrate."
+            )
         return tomlkit.dumps(document), notes
     notes = migrate_document(document)
     note = changelog_heading_note(document)

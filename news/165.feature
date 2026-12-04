@@ -1,0 +1,1 @@
+`repoplone packages` and `repoplone components` list the packages and components, filtered by type, family, component or publishing mode. They print a table, or a compact JSON list with `--json` for a workflow. Each package carries its workspace component and a slug usable as an artifact name. @ericof

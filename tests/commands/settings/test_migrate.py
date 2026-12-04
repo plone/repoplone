@@ -388,11 +388,34 @@ def test_cli_migrate_dry_run_prints_the_table_headers(
     assert "[repository]" in result.stdout
 
 
-def test_cli_migrate_refuses_a_spec2_project(
+def test_cli_migrate_refuses_a_spec2_project_with_nothing_to_migrate(
     test_multi_package_project, bust_path_cache
 ):
+    """No ``publish`` key left: the file is spec 2 and there is no rewrite."""
+    target = test_multi_package_project / "repository.toml"
+    kept = list(target.read_text().splitlines(True))
+    kept = [line for line in kept if not line.startswith("publish")]
+    target.write_text("".join(kept))
     result = runner.invoke(app, ["settings", "migrate"])
     assert result.exit_code != 0
+    assert "nothing to migrate" in result.stdout
+
+
+def test_cli_migrate_rewrites_publish_as_a_publishing_table(
+    test_multi_package_project, bust_path_cache
+):
+    """``publish = true`` becomes mode local, and ``publish = false`` mode none."""
+    target = test_multi_package_project / "repository.toml"
+    result = runner.invoke(app, ["settings", "migrate"])
+    assert result.exit_code == 0, result.stdout
+    data = tomlkit.parse(target.read_text()).unwrap()
+    assert all("publish" not in entry for entry in data["package"])
+    assert [entry["publishing"]["mode"] for entry in data["package"]] == [
+        "local",
+        "local",
+        "local",
+        "local",
+    ]
 
 
 def test_cli_dump_reports_the_new_keys(test_multi_package_project, bust_path_cache):

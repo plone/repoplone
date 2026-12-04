@@ -109,12 +109,14 @@ name = "hello-plone"
 path = "."
 changelog = "CHANGELOG.md"
 towncrier.settings = "pyproject.toml"
-publish = false
+
+[package.publishing]
+mode = "none"
 ```
 
 The `[repository]` table names the repository, its changelog, and its version file.
 The `[[package]]` table declares one Python package at the root of the repository.
-`publish = false` keeps it off PyPI.
+The `[package.publishing]` table with `mode = "none"` keeps it off PyPI.
 
 The `[repository.release]` table lists the release steps.
 It leaves out `gh_release`, because this repository is not on GitHub.

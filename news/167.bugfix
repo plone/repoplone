@@ -1,0 +1,1 @@
+A restart from the `release_node` step publishes a Node package whose version and changelog are already set, as `release_python` does for Python packages. It no longer sets the version and builds the changelog a second time. @ericof
