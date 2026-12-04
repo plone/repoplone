@@ -29,14 +29,21 @@ Read the {doc}`changelog` before you upgrade.
 
 ## Start here
 
-Read {doc}`explanation/why-repoplone` first.
-It describes the problems repoplone solves, and why a Plone project needs a tool for them.
+{doc}`start/index` gives the path that fits your repository: a cookieplone project, an add-on or a package, a repository on repoplone 1, or CI.
+{doc}`explanation/index` describes the problems repoplone solves, and the codebases it serves.
 
 `````{grid} 1 1 2 2
 :gutter: 3
 
+````{grid-item-card} 🧭 Get started
+:link: start/index
+:link-type: doc
+
+Pick the path for your repository, and learn the words this documentation uses.
+````
+
 ````{grid-item-card} 💡 Why repoplone
-:link: explanation/why-repoplone
+:link: explanation/index
 :link-type: doc
 
 The work every Plone project release repeats, and how repoplone takes it over.
@@ -69,43 +76,37 @@ Every command, every `repository.toml` key, every release step, and every enviro
 ## Try it now
 
 You need [uv](https://docs.astral.sh/uv/).
-Run this command at the root of a repository that has a `repository.toml` file.
+Run repoplone from any folder, without installing it.
+
+<!-- check: start -->
 
 ```shell
-uvx repoplone versions current
+uvx repoplone@{{ repoplone_version }} --version
+```
+
+```console
+repoplone {{ repoplone_version }}
+```
+
+<!-- check: stop -->
+
+At the root of a repository that has a `repository.toml` file, ask for its versions.
+
+```shell
+uvx repoplone@{{ repoplone_version }} versions current
 ```
 
 It prints the version of the repository and of each of its packages.
+{doc}`tutorials/first-release` creates such a repository in a few minutes.
 
 ```{toctree}
-:caption: Explanation
 :maxdepth: 2
 :hidden:
 
+start/index
 explanation/index
-```
-
-```{toctree}
-:caption: Tutorials
-:maxdepth: 2
-:hidden:
-
 tutorials/index
-```
-
-```{toctree}
-:caption: How-to guides
-:maxdepth: 2
-:hidden:
-
 how-to/index
-```
-
-```{toctree}
-:caption: Reference
-:maxdepth: 2
-:hidden:
-
 reference/index
 glossary
 changelog

@@ -38,7 +38,8 @@ RepoPlone releases a single Python package (it releases itself), a Plone project
 
 The documentation lives at **https://plone.github.io/repoplone/**.
 
-- [Why RepoPlone](https://plone.github.io/repoplone/explanation/why-repoplone.html): the problems it solves.
+- [Why RepoPlone](https://plone.github.io/repoplone/explanation/index.html): the problems it solves, and the codebases it serves.
+- [Get started](https://plone.github.io/repoplone/start/index.html): the path for a cookieplone project, an add-on or package, a repository on RepoPlone 1, or CI.
 - [Your first release](https://plone.github.io/repoplone/tutorials/first-release.html): a tutorial that releases a small package on your computer.
 - [How-to guides](https://plone.github.io/repoplone/how-to/index.html): release, upgrade Plone or Volto, check news fragments in CI, migrate from RepoPlone 1.
 - [Reference](https://plone.github.io/repoplone/reference/index.html): every command, every `repository.toml` key, and every release step.

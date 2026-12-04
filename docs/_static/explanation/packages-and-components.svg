@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" role="img" aria-labelledby="title desc" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <title id="title">Packages and the components they run in</title>
+  <desc id="desc">Four packages: acme-videos, a Python package; volto-videos, aurora-videos, and videos-core, Node packages. Three components: backend, volto, and aurora. acme-videos runs in backend. volto-videos runs in volto. aurora-videos runs in aurora. videos-core runs in both volto and aurora.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5a6a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="720" height="300" rx="12" fill="#ffffff"/>
+  <text x="24" y="36" font-size="15" font-weight="600" fill="#1f2a36">Packages</text>
+  <text x="24" y="56" font-size="12" fill="#4a5a6a">versioned and</text>
+  <text x="24" y="72" font-size="12" fill="#4a5a6a">released</text>
+  <g font-size="14" fill="#1f2a36" text-anchor="middle">
+    <rect x="150" y="24" width="120" height="44" rx="8" fill="#e8f0fa" stroke="#3a6ea5"/>
+    <text x="210" y="44">acme-videos</text>
+    <text x="210" y="60" font-size="11" fill="#4a5a6a">python</text>
+    <rect x="290" y="24" width="120" height="44" rx="8" fill="#fdf1e3" stroke="#c07a2c"/>
+    <text x="350" y="44">volto-videos</text>
+    <text x="350" y="60" font-size="11" fill="#4a5a6a">node</text>
+    <rect x="430" y="24" width="120" height="44" rx="8" fill="#fdf1e3" stroke="#c07a2c"/>
+    <text x="490" y="44">videos-core</text>
+    <text x="490" y="60" font-size="11" fill="#4a5a6a">node, shared</text>
+    <rect x="570" y="24" width="130" height="44" rx="8" fill="#fdf1e3" stroke="#c07a2c"/>
+    <text x="635" y="44">aurora-videos</text>
+    <text x="635" y="60" font-size="11" fill="#4a5a6a">node</text>
+  </g>
+  <g stroke="#4a5a6a" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <path d="M 210 68 L 210 196"/>
+    <path d="M 350 68 L 400 196"/>
+    <path d="M 490 68 L 420 196"/>
+    <path d="M 490 68 L 590 196"/>
+    <path d="M 635 68 L 610 196"/>
+  </g>
+  <text x="24" y="224" font-size="15" font-weight="600" fill="#1f2a36">Components</text>
+  <text x="24" y="244" font-size="12" fill="#4a5a6a">apps, each with its</text>
+  <text x="24" y="260" font-size="12" fill="#4a5a6a">base package</text>
+  <g font-size="14" fill="#1f2a36" text-anchor="middle">
+    <rect x="150" y="198" width="120" height="56" rx="8" fill="#f2f5f8" stroke="#4a5a6a"/>
+    <text x="210" y="220">backend</text>
+    <text x="210" y="240" font-size="11" fill="#4a5a6a">Products.CMFPlone</text>
+    <rect x="340" y="198" width="140" height="56" rx="8" fill="#f2f5f8" stroke="#4a5a6a"/>
+    <text x="410" y="220">volto</text>
+    <text x="410" y="240" font-size="11" fill="#4a5a6a">@plone/volto</text>
+    <rect x="530" y="198" width="140" height="56" rx="8" fill="#f2f5f8" stroke="#4a5a6a"/>
+    <text x="600" y="220">aurora</text>
+    <text x="600" y="240" font-size="11" fill="#4a5a6a">@plone/aurora</text>
+  </g>
+</svg>

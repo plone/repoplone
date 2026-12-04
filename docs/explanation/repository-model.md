@@ -73,6 +73,12 @@ A {term}`component` is an app the packages are developed and installed in: a Plo
 A component has its own folder, its own lockfile, and its own `make <component>-install` target.
 Its base package version is the one the app really runs.
 
+```{figure} /_static/explanation/packages-and-components.svg
+:alt: Four packages above three components. acme-videos runs in backend, volto-videos in volto, aurora-videos in aurora, and the shared videos-core in both volto and aurora.
+
+Packages are versioned and released. Components are the apps they run in.
+```
+
 Components exist because packages and apps are not the same thing.
 A repository can develop one set of frontend packages in two apps, a Volto site and an Aurora site, each pinning its own base package.
 A shared package then belongs to both apps, and an upgrade of Volto must not touch the Aurora app.

@@ -12,7 +12,16 @@ myst:
 # `repository.toml`
 
 This page lists every key of a `repository.toml` file that follows specification 2.
-For files without a `spec_version` key, see {doc}`repository-toml-spec-1`.
+
+```{versionadded} 2.0.0a1
+Specification 2, with `[[package]]` tables.
+```
+
+```{note}
+This page applies to files that start with `spec_version = "2"`.
+A file without `spec_version` follows specification 1, the format of repoplone 1: see {doc}`repository-toml-spec-1`.
+Every guide on this site uses specification 2.
+```
 
 (reference-settings-file-lookup)=
 
@@ -27,6 +36,42 @@ Every relative path in the file is relative to the folder that holds it.
 Without a file, every command prints `Did not find a repository.toml file.` and exits with code 0.
 A file that is present but cannot be loaded prints `Error: <reason>` and exits with code 1.
 `repoplone <command> --help` works without a file.
+
+(reference-settings-file-checks)=
+
+## Checks on load
+
+<!-- source: src/repoplone/settings/__init__.py, src/repoplone/settings/schema_check.py, src/repoplone/commands/settings.py -->
+
+repoplone checks every `[[package]]` and `[[component]]` table against the specification 2 schema when it loads the file.
+It reports two kinds of problems:
+
+- An unknown key, with the closest known key when there is one.
+- A key that does not apply to the type of the table, such as `plone_versions` on a `node-volto` package.
+
+Each command prints one warning per problem on the error output, then goes on.
+The file still loads.
+An unknown key has no effect.
+
+<!-- check: start -->
+<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo unknown-key fake-multi-package; python3 -c "import pathlib; p = pathlib.Path('repository.toml'); p.write_text(p.read_text().replace('publish = ', 'publsh = ', 1))"; repoplone settings dump > /dev/null -->
+```text
+UserWarning: [[package]] #1 (acme.core): unknown key 'publsh'. Did you mean 'publish'?
+```
+
+`repoplone settings sanity-check` reports the same problems as failures, and exits with code 1.
+Run it in CI to catch a mistyped key.
+
+<!-- check: exit 1 -->
+<!-- check: run repoplone settings sanity-check -->
+```text
+Settings sanity check failed:
+  - [[package]] #1 (acme.core): unknown key 'publsh'. Did you mean 'publish'?
+```
+<!-- check: stop -->
+
+A specification 1 file gives a warning for each setting that specification 2 drops instead.
+See {doc}`repository-toml-spec-1`.
 
 (reference-settings-file-example)=
 
@@ -108,6 +153,11 @@ A `[repository]` table replaces the built-in defaults as a whole.
 <!-- source: src/repoplone/utils/_towncrier.py -->
 
 A `towncrier` table points to a towncrier configuration.
+
+```{versionchanged} 2.0.0a2
+Packages use `towncrier.settings` and `towncrier.section`, instead of `towncrier_settings` and `section`.
+`[repository.towncrier]` no longer accepts `enabled`.
+```
 It appears once as `[repository.towncrier]` and once in each `[[package]]`, as `towncrier.settings` and `towncrier.section`.
 
 | Key | Type | Default in `[repository.towncrier]` | Default in a `[[package]]` | Description |
@@ -145,7 +195,8 @@ An `enabled` key, or any other key, is an error.
 | `towncrier` | table | no | | See {ref}`reference-settings-file-towncrier`. |
 
 Every package needs a `changelog`.
-A `[[package]]` has no default changelog, so repoplone reports the package by name when it is missing.
+A `[[package]]` has no default changelog.
+repoplone reports the package by name when it is missing.
 
 Two packages must not share a name or a path.
 A family has at most one package with `primary = true`.
@@ -180,6 +231,9 @@ repoplone also reads two older names.
 (reference-settings-file-component)=
 
 ## `[[component]]`
+
+```{versionadded} 2.0.0a2
+```
 
 <!-- source: src/repoplone/settings/spec.py, COMPONENT_KEYS; src/repoplone/utils/_components.py -->
 
@@ -217,6 +271,11 @@ Without `[[component]]` tables, repoplone derives up to two components.
 | `frontend` | the primary Node package | the root of the workspace that holds the package |
 
 Each takes the `base_package` of its package.
+
+A release copies the changelog of the primary Node package to `CHANGELOG.md` in the folder of the `frontend` component.
+It copies only when that file exists.
+Otherwise, it prints `Not copying the changelog of <package> to <path>: the file does not exist.` and goes on.
+With `[[component]]` tables, `changelog_package` sets which package a component copies.
 
 (reference-settings-file-release)=
 

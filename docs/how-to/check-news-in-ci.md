@@ -14,6 +14,10 @@ myst:
 This guide shows you how to fail a pull request when a changed package has no news fragment.
 The check also writes a table of every area to the workflow run's summary.
 
+```{versionadded} 2.0.0a2
+`repoplone changelog check`.
+```
+
 (how-to-check-news-in-ci-workflow)=
 
 ## Add the workflow
@@ -51,7 +55,7 @@ jobs:
           BASE_BRANCH: ${{ github.base_ref }}
         run: |
           git fetch --no-tags origin "${BASE_BRANCH}"
-          uvx repoplone@2.0.0a2 changelog check --compare-with "origin/${BASE_BRANCH}" --github >> "$GITHUB_OUTPUT"
+          uvx repoplone@{{ repoplone_version }} changelog check --compare-with "origin/${BASE_BRANCH}" --github >> "$GITHUB_OUTPUT"
 
       - name: Report
         if: ${{ always() && steps.news.outputs.summary }}

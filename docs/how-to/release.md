@@ -1,8 +1,8 @@
 ---
 myst:
   html_meta:
-    "description": "Release a Plone project repository with repoplone: preview the changelog, rehearse with a dry run, release, and restart a release that failed."
-    "property=og:description": "Release a Plone project repository with repoplone: preview the changelog, rehearse with a dry run, release, and restart a release that failed."
+    "description": "Release a Plone project repository with repoplone: preview the changelog, rehearse with a dry run, release, and recover from a release that failed."
+    "property=og:description": "Release a Plone project repository with repoplone: preview the changelog, rehearse with a dry run, release, and recover from a release that failed."
     "property=og:title": "Release a repository"
     "keywords": "Plone, repoplone, release, dry run, version, changelog, start-step"
 ---
@@ -42,13 +42,13 @@ Commit or stash them first.
 Print the changelog entry the release will write.
 
 ```shell
-uvx repoplone changelog preview
+uvx repoplone@{{ repoplone_version }} changelog preview
 ```
 
 Print the next version for each bump keyword.
 
 ```shell
-uvx repoplone versions next
+uvx repoplone@{{ repoplone_version }} versions next
 ```
 
 Pick the keyword that gives the version you want, such as `minor` or `a`.
@@ -60,7 +60,7 @@ Pick the keyword that gives the version you want, such as `minor` or `a`.
 Run the release with `--dry-run` and the keyword.
 
 ```shell
-uvx repoplone release --dry-run minor
+uvx repoplone@{{ repoplone_version }} release --dry-run minor
 ```
 
 repoplone runs every step, and prints what it would change.
@@ -75,7 +75,7 @@ The release empties that folder before it builds again.
 Run the same command without `--dry-run`.
 
 ```shell
-uvx repoplone release minor
+uvx repoplone@{{ repoplone_version }} release minor
 ```
 
 repoplone prints the changelog entry and asks you to continue.
@@ -83,34 +83,107 @@ It then shows the new version and asks again.
 It then releases the packages, pushes the commit and the tag, and creates the GitHub release, without asking.
 The last step prints a summary and asks for a final confirmation, after everything is done.
 
+```{warning}
+After the second confirmation, the release publishes and pushes without asking again.
+A version published to PyPI or npm cannot be published again, even after you delete it there.
+Rehearse with a dry run first.
+```
+
 In a calver repository, leave out the keyword.
 repoplone computes the next version.
 
 ```shell
-uvx repoplone release
+uvx repoplone@{{ repoplone_version }} release
 ```
 
 In a semver repository, leaving out the keyword shows a menu of versions to choose from.
 
 (how-to-release-restart)=
 
-## Restart a release that failed
+## Recover from a failed release
 
 When a step fails, repoplone prints `Release failed:`, the step, and the reason.
-Fix the cause, then restart from the step that failed.
+It exits with code 1.
+What to do next depends on how far the release got.
+Fix the cause first in every case.
+
+(how-to-release-restart-unpublished)=
+
+### Before any package was published
+
+Until the `git` step, a release commits nothing.
+It refuses to start with uncommitted changes in tracked files.
+Every change in a tracked file therefore comes from the release.
+
+Undo those changes, then run the release again with the same version.
 
 ```shell
-uvx repoplone release --start-step release_python 1.2.0
+git restore --staged --worktree -- .
+uvx repoplone@{{ repoplone_version }} release 1.2.0
 ```
 
-Give the version of the release that failed.
-After the `version` step, repoplone does not compute it again.
-Packages already published at that version are skipped.
+(how-to-release-restart-published)=
+
+### After a package was published
+
+When a package reached PyPI or npm, the release cannot start over.
+Publish the packages that are missing by hand.
+For a Python package, its `dist/` folder already holds the build.
+Upload it from the package folder.
+
+```shell
+uv publish
+```
+
+Then restart the release from the `git` step, with the version of the release that failed.
+
+```shell
+uvx repoplone@{{ repoplone_version }} release --start-step git 1.2.0
+```
+
+```{warning}
+Do not restart from `repository` or `release_python`.
+These steps cannot run twice for the same version.
+A restart from `repository` keeps the old version in the compose files.
+A restart from `release_python` fails on each package that is not on PyPI yet.
+```
+
+(how-to-release-restart-push)=
+
+### When the push failed
+
+The `git` step does not fail when `origin` rejects the push.
+It prints `Error lines received while pushing`, finishes the release, and exits with code 0.
+The release commit and its tag then exist only in your clone.
+
+Push the branch and the tag yourself.
+
+```shell
+git push origin HEAD
+git push origin 1.2.0
+```
+
+(how-to-release-restart-github)=
+
+### When the GitHub release failed
+
+The `gh_release` step does not fail either.
+It prints `Release 1.2.0 failed to be created`, with the status and the message from GitHub, and exits with code 0.
+
+Create the GitHub release yourself, with the new entry of the repository changelog as its notes.
+
+```shell
+gh release create 1.2.0 --title 1.2.0 --notes-file release-notes.md
+```
+
+(how-to-release-step-ids)=
+
+### List the step ids
 
 To list the step ids of the repository, run this command.
 
 ```shell
-uvx repoplone settings release-steps
+uvx repoplone@{{ repoplone_version }} settings release-steps
 ```
 
 ```{seealso}

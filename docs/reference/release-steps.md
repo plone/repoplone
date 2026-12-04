@@ -97,6 +97,7 @@ Check that the warning lists only files the release wrote.
 `release_node`
 : For each enabled Node package, converts the version to semantic versioning syntax, such as `1.0.0-alpha.1`.
   With `publish = false`, it writes the version to `package.json`, builds the changelog with towncrier, and copies it to components as above.
+  It writes `package.json` back with an indentation of two spaces.
   With `publish = true`, it runs `npx release-it --ci --no-git --no-github.release` in the package folder.
   It skips a package whose version is already on npm.
 
@@ -104,6 +105,7 @@ Check that the warning lists only files the release wrote.
 : Runs `git commit -am "Release <version>"`.
   Creates the annotated tag `<version>`, without a `v` prefix.
   Pushes the branch, then the tag, to `origin`.
+  A rejected push does not fail the step.
 
 `gh_release`
 : Creates a GitHub release for the tag, with the repository changelog entry as its body.
@@ -149,8 +151,26 @@ A version equal to the content of the `version` file is used as it is.
 This is the case once `repository` has run.
 Any other version must be higher than the content of the `version` file, and must not exist as a tag.
 
+A restart takes the old version from the `version` file.
+Once `repository` has run, that file holds the new version.
+These consequences follow:
+
+- A restart from `repository` replaces the new version with itself in the compose files, and leaves the old tags in place.
+  `bye` prints the new version as the old one.
+- A restart from `release_python` fails on each package that is not on PyPI yet.
+  hatch refuses to set a version that is not higher than the current one.
+  With the version restored, towncrier refuses to build the changelog a second time.
+
 The package steps skip each package already published at that version.
-A restart therefore does not upload a package twice.
+A registry that cannot be reached counts as not published.
+
+`git` does not fail when `origin` rejects the push.
+It prints the lines git received, and the release goes on.
+`gh_release` does not fail when GitHub refuses the release.
+It prints `Release <version> failed to be created`, with the status and the message.
+Both cases end with exit code 0.
+
+{ref}`how-to-release-restart` gives the recovery for each case.
 
 (reference-release-steps-local)=
 
@@ -171,6 +191,8 @@ args = { entrypoint = "scripts.release:notify", channel = "releases" }
 : Required.
   The form is `module.path:callable`.
   repoplone puts the root of the repository first on `sys.path` before it imports the module.
+  The import runs in the environment that runs repoplone.
+  Under `uvx`, that environment holds only repoplone and its dependencies, plus what `--with` or `--with-editable` adds.
 
 Other keys of `args`
 : Passed to the callable as keyword arguments.

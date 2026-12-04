@@ -46,13 +46,13 @@ base_package = "@kitconcept/volto-intranet"
 Upgrade to the latest release of the distribution.
 
 ```shell
-uvx repoplone deps upgrade frontend
+uvx repoplone@{{ repoplone_version }} deps upgrade frontend
 ```
 
 Or to a version of your choice.
 
 ```shell
-uvx repoplone deps upgrade frontend 3.0.0
+uvx repoplone@{{ repoplone_version }} deps upgrade frontend 3.0.0
 ```
 
 repoplone pins the distribution in the `package.json` of the frontend.
@@ -81,7 +81,7 @@ In the distribution package's `.release-it.json`, run the stamp after the versio
 {
   "hooks": {
     "after:bump": [
-      "uvx repoplone deps stamp-volto-version",
+      "uvx repoplone@{{ repoplone_version }} deps stamp-volto-version",
       "git add package.json"
     ]
   }
@@ -95,7 +95,7 @@ It works from the package folder where release-it runs.
 To stamp a package other than the primary one, name it.
 
 ```shell
-uvx repoplone deps stamp-volto-version --package @kitconcept/volto-intranet
+uvx repoplone@{{ repoplone_version }} deps stamp-volto-version --package @kitconcept/volto-intranet
 ```
 
 ```{seealso}

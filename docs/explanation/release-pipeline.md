@@ -1,8 +1,8 @@
 ---
 myst:
   html_meta:
-    "description": "About the repoplone release pipeline: why a release is an ordered list of steps, what a dry run can and cannot show, and how to restart a failed release."
-    "property=og:description": "About the repoplone release pipeline: why a release is an ordered list of steps, what a dry run can and cannot show, and how to restart a failed release."
+    "description": "About the repoplone release pipeline: why a release is an ordered list of steps, what a dry run can and cannot show, and how to recover from a failed release."
+    "property=og:description": "About the repoplone release pipeline: why a release is an ordered list of steps, what a dry run can and cannot show, and how to recover from a failed release."
     "property=og:title": "The release pipeline"
     "keywords": "Plone, repoplone, release, pipeline, steps, dry run, local_step"
 ---
@@ -40,6 +40,12 @@ The list of steps is the release.
 
 ## The point of no return
 
+```{figure} /_static/explanation/release-zones.svg
+:alt: The release steps in three zones. changelog and version write nothing. repository, release_python, and release_node change files and publish packages. git and gh_release make the release public.
+
+The three zones of a release.
+```
+
 The first steps can stop without leaving a trace.
 `changelog` and `version` write nothing.
 They ask for confirmation, and answering no ends the release with nothing changed.
@@ -63,7 +69,8 @@ A release that fails these checks never starts.
 It shows the changelog entry, the version, and the files each step would change.
 For Node packages, it runs release-it in its own dry-run mode.
 
-A dry run does not compile the `.po` files of each Python package, so it leaves no `.mo` files behind.
+A dry run does not compile the `.po` files of each Python package.
+It leaves no `.mo` files behind.
 For each Python package it would publish, it runs `uv build`.
 This catches a broken build before the real release.
 It does leave `dist/` folders behind.
@@ -76,17 +83,27 @@ A release can fail halfway, for instance when PyPI rejects an upload.
 By then, the version file and the changelogs already hold the new version, and the news fragments are gone.
 Starting over from the first step would build an empty changelog.
 
+The state of a release lives in the files of the repository.
+repoplone keeps no record of the steps that ran.
+A restarted release reads the old version from the version file, which already holds the new one.
+That is why the steps that write files cannot run twice for the same version.
+
+Two facts make recovery possible anyway.
+Until the `git` step, a release commits nothing.
+Undoing the changes in tracked files returns the repository to its state before the release, and the release can run again from the start.
+From the `git` step on, the steps act outside the files: on the remote, and on GitHub.
+
 `--start-step` restarts the release from a given step.
 The steps before it are skipped.
-After `version`, repoplone cannot ask for the version, because the version file already holds the new one.
-You give it on the command line instead.
+You give the version on the command line, because the skipped `version` step no longer computes it.
 
 ```shell
-uvx repoplone release --start-step release_python 1.2.0
+uvx repoplone@{{ repoplone_version }} release --start-step git 1.2.0
 ```
 
-The package steps skip each package already published at that version.
-A restart uploads only what is missing.
+A restart is safe from `git` on.
+It fits a release that published its packages and failed afterwards, or whose packages you published by hand.
+The package steps also skip each package already published at that version.
 
 (release-pipeline-custom)=
 

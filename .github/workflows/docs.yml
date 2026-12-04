@@ -29,6 +29,9 @@ jobs:
       - name: Check the command line reference
         run: make docs-generate-check
 
+      - name: Check the commands of the pages
+        run: make docs-check
+
       - name: Build HTML documentation
         run: make docs
 

@@ -20,17 +20,23 @@ uv downloads a suitable Python when your system has none.
 
 ## Run it with uvx
 
-Run repoplone without installing it.
+Run repoplone without installing it, with the version this documentation describes.
 
 ```shell
-uvx repoplone --version
+uvx repoplone@{{ repoplone_version }} --version
 ```
 
-uvx downloads the latest release into a cache and runs it.
+uvx downloads that release into a cache and runs it.
 Run every command the same way, from anywhere inside the repository.
 
 ```shell
-uvx repoplone versions current
+uvx repoplone@{{ repoplone_version }} versions current
+```
+
+```{important}
+Always give the version.
+Without it, `uvx repoplone` runs the latest stable release on PyPI.
+While repoplone 2 is in alpha, that is repoplone 1, which has none of the commands and settings this documentation describes.
 ```
 
 (how-to-install-pin)=
@@ -42,14 +48,10 @@ Its `repository.toml` specification can change between releases.
 Pin the version in scripts and CI.
 A new release of repoplone then cannot change a release you are about to cut.
 
-```shell
-uvx repoplone@2.0.0a2 versions current
-```
-
 In a `Makefile`, keep the version in one variable.
 
 ```make
-REPOPLONE_VERSION ?= 2.0.0a2
+REPOPLONE_VERSION ?= {{ repoplone_version }}
 
 .PHONY: release
 release: ## Release the repository
@@ -63,7 +65,7 @@ In a GitHub Actions workflow, install uv first, then run uvx.
   uses: astral-sh/setup-uv@v7
 
 - name: Report versions
-  run: uvx repoplone@2.0.0a2 versions current
+  run: uvx repoplone@{{ repoplone_version }} versions current
 ```
 
 (how-to-install-dev-dependency)=
@@ -74,7 +76,7 @@ A project that runs repoplone often can keep it in its own lockfile instead.
 Add it to a development dependency group of the project's `pyproject.toml`.
 
 ```shell
-uv add --dev "repoplone>=2.0.0a2"
+uv add --dev "repoplone>={{ repoplone_version }}"
 ```
 
 The version specifier matters while repoplone 2 is in alpha.

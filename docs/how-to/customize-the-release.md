@@ -21,7 +21,7 @@ You can drop steps, reorder them, and add steps of your own.
 List the steps of the repository, in the order they run.
 
 ```shell
-uvx repoplone settings release-steps
+uvx repoplone@{{ repoplone_version }} settings release-steps
 ```
 
 (how-to-customize-the-release-drop)=
@@ -72,6 +72,22 @@ args = { entrypoint = "scripts.release:notify", channel = "releases" }
 `entrypoint` names the module and the function, relative to the root of the repository.
 The other keys of `args` reach the function as keyword arguments.
 
+```{important}
+`uvx repoplone` imports the step in its own environment, which holds repoplone and its dependencies only.
+The step can import modules from the root of the repository.
+It cannot import the project's packages, nor libraries that repoplone does not install.
+`sanity-check` then reports `ModuleNotFoundError`.
+```
+
+To give the step a package of the repository, install it next to repoplone with `--with-editable` and its folder.
+Run every repoplone command that loads the step this way, the release included.
+
+```shell
+uvx --with-editable backend repoplone@{{ repoplone_version }} settings sanity-check
+```
+
+For a library from PyPI, use `--with` and its name instead.
+
 (how-to-customize-the-release-check)=
 
 ## Check the configuration
@@ -79,7 +95,7 @@ The other keys of `args` reach the function as keyword arguments.
 Validate the file and import every step of your own.
 
 ```shell
-uvx repoplone settings sanity-check
+uvx repoplone@{{ repoplone_version }} settings sanity-check
 ```
 
 The command prints `Settings OK` and the number of steps.
@@ -88,7 +104,7 @@ It reports each entrypoint it cannot import, and exits with code 1.
 Then rehearse the release.
 
 ```shell
-uvx repoplone release --dry-run minor
+uvx repoplone@{{ repoplone_version }} release --dry-run minor
 ```
 
 ```{seealso}
