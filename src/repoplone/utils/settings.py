@@ -120,7 +120,8 @@ def packages_summary(settings: t.RepositorySettings) -> list[dict[str, Any]]:
             "family": package.family,
             "path": _relative(settings, package.path),
             "version": package.version,
-            "publish": package.publish,
+            # No ``publish``: false for a trusted package read as "never
+            # published". The mode tells how the package is published.
             "mode": package.publishing_mode,
             "index": package.publishing_index,
             "changelog": _relative(settings, package.changelog),

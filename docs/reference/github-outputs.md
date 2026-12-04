@@ -62,7 +62,8 @@ A repository without `[[component]]` tables reports its implicit `backend` and `
 | `family` | string | `python` or `node`. |
 | `path` | string | Folder of the package, relative to the repository root. |
 | `version` | string | Current version of the package. |
-| `publish` | boolean | Whether the release publishes the package. |
+| `mode` | string | How the package is published: `local`, `trusted`, or `none`. |
+| `index` | string | Registry the package is published to. |
 | `changelog` | string | Changelog file, relative to the repository root. |
 | `towncrier` | string | towncrier configuration file, relative to the repository root. |
 | `components` | list of strings | Names of the components the package belongs to. |
