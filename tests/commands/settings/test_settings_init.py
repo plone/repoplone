@@ -118,9 +118,7 @@ def test_init_skips_folders_that_hold_no_package_of_their_own(
     ]
 
 
-def test_init_refuses_to_overwrite_an_existing_file(
-    copy_project, test_resources_dir
-):
+def test_init_refuses_to_overwrite_an_existing_file(copy_project, test_resources_dir):
     dst = copy_project(test_resources_dir / "fake-project")
     before = (dst / "repository.toml").read_text()
     result = runner.invoke(app, ["settings", "init"])

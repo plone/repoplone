@@ -25,9 +25,13 @@ import tomlkit
 
 
 #: Folder names that never hold a package of the repository.
-SKIPPED_FOLDERS: frozenset[str] = frozenset(
-    {"node_modules", ".venv", "venv", "dist", "build"}
-)
+SKIPPED_FOLDERS: frozenset[str] = frozenset({
+    "node_modules",
+    ".venv",
+    "venv",
+    "dist",
+    "build",
+})
 
 #: Changelog names, in the order they are looked for in a folder.
 CHANGELOG_NAMES: tuple[str, ...] = ("CHANGELOG.md", "CHANGES.md")
@@ -253,9 +257,7 @@ def _node_package(folder: Path, root: Path) -> FoundPackage | None:
         "",
     )
     if not package_type:
-        package_type = (
-            "node-volto" if _inside_mrs_folder(folder, root) else "node"
-        )
+        package_type = "node-volto" if _inside_mrs_folder(folder, root) else "node"
     changelog, exists = _find_changelog(folder, root, DEFAULT_CHANGELOG)
     return FoundPackage(
         type=package_type,
