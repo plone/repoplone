@@ -25,6 +25,9 @@ To learn repoplone by doing, follow {doc}`/tutorials/first-release`.
 {doc}`choose-a-configuration`
 : Pick the `repository.toml` that fits your codebase, from a single package to a project on a distribution.
 
+{doc}`create-a-repository-toml`
+: Let repoplone write a first `repository.toml` from the packages of your repository, then review it.
+
 {doc}`authenticate`
 : Set up PyPI, npm, and GitHub before the first release, with trusted publishing or with tokens.
 
@@ -86,6 +89,7 @@ To learn repoplone by doing, follow {doc}`/tutorials/first-release`.
 
 install
 choose-a-configuration
+create-a-repository-toml
 authenticate
 migrate-from-1x
 stay-on-repoplone-1

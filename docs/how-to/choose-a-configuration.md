@@ -260,6 +260,7 @@ A repository that develops its frontend packages in a Volto app and an Aurora ap
 {doc}`declare-several-frontends` builds that file.
 
 ```{seealso}
+- {doc}`create-a-repository-toml`, to have repoplone write the file for the packages it finds.
 - {doc}`/reference/repository-toml`, for every key.
 - {doc}`/explanation/repository-model`, for packages, families, and the primary package.
 - {doc}`/explanation/components`, for when to declare components.

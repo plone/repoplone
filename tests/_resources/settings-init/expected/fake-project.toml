@@ -1,0 +1,18 @@
+spec_version = "2"
+
+[repository]
+name = "fake-project"
+changelog = "CHANGELOG.md"
+version = "version.txt"
+
+[[package]]
+type = "python-plone"
+name = "fake.project"
+path = "backend"
+changelog = "backend/CHANGELOG.md"
+
+[[package]]
+type = "node-volto"
+name = "fake-project"
+path = "frontend/packages/fake-project"
+changelog = "frontend/packages/fake-project/CHANGELOG.md"
