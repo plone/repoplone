@@ -84,6 +84,7 @@ It only works for a backend managed by uv, with its dependencies in `pyproject.t
 ## Track an unreleased branch
 
 To test the backend against a branch of its base package, give the branch name with a leading `@`.
+This works for a base package whose constraints come from its own `pyproject.toml`, such as the kitconcept and portal-br distributions.
 
 ```shell
 uvx repoplone@{{ repoplone_version }} deps upgrade backend @main
@@ -91,6 +92,10 @@ uvx repoplone@{{ repoplone_version }} deps upgrade backend @main
 
 repoplone reads the constraints from the branch's `pyproject.toml` and pins the base package to the branch with a `[tool.uv.sources]` entry instead of a version.
 The base package must declare its repository in its metadata for this to work.
+
+Plone does not work this way.
+Plone publishes its constraints for release versions only, not for branches, so `deps upgrade backend @main` for Plone stops with an error, exit code 1, and changes nothing.
+Give a version instead.
 
 (how-to-upgrade-base-packages-sync)=
 

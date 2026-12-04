@@ -225,8 +225,8 @@ def _load_json_file(path: Path) -> dict[str, Any]:
 
 
 def _save_json_file(data: dict[str, Any], path: Path) -> None:
-    """Load a JSON file and return its content as a dictionary."""
-    path.write_text(json.dumps(data, indent=2))
+    """Write a dictionary to a JSON file, ending with a newline."""
+    path.write_text(f"{json.dumps(data, indent=2)}\n")
 
 
 def _update_version_mrs_developer(

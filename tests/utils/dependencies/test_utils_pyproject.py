@@ -182,53 +182,29 @@ def test_plone_versions(pyproject_toml, version: str, expected: bool):
     assert (version in result) is expected
 
 
-@pytest.mark.parametrize(
-    "python_versions,plone_versions",
-    [
-        (["3.11", "3.12", "3.13", "3.14"], ["6.0", "6.1", "6.2"]),
-        (["3.10", "3.11", "3.12"], ["6.0"]),
-        (["3.10", "3.11", "3.11", "3.12"], ["6.0", "6.0"]),
-    ],
-)
-def test__update_classifiers(
-    pyproject_toml, python_versions: list[str], plone_versions: list[str]
-):
-    """Test that classifiers are updated correctly in the pyproject.toml.
+@pytest.mark.parametrize("plone_version", ["6.0", "6.1"])
+def test__update_classifiers(pyproject_toml, plone_version: str):
+    """The Plone classifier follows the pinned version, without duplicates.
 
-    We should never have duplicate classifiers, even if the input contain duplicates.
+    The Python classifiers stay: none is below the requires-python floor.
     """
     func = pyproject_utils._update_classifiers
-    # Update classifiers in place
-    func(pyproject_toml, python_versions, plone_versions)
+    python_before = pyproject_utils.python_versions(pyproject_toml)
+    func(pyproject_toml, plone_version)
     # Updating a second time should not duplicate classifiers
-    func(pyproject_toml, python_versions, plone_versions)
-    # Check if classifiers were updated
-    python_versions_in_file = pyproject_utils.python_versions(pyproject_toml)
-    assert set(python_versions_in_file) == set(python_versions)
-    plone_versions_in_file = pyproject_utils.plone_versions(pyproject_toml)
-    assert set(plone_versions_in_file) == set(plone_versions)
-    assert len(python_versions_in_file) == len(set(python_versions))
-    assert len(plone_versions_in_file) == len(set(plone_versions))
+    func(pyproject_toml, plone_version)
+    assert pyproject_utils.plone_versions(pyproject_toml) == [plone_version]
+    assert pyproject_utils.python_versions(pyproject_toml) == python_before
 
 
-@pytest.mark.parametrize(
-    "python_versions,plone_versions",
-    [
-        (["3.11", "3.12", "3.13", "3.14"], ["6.0", "6.1", "6.2"]),
-        (["3.10", "3.11", "3.12"], ["6.0"]),
-        (["3.10", "3.11", "3.11", "3.12"], ["6.0", "6.0"]),
-    ],
-)
-def test__update_classifiers_cleanup_license(
-    pyproject_toml, python_versions: list[str], plone_versions: list[str]
-):
+def test__update_classifiers_cleanup_license(pyproject_toml):
     """Test that classifiers remove duplication of license information."""
     func = pyproject_utils._update_classifiers
     # Check current
     assert pyproject_utils.license_from_classifier(pyproject_toml) != []
     assert pyproject_utils.license_from_project(pyproject_toml) != ""
     # Update classifiers in place
-    func(pyproject_toml, python_versions, plone_versions)
+    func(pyproject_toml, "6.1")
     # Check after
     assert pyproject_utils.license_from_classifier(pyproject_toml) == []
     assert pyproject_utils.license_from_project(pyproject_toml) != ""
@@ -408,8 +384,7 @@ def test_update_pyproject(pyproject_path):
         "Products.CMFPlone",
         "6.1.1",
         ["Zope==5.10"],
-        python_versions=["3.12", "3.13"],
-        plone_versions=["6.1"],
+        plone_version="6.1",
     )
     data = pyproject_utils.parse_pyproject(pyproject_path)
     deps = pyproject_utils._get_project_dependencies(data)
@@ -478,8 +453,7 @@ def test_update_pyproject_keeps_comments_in_classifiers(commented_pyproject):
         "Products.CMFPlone",
         "6.1.0",
         ["Zope==5.9"],
-        python_versions=["3.12", "3.13"],
-        plone_versions=["6.1"],
+        plone_version="6.1",
     )
     text = commented_pyproject.read_text()
     assert "    # the Python versions the tests cover\n" in text

@@ -55,12 +55,9 @@ def update_pyproject():
         package: str,
         version: str,
         constraints: list[str],
-        python_versions: list[str] | None = None,
-        plone_versions: list[str] | None = None,
+        plone_version: str | None = None,
     ) -> None:
-        update_pyproject(
-            path, package, version, constraints, python_versions, plone_versions
-        )
+        update_pyproject(path, package, version, constraints, plone_version)
 
     return func
 

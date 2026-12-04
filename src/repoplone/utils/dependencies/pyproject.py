@@ -1,6 +1,10 @@
 from collections.abc import Callable
 from packaging.requirements import Requirement
+from packaging.specifiers import InvalidSpecifier
+from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
+from packaging.version import InvalidVersion
+from packaging.version import Version
 from pathlib import Path
 from repoplone import _types as t
 from repoplone.utils._requests import get_remote_data
@@ -296,18 +300,27 @@ def _update_constraints(data: tomlkit.TOMLDocument, raw_constraints: list[str]) 
     _sync_array(existing, raw_constraints, _constraint_key)
 
 
-def _add_versions_to_classifiers(
-    classifiers: set[str], prefix: str, versions: list[str]
-) -> None:
-    """Add ``<prefix> <version>`` trove classifiers to a classifier set.
+def python_floor(requires_python: str) -> Version | None:
+    """Return the lowest Python ``major.minor`` that a ``requires-python`` allows.
 
-    :param classifiers: Set of classifiers to update in place.
-    :param prefix: Classifier prefix (e.g. ``Framework :: Plone ::``).
-    :param versions: Versions to append to the prefix.
+    :param requires_python: The ``requires-python`` specifier, such as ``>=3.12``.
+    :returns: The floor, such as ``3.12``, or ``None`` when the specifier sets
+        no lower bound.
     """
-    prefix = prefix[:-1] if prefix.endswith(" ") else prefix
-    for version in versions:
-        classifiers.add(f"{prefix} {version}")
+    try:
+        specifier = SpecifierSet(requires_python)
+    except InvalidSpecifier:
+        return None
+    floors: list[Version] = []
+    for spec in specifier:
+        if spec.operator not in (">=", ">", "~=", "=="):
+            continue
+        try:
+            version = Version(spec.version)
+        except InvalidVersion:
+            continue
+        floors.append(Version(f"{version.major}.{version.minor}"))
+    return max(floors) if floors else None
 
 
 def _handle_license_classifier(
@@ -323,39 +336,39 @@ def _handle_license_classifier(
 
 
 def _update_classifiers(
-    data: tomlkit.TOMLDocument, python_versions: list[str], plone_versions: list[str]
+    data: tomlkit.TOMLDocument, plone_version: str | None = None
 ) -> None:
-    """Refresh the Python, Plone and license trove classifiers in place.
+    """Adjust the trove classifiers the project already has. It adds none.
 
-    Existing Python and Plone version classifiers are removed and replaced with
-    the supplied versions; the license classifier is dropped when the project
-    declares an explicit ``license``.
+    A project without a ``classifiers`` array is left untouched. Otherwise:
+
+    * Python version classifiers below the ``requires-python`` floor are dropped.
+    * When ``plone_version`` is given and the project has Plone version
+      classifiers, they are replaced by that one ``major.minor`` classifier.
+    * The license classifier is dropped when the project declares an explicit
+      ``license``, and every other classifier is kept.
 
     :param data: Parsed ``pyproject.toml`` document to mutate.
-    :param python_versions: Supported Python versions.
-    :param plone_versions: Supported Plone versions.
+    :param plone_version: The Plone ``major.minor`` the base package pins, or
+        ``None`` when it is not known.
     """
     project = _get_project_table(data)
-    classifiers: set[str] = set(project.get("classifiers", []))
-    # First handle license classifier
-    _handle_license_classifier(project, classifiers)
-    # Remove existing Python and Plone version classifiers
-    for classifier in list(classifiers):
-        if PYTHON_VERSION_PATTERN.match(classifier) or PLONE_VERSION_PATTERN.match(
-            classifier
-        ):
-            classifiers.remove(classifier)
-    # Add updated Python version classifiers
-    _add_versions_to_classifiers(
-        classifiers, "Programming Language :: Python ::", python_versions
-    )
-    # Add updated Plone version classifiers
-    _add_versions_to_classifiers(classifiers, "Framework :: Plone ::", plone_versions)
-
     existing = project.get("classifiers")
     if existing is None:
-        project["classifiers"] = multiline_array_from_iter(classifiers, True, True)
         return
+    classifiers: set[str] = set(existing)
+    _handle_license_classifier(project, classifiers)
+    floor = python_floor(str(project.get("requires-python", "")))
+    if floor is not None:
+        for classifier in list(classifiers):
+            match = PYTHON_VERSION_PATTERN.match(classifier)
+            if match and Version(match.group(1)) < floor:
+                classifiers.remove(classifier)
+    plone_existing = [c for c in classifiers if PLONE_VERSION_PATTERN.match(c)]
+    if plone_version and plone_existing:
+        for classifier in plone_existing:
+            classifiers.remove(classifier)
+        classifiers.add(f"Framework :: Plone :: {plone_version}")
     # Edit the existing array so comments on the classifiers that stay survive
     _sync_array(existing, sorted(classifiers), str)
 
@@ -420,17 +433,22 @@ def update_pyproject(
     package_name: str,
     version: str,
     constraints: list[str],
-    python_versions: list[str] | None = None,
-    plone_versions: list[str] | None = None,
+    plone_version: str | None = None,
 ):
-    """Update pyproject.toml with a new version of the package."""
+    """Update pyproject.toml with a new version of the package.
+
+    :param pyproject: Path to ``pyproject.toml``.
+    :param package_name: Name of the base package.
+    :param version: Version to pin, or ``@branch``.
+    :param constraints: Constraint specifiers to write.
+    :param plone_version: The Plone ``major.minor`` the base package pins, if known.
+    """
     data: tomlkit.TOMLDocument = tomlkit.parse(pyproject.read_text())
     # Update dependency
     _update_dependency(data, package_name, version)
     # Constraints
     _update_constraints(data, constraints)
-    # Update classifiers if Python and Plone versions are provided
-    if python_versions and plone_versions:
-        _update_classifiers(data, python_versions, plone_versions)
+    # Classifiers follow the pinned Plone version and requires-python
+    _update_classifiers(data, plone_version)
     # Update pyproject
     pyproject.write_text(tomlkit.dumps(data))
