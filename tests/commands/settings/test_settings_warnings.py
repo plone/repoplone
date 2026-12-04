@@ -161,6 +161,17 @@ def test_sanity_check_reports_the_schema_problem_and_exits_one(spec2_project):
     assert "plone_versions" in result.stdout
 
 
+def test_sanity_check_does_not_repeat_its_problems_in_a_box(spec2_project):
+    """sanity-check lists the problems and deprecations itself, so no box follows."""
+    root = spec2_project('name = "acme.core"', "publsh = true")
+    result = _run(root, "settings", "sanity-check")
+    assert result.returncode == 1
+    assert "unknown key 'publsh'" in result.stdout
+    assert "publish is deprecated" in result.stdout
+    assert "Warnings" not in result.stderr
+    assert "unknown key 'publsh'" not in result.stderr
+
+
 def test_clean_spec2_sanity_check_passes(spec2_project):
     result = _run(spec2_project(), "settings", "sanity-check")
     assert result.returncode == 0

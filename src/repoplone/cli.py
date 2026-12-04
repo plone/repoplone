@@ -9,6 +9,7 @@ from repoplone.commands.settings import app as app_settings
 from repoplone.commands.versions import app as app_versions
 from repoplone.settings import get_settings
 from repoplone.settings.parser import RepositoryNotFound
+from repoplone.utils import display as dutils
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
@@ -115,7 +116,7 @@ def main(
         # Help prints the commands and their options, which do not need the
         # settings. Loading them here would fail outside a repository.
         return
-    messages: list[str] = []
+    messages = dutils.settings_warnings(ctx)
     # The box goes after everything the command prints, help included.
     ctx.call_on_close(lambda: _print_warnings(messages))
     try:

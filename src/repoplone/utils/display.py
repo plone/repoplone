@@ -11,6 +11,33 @@ import typer
 __all__ = ["check_confirm", "print", "print_json", "table"]
 
 
+#: Key in the Click context ``meta`` holding the settings warnings that the
+#: command line prints in a box once the command is done.
+SETTINGS_WARNINGS = "repoplone.settings_warnings"
+
+
+def settings_warnings(ctx: typer.Context) -> list[str]:
+    """Return the settings warnings waiting to be printed after the command.
+
+    The list is shared by every context of a command line, so a command can
+    remove the warnings it reports itself.
+
+    :param ctx: Any context of the running command line.
+    :returns: The list of warnings, created empty when the key is missing.
+    """
+    return ctx.meta.setdefault(SETTINGS_WARNINGS, [])
+
+
+def mark_reported(ctx: typer.Context, messages: list[str]) -> None:
+    """Drop warnings that a command already printed from the closing box.
+
+    :param ctx: Any context of the running command line.
+    :param messages: The messages the command printed.
+    """
+    pending = settings_warnings(ctx)
+    pending[:] = [message for message in pending if message not in messages]
+
+
 def table(title: str, columns: list[dict], rows: list) -> Table:
     table = Table(title=title)
     for column in columns:

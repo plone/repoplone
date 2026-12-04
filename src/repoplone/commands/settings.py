@@ -72,6 +72,8 @@ def sanity_check(ctx: typer.Context):
     if settings.spec_version == 2:
         failures.extend(schema_check.problems(settings.root_path / SETTINGS_FILE))
         warnings.extend(schema_check.deprecations(settings.root_path / SETTINGS_FILE))
+    # This command reports these itself: the box after it would repeat them.
+    dutils.mark_reported(ctx, failures + warnings)
     for warning in warnings:
         # Deprecations do not fail the check: the key keeps working.
         dutils.print(f"[bold yellow]Warning:[/bold yellow] {escape(warning)}")
