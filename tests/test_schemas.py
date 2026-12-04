@@ -188,14 +188,6 @@ def test_shipped_spec1_schema_matches_pytest_jsonschema():
     assert schemas.load(name) == plugin_schemas.load(name)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "pytest-jsonschema 1.3.0 ships the spec 2 schema without the publishing "
-        "table and the deprecated publish key. Remove this mark once a "
-        "pytest-jsonschema release ships the repository-v2 schema of this branch."
-    ),
-)
 def test_shipped_spec2_schema_matches_pytest_jsonschema():
     name = schemas.SPEC_SCHEMAS[2]
     assert schemas.load(name) == plugin_schemas.load(name)
