@@ -114,9 +114,42 @@ def test_clean_spec2_file_prints_no_warning(spec2_project):
     """
     result = _run(spec2_project(), "settings", "dump")
     assert result.returncode == 0
-    warnings = [line for line in result.stderr.splitlines() if "UserWarning: " in line]
+    warnings = [line for line in result.stderr.splitlines() if "│ - " in line]
     assert warnings, "population guard: the fixture sets publish"
     assert all("publish is deprecated" in line for line in warnings)
+
+
+def test_warnings_print_in_a_box_after_the_output(spec2_project):
+    """Warnings go in one box after the output, without Python's source context."""
+    result = _run(spec2_project(), "settings", "dump")
+    assert result.returncode == 0
+    lines = result.stderr.splitlines()
+    assert lines, "population guard: the fixture sets publish"
+    assert lines[0].startswith("╭─ Warnings ")
+    assert lines[-1].startswith("╰")
+    assert "UserWarning" not in result.stderr
+    assert "warnings.warn(" not in result.stderr
+    bullets = [line for line in lines if "│ - " in line]
+    assert len(bullets) == len(set(bullets))
+    # The JSON on standard output stays parseable.
+    assert result.stdout.lstrip().startswith("{")
+
+
+def test_warnings_box_follows_the_help_of_a_group(spec2_project):
+    # Both streams go to one pipe, so the output keeps the order of the writes.
+    result = subprocess.run(  # noQA: S603
+        [sys.executable, "-c", RUN, "settings"],
+        cwd=spec2_project(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        env={**os.environ, "COLUMNS": "200", "PYTHONUNBUFFERED": "1"},
+        check=False,
+    )
+    output = result.stdout
+    assert "Usage: " in output
+    assert "╭─ Warnings " in output
+    assert output.index("Usage: ") < output.index("╭─ Warnings ")
 
 
 def test_sanity_check_reports_the_schema_problem_and_exits_one(spec2_project):
@@ -126,6 +159,17 @@ def test_sanity_check_reports_the_schema_problem_and_exits_one(spec2_project):
     # Rich would read [[package]] as markup unless the brackets are escaped.
     assert "[[package]] #3 (@acme/volto-core)" in result.stdout
     assert "plone_versions" in result.stdout
+
+
+def test_sanity_check_does_not_repeat_its_problems_in_a_box(spec2_project):
+    """sanity-check lists the problems and deprecations itself, so no box follows."""
+    root = spec2_project('name = "acme.core"', "publsh = true")
+    result = _run(root, "settings", "sanity-check")
+    assert result.returncode == 1
+    assert "unknown key 'publsh'" in result.stdout
+    assert "publish is deprecated" in result.stdout
+    assert "Warnings" not in result.stderr
+    assert "unknown key 'publsh'" not in result.stderr
 
 
 def test_clean_spec2_sanity_check_passes(spec2_project):

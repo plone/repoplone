@@ -54,9 +54,11 @@ Then run `repoplone settings sanity-check` to check the whole file.
 
 ### Unknown key warning
 
-<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo unknown-key fake-multi-package; python3 -c "import pathlib; p = pathlib.Path('repository.toml'); p.write_text(p.read_text().replace('publish = ', 'publsh = ', 1))"; repoplone settings dump > /dev/null -->
+<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo unknown-key fake-multi-package; repoplone settings migrate > /dev/null 2>&1; python3 -c "import pathlib; p = pathlib.Path('repository.toml'); p.write_text(p.read_text().replace('towncrier.settings', 'towncrer.settings', 1))"; repoplone settings dump > /dev/null -->
 ```text
-UserWarning: [[package]] #1 (acme.core): unknown key 'publsh'. Did you mean 'publish'?
+╭─ Warnings ──────────────────────────────────────────────────────────────────────╮
+│ - [[package]] #1 (acme.core): unknown key 'towncrer'. Did you mean 'towncrier'? │
+╰─────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 A `[[package]]` or `[[component]]` table has a key that specification 2 does not know, or that does not apply to its type.
@@ -71,7 +73,12 @@ Rename or remove the key.
 
 <!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo deprecated fake-project; repoplone versions current > /dev/null -->
 ```text
-UserWarning: Setting repository.managed_by_uv is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file.
+╭─ Warnings ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ - Setting repository.managed_by_uv is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file.    │
+│ - Setting backend.path is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file.                │
+│ - Setting frontend.path is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file.               │
+│ - Setting repository.compose as `str` is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file. │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 The file follows specification 1.
