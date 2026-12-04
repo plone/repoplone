@@ -179,14 +179,18 @@ type = "python-plone"
 name = "my.site"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
-publish = false
+
+[package.publishing]
+mode = "none"
 
 [[package]]
 type = "node-volto"
 name = "volto-my-site"
 path = "frontend/packages/volto-my-site"
 changelog = "frontend/packages/volto-my-site/CHANGELOG.md"
-publish = false
+
+[package.publishing]
+mode = "none"
 ```
 
 The `[repository]` table describes the project as a whole.
@@ -194,7 +198,7 @@ The `[repository]` table describes the project as a whole.
 
 Each `[[package]]` table declares a package.
 Its `type` tells repoplone how to version and release it, and which base package it builds on: Plone for `python-plone`, Volto for `node-volto`.
-`publish = false` keeps both packages off PyPI and npm.
+`mode = "none"` in each `[package.publishing]` table keeps both packages off PyPI and npm.
 
 The step list leaves out `gh_release`, because this project is not on GitHub.
 

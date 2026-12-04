@@ -45,8 +45,8 @@ These checks run before the first step, in a dry run too.
 
 | Check | Applies when | On failure |
 |---|---|---|
-| PyPI authentication: `UV_PUBLISH_TOKEN` is set, or `uv auth token pypi.org` succeeds | a Python package has `publish = true` | error, exit code 1 |
-| npm authentication: `npm whoami` succeeds | a Node package has `publish = true` | error, exit code 1 |
+| PyPI authentication: `UV_PUBLISH_TOKEN` is set, or `uv auth token <index>` succeeds for the package's index | a Python package has `mode = "local"` | error, exit code 1 |
+| npm authentication: `npm whoami --registry <index>` succeeds | a Node package has `mode = "local"` | error, exit code 1 |
 | The repository changelog exists and has the line `<!-- towncrier release notes start -->` | repoplone writes the repository changelog itself, not a package at the root | error, exit code 1 |
 | No tracked file has uncommitted changes | always | error, exit code 1; a warning in a dry run or with `--start-step` |
 | The `origin` remote points to GitHub | the `gh_release` step runs | warning |
@@ -94,17 +94,19 @@ Check that the warning lists only files the release wrote.
   sets its version with hatch,
   builds its changelog with towncrier and deletes its news fragments,
   and copies that changelog to each component whose `changelog_package` names the package.
-  With `publish = true`, it then empties `dist/`, runs `uv build`, and runs `uv publish`.
+  With `mode = "local"`, it then empties `dist/`, runs `uv build`, and runs `uv publish --publish-url <index>`.
+  With `mode = "trusted"` or `"none"`, it stops after the changelog: a workflow uploads a `trusted` package, and a `none` package is not uploaded.
   It fails when uv skips a file, and prints the warning of uv.
-  It skips a package whose version is already on PyPI.
+  It skips a package whose version is already on its index, when repoplone can read that index: PyPI and TestPyPI.
+  On any other index it does not check, and a restart uploads the package again.
   On a restart from this step, a package that already has the new version is not set and its changelog is not built again.
 
 `release_node`
 : For each enabled Node package, converts the version to semantic versioning syntax, such as `1.0.0-alpha.1`.
-  With `publish = false`, it writes the version to `package.json`, builds the changelog with towncrier, and copies it to components as above.
+  With `mode = "trusted"` or `"none"`, it writes the version to `package.json`, builds the changelog with towncrier, and copies it to components as above.
   It writes `package.json` back with an indentation of two spaces.
-  With `publish = true`, it runs `npx release-it --ci --no-git --no-github.release` in the package folder.
-  It skips a package whose version is already on npm.
+  With `mode = "local"`, it runs `npx release-it --ci --no-git --no-github.release` in the package folder, with the index as the npm registry.
+  It skips a package whose version is already on its registry.
 
 `git`
 : Runs `git commit -am "Release <version>"`.
@@ -114,6 +116,7 @@ Check that the warning lists only files the release wrote.
 
 `gh_release`
 : Creates a GitHub release for the tag, with the repository changelog entry as its body.
+  The release targets the branch the release runs on, or the commit when `HEAD` is detached.
   Without a token, or when `origin` is not on GitHub, it prints a message and goes on.
   When GitHub refuses the release, the step fails.
   The token comes from `GITHUB_TOKEN`, or from `gh auth token` after a confirmation in an interactive terminal.
@@ -134,13 +137,13 @@ Check that the warning lists only files the release wrote.
 | `changelog` | Same as a release. |
 | `version` | Same as a release. |
 | `repository` | Prints `Would update` for each file and writes nothing. |
-| `release_python` | Runs `uv build` for each package with `publish = true`. Compiles no `.po` files, sets no version, writes no changelog, publishes nothing. |
-| `release_node` | Runs `release-it --dry-run` for every Node package. |
+| `release_python` | Runs `uv build` for each package with `mode = "local"`. Compiles no `.po` files, sets no version, writes no changelog, publishes nothing. |
+| `release_node` | Runs `release-it --dry-run` for every Node package with `mode = "local"`. |
 | `git` | Skipped. |
 | `gh_release` | Skipped. |
 | `bye` | Same as a release. |
 
-A dry run leaves a `dist/` folder in each Python package with `publish = true`.
+A dry run leaves a `dist/` folder in each Python package with `mode = "local"`.
 
 (reference-release-steps-restart)=
 
@@ -171,6 +174,14 @@ A restart from `release_python` resumes each package that already has the new ve
 It does not set the version or build the changelog of that package again.
 It builds the package and uploads it.
 
+A restart from `release_node` resumes a Node package that already has the new version in the same way.
+It does not set the version or build the changelog again.
+It publishes the package with release-it, which runs with `--no-increment`.
+
+A restart from `gh_release` builds the release body from the entry of the new version in the repository changelog.
+The steps that write that entry did not run.
+The release targets the branch the restart runs on.
+
 The package steps skip each package already published at that version.
 A registry that cannot be reached counts as not published.
 
@@ -200,6 +211,18 @@ args = { entrypoint = "scripts.release:notify", channel = "releases" }
   repoplone puts the root of the repository first on `sys.path` before it imports the module.
   The import runs in the environment that runs repoplone.
   Under `uvx`, that environment holds only repoplone and its dependencies, plus what `--with` or `--with-editable` adds.
+  A hook that imports a package from the project, or any package repoplone does not depend on, fails with `ImportError`.
+  `repoplone settings sanity-check` reports the failure:
+
+  ```text
+  Settings sanity check failed:
+    - step 'notify': ModuleNotFoundError: No module named 'requests'
+  ```
+
+  Two ways give the hook the project's packages.
+  Pass each one with `--with`: `uvx --with requests repoplone release`.
+  Or run repoplone inside the project's environment: `uv run repoplone release`, when the project has repoplone as a dependency.
+  repoplone does not run hooks in the project's environment on its own.
 
 Other keys of `args`
 : Passed to the callable as keyword arguments.

@@ -37,12 +37,12 @@ The release writes the versions and the changelogs, commits, tags, and pushes in
 The packages reach PyPI and npm in one of two ways.
 
 repoplone publishes
-: Packages keep `publish = true`.
+: Packages use `mode = "local"`, the default.
   The release builds each package and uploads it, with the maintainer's credentials: a PyPI token or a `uv auth` login, and an npm login.
   Everything happens in one command, on one computer.
 
 CI publishes
-: Packages set `publish = false`.
+: Packages set `mode = "trusted"`.
   The release creates the tag and the GitHub release.
   A workflow that starts on the GitHub release builds the packages and uploads them through trusted publishing.
 

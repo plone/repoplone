@@ -47,7 +47,7 @@ In CI, check that the file exists before you rely on the exit code.
 | any | A `[[package]]` has no `changelog`, or `[repository.release]` is invalid. |
 | any | The version file of `[repository]` does not exist. |
 | any | The version of a package cannot be read, for example a Python package without a version. The message names the package. |
-| `release` | PyPI or npm authentication is missing for a package with `publish = true`. |
+| `release` | PyPI or npm authentication is missing for a package with `mode = "local"`. |
 | `release` | The repository changelog is missing, or has no `<!-- towncrier release notes start -->` line. |
 | `release` | A tracked file has uncommitted changes, outside a dry run and a restart. |
 | `release` | `--start-step` names an unknown step. |

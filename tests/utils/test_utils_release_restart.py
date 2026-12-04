@@ -25,7 +25,7 @@ def registry(monkeypatch):
     published: dict[str, list[str]] = {}
     asked: list[str] = []
 
-    def lookup(package_name: str = "") -> list[str]:
+    def lookup(package_name: str = "", *args: str) -> list[str]:
         asked.append(package_name)
         return published.get(package_name, [])
 
@@ -63,7 +63,7 @@ def test_an_unreachable_registry_does_not_skip(multi_settings, monkeypatch):
     a package unreleased while the run reports success.
     """
 
-    def boom(package_name: str = "") -> list[str]:
+    def boom(package_name: str = "", *args: str) -> list[str]:
         raise RepoPloneExternalException("no network")
 
     monkeypatch.setattr(release_utils.dep_versions, "pypi_package_versions", boom)
@@ -115,7 +115,7 @@ def test_restart_still_releases_the_package_that_did_not_publish(
         def build(self):
             pass
 
-        def publish(self):
+        def publish(self, index=""):
             pass
 
     monkeypatch.setattr(release_utils, "UV", _UV)
@@ -139,7 +139,7 @@ class _NoopUV:
     def build(self):
         pass
 
-    def publish(self):
+    def publish(self, index=""):
         pass
 
 

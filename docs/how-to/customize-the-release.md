@@ -88,6 +88,17 @@ uvx --with-editable backend repoplone@{{ repoplone_version }} settings sanity-ch
 
 For a library from PyPI, use `--with` and its name instead.
 
+```shell
+uvx --with requests repoplone@{{ repoplone_version }} settings sanity-check
+```
+
+Another way runs repoplone in the environment of the project.
+When the project lists repoplone as a dependency, `uv run` gives the step every package the project installs.
+
+```shell
+uv run repoplone settings sanity-check
+```
+
 (how-to-customize-the-release-check)=
 
 ## Check the configuration

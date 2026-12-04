@@ -310,7 +310,9 @@ def test_release_node_step_releases_a_shared_package_once(components, monkeypatc
     monkeypatch.setattr(
         node_step.utils,
         "release_frontend",
-        lambda settings, package, version, dry_run: released.append(package.name),
+        lambda settings, package, version, dry_run, resume=False: released.append(
+            package.name
+        ),
     )
     result = settings_utils.get_settings()
     state = rt.PipelineState(dry_run=True, next_version="1.0.0")

@@ -7,7 +7,7 @@ import os
 
 class UV(ExternalCommand):
     command: str = "uv"
-    default_index: str = "pypi.org"
+    default_index: str = "https://upload.pypi.org/legacy/"
     min_version: str = "0.8.15"
 
     def check_version(self) -> bool:
@@ -28,19 +28,33 @@ class UV(ExternalCommand):
             return False
         return version >= PyPIVersion(self.min_version)
 
-    def _sanity_authenticated(self) -> str:
-        """Try to validate if we are authenticated on pypi."""
+    def _sanity_authenticated(self, index: str = "") -> str:
+        """Try to validate if we are authenticated on the publishing index.
+
+        ``UV_PUBLISH_TOKEN`` answers for every index, so it skips the lookup.
+
+        :param index: Registry URL to look the credentials up for. Defaults to
+            the PyPI upload URL.
+        :returns: An error message, or an empty string.
+        """
         error = ""
         token = os.getenv("UV_PUBLISH_TOKEN")
         if not token:
-            result = self._run("uv", ["auth", "token", self.default_index])
+            index = index or self.default_index
+            result = self._run("uv", ["auth", "token", index])
             if result.returncode:
-                error = f"You are not authenticated to pypi using UV. {result.stderr}"
+                error = (
+                    f"You are not authenticated to {index} using UV. {result.stderr}"
+                )
         return error
 
-    def check_authentication(self) -> bool:
-        """Check if we are authenticated on pypi."""
-        error = self._sanity_authenticated()
+    def check_authentication(self, index: str = "") -> bool:
+        """Check if we are authenticated on the publishing index.
+
+        :param index: Registry URL to check. Defaults to the PyPI upload URL.
+        :returns: Whether uv has credentials for the index.
+        """
+        error = self._sanity_authenticated(index)
         return not bool(error)
 
     def build(self) -> bool:
@@ -50,17 +64,22 @@ class UV(ExternalCommand):
             raise RuntimeError(f"UV build failed {result.stderr}")
         return True
 
-    def publish(self) -> bool:
+    def publish(self, index: str = "") -> bool:
         """Upload the built files in ``dist/``.
 
         uv exits with code 0 when it skips a file, such as one whose name is
         not normalized, and it only says so in a warning. That is a failed
         upload here: the package would not reach its registry.
 
+        :param index: Upload URL of the registry, given to uv as
+            ``--publish-url``. Empty leaves uv on its default.
         :returns: Whether every file was uploaded.
         :raises RuntimeError: if uv fails, or skips a file.
         """
-        result = self._run(self.command, ["publish"])
+        args = ["publish"]
+        if index:
+            args.extend(["--publish-url", index])
+        result = self._run(self.command, args)
         if result.returncode:
             raise RuntimeError(f"UV publish failed {result.stderr}")
         skipped = skipped_upload_warnings(result.stdout + result.stderr)

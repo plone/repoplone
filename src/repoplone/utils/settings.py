@@ -121,6 +121,8 @@ def packages_summary(settings: t.RepositorySettings) -> list[dict[str, Any]]:
             "path": _relative(settings, package.path),
             "version": package.version,
             "publish": package.publish,
+            "mode": package.publishing_mode,
+            "index": package.publishing_index,
             "changelog": _relative(settings, package.changelog),
             "towncrier": _relative(settings, package.towncrier),
             "components": [
@@ -130,6 +132,107 @@ def packages_summary(settings: t.RepositorySettings) -> list[dict[str, Any]]:
         for package in settings.packages
         if package.enabled
     ]
+
+
+def slug_of(name: str) -> str:
+    """Return a package name usable as an artifact name.
+
+    :param name: Package name, such as ``@acme/volto-core``.
+    :returns: The name without ``@``, with ``/`` replaced by ``-``.
+    """
+    return name.removeprefix("@").replace("/", "-")
+
+
+def _workspace(settings: t.RepositorySettings, package: t.Package) -> dict | None:
+    """Return the component whose workspace packs a package, or ``None``.
+
+    :param settings: Repository settings.
+    :param package: Package to look up.
+    :returns: The name, path and type of the package's first component.
+    """
+    components = settings.components_of(package.name)
+    if not components:
+        return None
+    first = components[0]
+    return {
+        "name": first.name,
+        "path": _relative(settings, first.path),
+        "type": first.type,
+    }
+
+
+def package_listing(
+    settings: t.RepositorySettings,
+    types: list[str] | None = None,
+    families: list[str] | None = None,
+    components: list[str] | None = None,
+    publishing: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Return the enabled packages that match every filter given.
+
+    A filter given values keeps any package matching one of them. Filters
+    combine: a package must match each filter that is set.
+
+    :param settings: Repository settings.
+    :param types: Canonical package types to keep.
+    :param families: Families to keep.
+    :param components: Component names to keep.
+    :param publishing: Publishing modes to keep.
+    :returns: One entry per package, in document order.
+    """
+    rows = []
+    for package in settings.packages:
+        if not package.enabled:
+            continue
+        names = [component.name for component in settings.components_of(package.name)]
+        if types and package.type not in types:
+            continue
+        if families and package.family not in families:
+            continue
+        if components and not set(names) & set(components):
+            continue
+        if publishing and package.publishing_mode not in publishing:
+            continue
+        rows.append({
+            "name": package.name,
+            "type": package.type,
+            "family": package.family,
+            "path": _relative(settings, package.path),
+            "version": package.version,
+            "mode": package.publishing_mode,
+            "index": package.publishing_index,
+            "components": names,
+            "workspace": _workspace(settings, package),
+            "slug": slug_of(package.name),
+        })
+    return rows
+
+
+def component_listing(
+    settings: t.RepositorySettings,
+    types: list[str] | None = None,
+    families: list[str] | None = None,
+    components: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Return the components that match every filter given.
+
+    :param settings: Repository settings.
+    :param types: Canonical component types to keep.
+    :param families: Families to keep, by the family of the component type.
+    :param components: Component names to keep.
+    :returns: One entry per component, in document order.
+    """
+    rows = []
+    for row in components_summary(settings):
+        family = t.PACKAGE_FAMILIES.get(row["type"], "")
+        if types and row["type"] not in types:
+            continue
+        if families and family not in families:
+            continue
+        if components and row["name"] not in components:
+            continue
+        rows.append({**row, "family": family})
+    return rows
 
 
 def paths_filter(settings: t.RepositorySettings) -> str:

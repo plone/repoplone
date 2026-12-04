@@ -66,7 +66,9 @@ def test_release_node_step_covers_every_package(
     monkeypatch.setattr(
         node_step.utils,
         "release_frontend",
-        lambda settings, package, version, dry_run: released.append(package.name),
+        lambda settings, package, version, dry_run, resume=False: released.append(
+            package.name
+        ),
     )
     assert node_step.step_release_node("id", "t", multi_settings, state) is True
     assert released == ["@acme/volto-core", "@acme/volto-theme"]
@@ -93,7 +95,9 @@ def test_release_step_is_skipped_for_an_empty_family(
     monkeypatch.setattr(
         node_step.utils,
         "release_frontend",
-        lambda settings, package, version, dry_run: released.append(package.name),
+        lambda settings, package, version, dry_run, resume=False: released.append(
+            package.name
+        ),
     )
     assert node_step.step_release_node("id", "t", root_settings, state) is True
     assert released == []
@@ -243,7 +247,7 @@ def test_authentication_is_checked_once_per_family(multi_settings, monkeypatch):
         def __init__(self, path):
             uv_calls.append(str(path))
 
-        def check_authentication(self):
+        def check_authentication(self, index=""):
             return True
 
         def check_version(self):
@@ -253,7 +257,7 @@ def test_authentication_is_checked_once_per_family(multi_settings, monkeypatch):
         def __init__(self, path):
             npm_calls.append(str(path))
 
-        def check_authentication(self):
+        def check_authentication(self, index=""):
             return True
 
     monkeypatch.setattr(release_utils, "UV", _UV)
@@ -276,7 +280,7 @@ def _fake_uv(monkeypatch, uv_version_ok: bool, calls: list[str]):
         def __init__(self, path):
             pass
 
-        def check_authentication(self):
+        def check_authentication(self, index=""):
             return True
 
         def check_version(self):
@@ -287,7 +291,7 @@ def _fake_uv(monkeypatch, uv_version_ok: bool, calls: list[str]):
         def __init__(self, path):
             pass
 
-        def check_authentication(self):
+        def check_authentication(self, index=""):
             return True
 
     monkeypatch.setattr(release_utils, "UV", _UV)

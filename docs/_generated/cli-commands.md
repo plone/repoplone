@@ -8,7 +8,7 @@
 
 Release and maintain the repository of a Plone project.
 
-Subcommands: {ref}`changelog <cli-changelog>`, {ref}`deps <cli-deps>`, {ref}`release <cli-release>`, {ref}`settings <cli-settings>`, {ref}`versions <cli-versions>`.
+Subcommands: {ref}`changelog <cli-changelog>`, {ref}`components <cli-components>`, {ref}`deps <cli-deps>`, {ref}`packages <cli-packages>`, {ref}`release <cli-release>`, {ref}`settings <cli-settings>`, {ref}`versions <cli-versions>`.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -41,6 +41,19 @@ Report which areas of the repository need a news fragment.
 ### `repoplone changelog preview`
 
 Generate a draft of the final changelog.
+
+(cli-components)=
+
+### `repoplone components`
+
+List the components of the repository, in document order.
+
+| Argument or option | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `--type` | str | no | - | Keep components of this type, such as python-plone or node-volto. Repeat the option to keep several types. |
+| `--family` | str | no | - | Keep components of this family: python or node. Repeat to keep several. |
+| `--component` | str | no | - | Keep the component with this name. Repeat to keep several. |
+| `--json` | flag | no | - | Print a compact JSON list, for a workflow, instead of a table. |
 
 (cli-deps)=
 
@@ -102,6 +115,20 @@ Upgrade a component's base package to a newer version.
 |---|---|---|---|---|
 | `component` | str | yes | - | The component to upgrade: backend, frontend, or the name of a [[component]]. |
 | `version` | str | no | `latest` | The new version of the base package, or 'latest'. |
+
+(cli-packages)=
+
+### `repoplone packages`
+
+List the packages of the repository, in document order.
+
+| Argument or option | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `--type` | str | no | - | Keep packages of this type, such as python-plone or node-volto. Repeat the option to keep several types. |
+| `--family` | str | no | - | Keep packages of this family: python or node. Repeat to keep several. |
+| `--component` | str | no | - | Keep packages installed in this component. Repeat to keep several. |
+| `--publishing` | str | no | - | Keep packages with this publishing mode: local, trusted or none. Repeat to keep several. |
+| `--json` | flag | no | - | Print a compact JSON list, for a workflow, instead of a table. |
 
 (cli-release)=
 

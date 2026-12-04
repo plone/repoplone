@@ -1,0 +1,1 @@
+The `local_step` reference and the release customization guide say that a hook runs in the environment of repoplone, and what that means for a hook that imports the project's packages. They show how to give the hook those packages, with `uvx --with` or `uv run repoplone`. @ericof

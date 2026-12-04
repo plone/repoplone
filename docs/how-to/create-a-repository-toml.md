@@ -123,9 +123,10 @@ Declare those packages by hand.
 The command writes what it can detect from the files, and leaves the choices to you.
 Check these keys before you release:
 
-- `publish`: the command does not write it.
-  Without it, every package is published to PyPI or npm on release.
-  Add `publish = false` to each package that must stay off its registry.
+- `[package.publishing]`: the command writes `mode = "none"` for each package.
+  A first release publishes nothing.
+  Set `mode = "local"` on a package that repoplone uploads, or `mode = "trusted"` on one that a workflow publishes.
+  See {ref}`reference-settings-file-publishing`.
 - `container_images_prefix` and `compose`: add them when the repository builds container images, to let a release update their tags.
 - `[repository.release]`: add it to change the steps of a release.
   Without it, repoplone runs the default steps.

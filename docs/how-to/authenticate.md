@@ -30,7 +30,7 @@ No long-lived token is stored on a computer or in the repository.
 
 With trusted publishing, `repoplone release` prepares the release, and a workflow publishes it.
 
-1. Set `publish = false` on each package in `repository.toml`.
+1. Set `mode = "trusted"` on each package in `repository.toml`.
 
    ```toml
    [[package]]
@@ -38,7 +38,9 @@ With trusted publishing, `repoplone release` prepares the release, and a workflo
    name = "my.package"
    path = "."
    changelog = "CHANGELOG.md"
-   publish = false
+
+   [package.publishing]
+   mode = "trusted"
    ```
 
    `repoplone release` still sets the version, builds the changelog, tags the release, and creates the GitHub release.
@@ -94,7 +96,7 @@ Run `repoplone release` from your computer with a personal token, or trigger the
 
 ## Let repoplone publish to PyPI
 
-To have repoplone upload a Python package itself, keep `publish = true` and give it a token.
+To have repoplone upload a Python package itself, keep `mode = "local"`, which is the default, and give it a token.
 Create an API token in your PyPI account settings, scoped to the project when it already exists.
 Export it before you release.
 
@@ -103,15 +105,27 @@ export UV_PUBLISH_TOKEN="pypi-your-token"
 ```
 
 `uv publish` uploads with this token.
-repoplone also accepts a token stored for `pypi.org` with `uv auth login`.
+repoplone also accepts a token that `uv auth login` stored for the host of the index, such as `upload.pypi.org`.
 
-Without either, the release stops with `You are not authenticated to PyPi using UV.`
+Without either, the release stops with `You are not authenticated to PyPi using UV for <index>.`
+
+To upload to another registry, such as TestPyPI, set its upload URL as the `index`.
+
+```toml
+[package.publishing]
+mode = "local"
+index = "https://test.pypi.org/legacy/"
+```
+
+repoplone then checks the token and the existing versions against that index.
+For an index other than PyPI and TestPyPI, repoplone cannot read the existing versions.
+A restart uploads the package again.
 
 (how-to-authenticate-npm)=
 
 ## Let repoplone publish to npm
 
-To have repoplone release a Node package with release-it, keep `publish = true` and log in to the npm registry.
+To have repoplone release a Node package with release-it, keep `mode = "local"` and log in to the npm registry.
 
 ```shell
 npm login

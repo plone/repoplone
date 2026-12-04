@@ -49,7 +49,7 @@ def calls(monkeypatch):
         def build(self):
             pass
 
-        def publish(self):
+        def publish(self, index=""):
             recorded["publish"].append("uploaded")
 
     monkeypatch.setattr(release_utils, "UV", _UV)

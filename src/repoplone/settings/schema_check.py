@@ -42,6 +42,32 @@ def problems(settings_path: Path) -> list[str]:
     return list(dict.fromkeys(messages))
 
 
+#: Message for a ``publish`` key, which keeps working in spec 2.
+PUBLISH_DEPRECATION = (
+    "publish is deprecated: a [package.publishing] table replaces it, with mode "
+    '"local" (for true), "none" (for false) or "trusted". '
+    "Run `repoplone settings migrate` to convert this file."
+)
+
+
+def deprecations(settings_path: Path) -> list[str]:
+    """Return one message per ``[[package]]`` that still sets ``publish``.
+
+    A deprecation is not a problem: the file loads and the key keeps working.
+    These messages are warnings, so ``settings sanity-check`` reports them
+    without failing.
+
+    :param settings_path: Path of the ``repository.toml`` to check.
+    :returns: The messages, in document order; empty when no table uses it.
+    """
+    data = tomlkit.parse(settings_path.read_text()).unwrap()
+    return [
+        f"{spec._package_label(entry, position)}: {PUBLISH_DEPRECATION}"
+        for position, entry in enumerate(data.get("package", []))
+        if isinstance(entry, dict) and "publish" in entry
+    ]
+
+
 def _in_scope(path: Any) -> bool:
     """Return whether an error belongs to a package or component table.
 
@@ -93,6 +119,8 @@ def _describe(error: Any, data: dict, schema: dict, cls: type) -> list[str]:
     :returns: One message per key the error is about.
     """
     label, below = _location(error.absolute_path, data)
+    if error.validator == "not" and not below:
+        return [f"{label}: sets both publish and publishing. Remove publish."]
     if error.validator == "additionalProperties":
         table = _at(data, error.absolute_path)
         known = error.schema.get("properties", {})
@@ -178,6 +206,8 @@ def _disallowed_keys(table: dict, schema: dict, cls: type) -> list[str]:
     """
     keys: list[str] = []
     for rule in schema["$defs"]["package"].get("allOf", []):
+        if "if" not in rule:
+            continue
         if not cls(rule["if"]).is_valid(table):
             continue
         for key, subschema in rule["then"].get("properties", {}).items():

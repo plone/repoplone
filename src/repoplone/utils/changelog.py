@@ -109,6 +109,22 @@ def _existing_entry(changelog_text: str, version: str) -> str:
     return changelog_text[start.start() : end].rstrip()
 
 
+def repository_entry(settings: t.RepositorySettings, version: str) -> str:
+    """Return the entry of ``version`` already in the repository changelog.
+
+    A restart from the ``gh_release`` step skips the steps that write the
+    entry, so the GitHub release body is read back from the changelog.
+
+    :param settings: Repository settings.
+    :param version: Version whose entry to return.
+    :returns: The entry, or an empty string if the changelog has none.
+    """
+    root = settings.changelogs.root
+    if not root.is_file():
+        return ""
+    return _existing_entry(root.read_text(), version)
+
+
 # Update Changelog at root
 def _update_project_changelog(
     settings: t.RepositorySettings,

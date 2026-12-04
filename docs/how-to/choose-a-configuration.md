@@ -40,11 +40,13 @@ type = "python"
 name = "my-tool"
 path = "."
 changelog = "CHANGELOG.md"
-publish = true
+
+[package.publishing]
+mode = "local"
 ```
 
 The package and the repository share one changelog.
-`publish = true` uploads the package to PyPI on each release.
+`mode = "local"` uploads the package to PyPI on each release.
 
 (how-to-choose-a-configuration-node)=
 
@@ -67,10 +69,12 @@ type = "node"
 name = "@my-org/my-library"
 path = "."
 changelog = "CHANGELOG.md"
-publish = true
+
+[package.publishing]
+mode = "local"
 ```
 
-A Node package with `publish = true` is released with release-it.
+A Node package with `mode = "local"` is released with release-it.
 {ref}`reference-requirements-node` lists what the package needs.
 
 (how-to-choose-a-configuration-addon)=
@@ -97,14 +101,18 @@ type = "python-plone"
 name = "collective.events"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
-publish = true
+
+[package.publishing]
+mode = "local"
 
 [[package]]
 type = "node-volto"
 name = "@plone-collective/volto-events"
 path = "frontend/packages/volto-events"
 changelog = "frontend/packages/volto-events/CHANGELOG.md"
-publish = true
+
+[package.publishing]
+mode = "local"
 ```
 
 `[repository.towncrier]` gives the repository news fragments of its own, for changes that belong to neither package.
@@ -132,7 +140,9 @@ type = "python-plone"
 name = "my.site"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
-publish = false
+
+[package.publishing]
+mode = "none"
 ```
 
 A project publishes nothing.
@@ -163,19 +173,26 @@ type = "python-plone"
 name = "my.site"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
-publish = false
+
+[package.publishing]
+mode = "none"
 
 [[package]]
 type = "node-volto"
 name = "volto-my-site"
 path = "frontend/packages/volto-my-site"
 changelog = "frontend/packages/volto-my-site/CHANGELOG.md"
-publish = false
+
+[package.publishing]
+mode = "none"
 ```
 
 `version_format = "calver"` versions the project by date, as many sites do.
 Leave it out for semantic versions.
 {doc}`/explanation/versioning` compares both.
+
+A project that publishes its packages from a CI workflow sets `mode = "trusted"` instead of `"none"`.
+{doc}`/how-to/authenticate` sets up that workflow.
 
 (how-to-choose-a-configuration-several)=
 
@@ -199,14 +216,18 @@ name = "my.site"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
 primary = true
-publish = false
+
+[package.publishing]
+mode = "none"
 
 [[package]]
 type = "python-plone"
 name = "my.theme"
 path = "backend/sources/my.theme"
 changelog = "backend/sources/my.theme/CHANGELOG.md"
-publish = true
+
+[package.publishing]
+mode = "local"
 ```
 
 Every package gets the version of the repository.
@@ -235,7 +256,9 @@ name = "my.intranet"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
 base_package = "kitconcept.intranet"
-publish = false
+
+[package.publishing]
+mode = "none"
 
 [[package]]
 type = "node-volto"
@@ -243,7 +266,9 @@ name = "volto-my-intranet"
 path = "frontend/packages/volto-my-intranet"
 changelog = "frontend/packages/volto-my-intranet/CHANGELOG.md"
 base_package = "@kitconcept/volto-intranet"
-publish = false
+
+[package.publishing]
+mode = "none"
 ```
 
 `base_package` names what each side builds on.

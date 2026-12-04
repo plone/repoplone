@@ -42,7 +42,7 @@ Each must be on the `PATH` for the commands that need it.
 | `uv auth token pypi.org` | `release` | Checks PyPI authentication when `UV_PUBLISH_TOKEN` is not set. |
 | `uv build`, `uv publish` | `release` | Builds and uploads Python packages. |
 | `npm whoami` | `release` | Checks npm authentication. |
-| `npx release-it` | `release` | Releases Node packages with `publish = true`. |
+| `npx release-it` | `release` | Releases Node packages with `mode = "local"`. |
 | `uvx towncrier` | `release`, `changelog preview` | Builds changelogs. Requires towncrier 25.8.0 or later. |
 | `gh auth token` | `release` | Reads a GitHub token, after a confirmation. |
 | `pocompile` | `release` | Compiles the `.po` files of each Python package. It comes with repoplone. |

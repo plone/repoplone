@@ -188,3 +188,31 @@ def test_local_step_raises_on_non_callable_attr(fake_settings, fake_state, tmp_p
             state=fake_state,
             entrypoint="repoplone_test_local_step_not_callable:hook",
         )
+
+
+def test_local_step_hook_importing_a_package_not_installed_raises_import_error(
+    fake_settings, fake_state, tmp_path
+):
+    """A hook runs in repoplone's environment, not the project's.
+
+    The module sits in the project root, so it imports, but the package it
+    imports is not installed next to repoplone (as under ``uvx repoplone``).
+    """
+    _write_module(
+        tmp_path,
+        "repoplone_test_local_step_uninstalled",
+        """
+        import repoplone_test_uninstalled_package
+
+        def hook(step_id, title, settings, state, **kwargs):
+            return True
+        """,
+    )
+    with pytest.raises(ImportError, match="repoplone_test_uninstalled_package"):
+        local_step(
+            step_id="notify",
+            title="Notify",
+            settings=fake_settings,
+            state=fake_state,
+            entrypoint="repoplone_test_local_step_uninstalled:hook",
+        )

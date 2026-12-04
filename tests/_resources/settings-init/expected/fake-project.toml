@@ -11,8 +11,14 @@ name = "fake.project"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
 
+[package.publishing]
+mode = "none"
+
 [[package]]
 type = "node-volto"
 name = "fake-project"
 path = "frontend/packages/fake-project"
 changelog = "frontend/packages/fake-project/CHANGELOG.md"
+
+[package.publishing]
+mode = "none"

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import os
 import subprocess
 
 
@@ -12,14 +13,23 @@ class ExternalCommand:
             cwd = Path.cwd()
         self.cwd = cwd
 
-    def _run(self, command: str, args: list[str]):
+    def _run(self, command: str, args: list[str], env: dict[str, str] | None = None):
+        """Run a command in the working folder, with extra environment variables.
+
+        :param command: Executable to run.
+        :param args: Its arguments.
+        :param env: Variables added to the environment of the command.
+        :returns: The completed process.
+        """
         cmd = [command, *args]
+        process_env = {**os.environ, **env} if env else None
         result = subprocess.run(  # noQA: S602
             " ".join(cmd),
             capture_output=True,
             text=True,
             shell=True,
             cwd=self.cwd,
+            env=process_env,
         )
         return result
 

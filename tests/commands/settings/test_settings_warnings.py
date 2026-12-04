@@ -108,9 +108,15 @@ def test_plone_versions_on_a_node_package_is_printed(spec2_project):
 
 
 def test_clean_spec2_file_prints_no_warning(spec2_project):
+    """The only warning a clean file may print is the ``publish`` deprecation.
+
+    The fixture sets ``publish`` on its packages, which still works and warns.
+    """
     result = _run(spec2_project(), "settings", "dump")
     assert result.returncode == 0
-    assert "Warning" not in result.stderr
+    warnings = [line for line in result.stderr.splitlines() if "UserWarning: " in line]
+    assert warnings, "population guard: the fixture sets publish"
+    assert all("publish is deprecated" in line for line in warnings)
 
 
 def test_sanity_check_reports_the_schema_problem_and_exits_one(spec2_project):

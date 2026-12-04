@@ -65,7 +65,7 @@ uvx repoplone@{{ repoplone_version }} release --dry-run minor
 
 repoplone runs every step, and prints what it would change.
 It does not commit, tag, push, or publish.
-It does build each Python package with `publish = true`, and leaves a `dist/` folder in it.
+It does build each Python package with `mode = "local"`, and leaves a `dist/` folder in it.
 The release empties that folder before it builds again.
 
 (how-to-release-run)=
@@ -143,6 +143,7 @@ uvx repoplone@{{ repoplone_version }} release --start-step git 1.2.0
 
 A restart from `release_python` skips the packages on PyPI and uploads the others.
 It does not set the version of a package, or build its changelog, when the package already has the new version.
+A restart from `release_node` does the same for the Node packages on npm.
 
 (how-to-release-restart-push)=
 
@@ -173,6 +174,14 @@ Create the GitHub release yourself, with the new entry of the repository changel
 
 ```shell
 gh release create 1.2.0 --title 1.2.0 --notes-file release-notes.md
+```
+
+Or restart from the `gh_release` step.
+It builds the release notes from the entry of the version in the repository changelog.
+It creates the release on the branch the restart runs on.
+
+```shell
+uvx repoplone@{{ repoplone_version }} release --start-step gh_release 1.2.0
 ```
 
 (how-to-release-step-ids)=

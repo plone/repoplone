@@ -142,6 +142,50 @@ def _read_package_version(
         ) from exc
 
 
+def _publishing(package_settings: DynaBox, package_type: str) -> tuple[str, str]:
+    """Return the publishing mode and index of a package table.
+
+    ``publish`` is the deprecated spelling: ``true`` reads as ``local`` and
+    ``false`` as ``none``. A table that sets both spellings does not load.
+
+    :param package_settings: Raw package table read from ``repository.toml``.
+    :param package_type: Canonical package type, which decides the family.
+    :returns: The mode, one of ``local``, ``trusted`` and ``none``, and the
+        registry URL the package is published to.
+    :raises RepoPloneException: If both spellings are set, the mode is unknown,
+        or the index is not an http(s) URL.
+    """
+    name = package_settings.get("name", "")
+    has_publish = "publish" in package_settings
+    table = package_settings.get("publishing", None)
+    if has_publish and table is not None:
+        raise RepoPloneException(
+            f"Package {name!r} sets both publish and publishing. Remove publish: "
+            "publishing replaces it."
+        )
+    if has_publish:
+        mode = t.PUBLISH_LOCAL if package_settings.get("publish") else t.PUBLISH_NONE
+        index = ""
+    else:
+        settings = dict(table or {})
+        mode = str(settings.get("mode", t.PUBLISH_LOCAL))
+        index = str(settings.get("index", "") or "")
+    if mode not in t.PUBLISH_MODES:
+        raise RepoPloneException(
+            f"Package {name!r} has publishing mode {mode!r}. Choose one of: "
+            + ", ".join(t.PUBLISH_MODES)
+            + "."
+        )
+    family = t.PACKAGE_FAMILIES.get(package_type, "")
+    index = index or t.DEFAULT_PUBLISH_INDEXES.get(family, "")
+    if not index.startswith(("https://", "http://")):
+        raise RepoPloneException(
+            f"Package {name!r} has publishing index {index!r}. "
+            "The index must be an http or https URL."
+        )
+    return mode, index
+
+
 def _get_package_info(
     root_path: Path,
     package_settings: DynaBox,
@@ -178,7 +222,7 @@ def _get_package_info(
         if enabled
         else ""
     )
-    publish = bool(package_settings.get("publish", True))
+    publishing_mode, publishing_index = _publishing(package_settings, package_type)
     default_base_package = t.DEFAULT_BASE_PACKAGES.get(package_type, "")
     base_package = package_settings.get("base_package", default_base_package)
     payload = {
@@ -188,7 +232,8 @@ def _get_package_info(
         "code_path": code_path,
         "base_package": base_package,
         "version": version,
-        "publish": publish,
+        "publishing_mode": publishing_mode,
+        "publishing_index": publishing_index,
         "changelog": changelog,
         "towncrier": towncrier,
         "type": package_type,

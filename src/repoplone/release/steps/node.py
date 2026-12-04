@@ -21,7 +21,10 @@ def step_release_node(
         dutils.indented_print("- No Node package to release")
         return True
     next_version = vutils.convert_python_node_version(state.next_version)
+    resume = state.resumed_step == step_id
     for package in packages:
-        utils.release_frontend(settings, package, next_version, state.dry_run)
+        utils.release_frontend(
+            settings, package, next_version, state.dry_run, resume=resume
+        )
         dutils.indented_print(f"- Released {package.name}: {next_version}")
     return True
