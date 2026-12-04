@@ -31,7 +31,8 @@ def remote_and_clone(tmp_path):
         config.set_value("user", "email", "test@example.com")
     _commit(repo, "first.txt")
     repo.create_remote("origin", str(bare))
-    repo.git.push("-q", "origin", "main")
+    # Track the remote as a release clone does: a plain push needs an upstream.
+    repo.git.push("-q", "-u", "origin", "main")
     return bare, repo
 
 
