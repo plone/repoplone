@@ -254,6 +254,75 @@ NONE_TO_TRUSTED_NOTE = (
 )
 
 
+def _publish_span(body: list) -> tuple[int, int, int]:
+    """Locate ``publish`` and the items that belong with it in a table body.
+
+    :param body: The ``(key, item)`` pairs of a package table.
+    :returns: The index of the first comment right above ``publish``, the index
+        of ``publish``, and the index where the blank lines that end the table
+        start (the length of the body when there are none).
+    """
+    position = next(
+        index
+        for index, (key, _) in enumerate(body)
+        if key is not None and key.key == "publish"
+    )
+    start = position
+    while start > 0 and body[start - 1][0] is None:
+        if not isinstance(body[start - 1][1], tomlkit.items.Comment):
+            break
+        start -= 1
+    end = len(body)
+    while end > position + 1 and body[end - 1][0] is None:
+        if not isinstance(body[end - 1][1], tomlkit.items.Whitespace):
+            break
+        end -= 1
+    return start, position, end
+
+
+def _with_publishing_table(
+    entry: tomlkit.items.Table, followed: bool
+) -> tomlkit.items.Table:
+    """Return a copy of a ``[[package]]`` with ``publish`` as a publishing table.
+
+    The comments right above ``publish`` describe it, so they move into the new
+    table, above ``mode``. The blank lines that ended the package table move to
+    the end of the new table, so the next ``[[package]]`` keeps its distance.
+
+    :param entry: A package table that sets ``publish``.
+    :param followed: Whether another ``[[package]]`` comes after this one. Its
+        new table then ends with a blank line, even when the package table had
+        none, as when the migration from specification 1 built it.
+    :returns: A new table with the same keys, in the same order, and
+        ``publishing`` in place of ``publish``.
+    """
+    body = list(entry.value.body)
+    start, position, end = _publish_span(body)
+    publish = bool(body[position][1])
+    rewritten = tomlkit.table()
+    for index, (key, item) in enumerate(body):
+        if start <= index <= position or index >= end:
+            continue
+        if key is not None:
+            rewritten.add(key, item)
+        elif isinstance(item, tomlkit.items.Comment | tomlkit.items.Whitespace):
+            rewritten.add(item)
+    publishing = tomlkit.table()
+    for _, comment in body[start:position]:
+        if isinstance(comment, tomlkit.items.Comment):
+            publishing.add(comment)
+    publishing["mode"] = t.PUBLISH_LOCAL if publish else t.PUBLISH_NONE
+    trailing = [
+        item for _, item in body[end:] if isinstance(item, tomlkit.items.Whitespace)
+    ]
+    if followed and not trailing:
+        trailing = [tomlkit.nl()]
+    for whitespace in trailing:
+        publishing.add(whitespace)
+    rewritten["publishing"] = publishing
+    return rewritten
+
+
 def migrate_publishing(document: tomlkit.TOMLDocument) -> list[str]:
     """Rewrite each ``publish`` key of a ``[[package]]`` as a publishing table.
 
@@ -265,15 +334,14 @@ def migrate_publishing(document: tomlkit.TOMLDocument) -> list[str]:
     :returns: One note per package rewritten, empty when none sets ``publish``.
     """
     notes: list[str] = []
-    for entry in document.get("package", None) or []:
+    packages = document.get("package", None) or []
+    for index, entry in enumerate(packages):
         if "publish" not in entry:
             continue
         name = str(entry.get("name", ""))
         publish = bool(entry["publish"])
-        del entry["publish"]
-        table = tomlkit.table()
-        table["mode"] = t.PUBLISH_LOCAL if publish else t.PUBLISH_NONE
-        entry["publishing"] = table
+        followed = index < len(packages) - 1
+        packages[index] = _with_publishing_table(entry, followed)
         if publish:
             notes.append(f'Replaced publish = true of {name} with mode = "local"')
         else:

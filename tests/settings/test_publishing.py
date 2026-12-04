@@ -123,6 +123,14 @@ def test_packages_summary_shows_mode_and_index(table_project):
     assert rows["acme.theme"]["mode"] == "trusted"
 
 
+def test_packages_summary_has_no_publish_key(table_project):
+    """``publish`` read false for a trusted package, which contradicted its mode."""
+    settings = settings_utils.get_settings()
+    rows = dump_utils.packages_summary(settings)
+    assert rows, "population guard"
+    assert all("publish" not in row for row in rows)
+
+
 def test_migrate_rewrites_publish_false_as_none_with_a_trusted_note(plain_project):
     target = plain_project / "repository.toml"
     target.write_text(
@@ -140,6 +148,42 @@ def test_migrate_rewrites_publish_true_as_local(plain_project):
     data = tomlkit.parse(text).unwrap()
     assert all(entry["publishing"] == {"mode": "local"} for entry in data["package"])
     assert len(notes) == len(data["package"])
+
+
+@pytest.fixture
+def commented_project(test_resources_dir, tmp_path, monkeypatch, bust_path_cache):
+    return _project(test_resources_dir, tmp_path, monkeypatch, "commented.toml")
+
+
+def test_migrate_moves_the_comment_above_publish_into_the_table(commented_project):
+    text, _ = migrate_utils.migrate_file(commented_project / "repository.toml")
+    lines = text.splitlines()
+    header = lines.index("[package.publishing]")
+    assert lines[header + 1] == "# Use trusted publishing for this package"
+    assert lines[header + 2] == 'mode = "none"'
+    assert text.count("# Use trusted publishing for this package") == 1
+
+
+def test_migrate_keeps_a_blank_line_before_each_package(commented_project):
+    text, _ = migrate_utils.migrate_file(commented_project / "repository.toml")
+    lines = text.splitlines()
+    headers = [index for index, line in enumerate(lines) if line == "[[package]]"]
+    assert len(headers) == 4, "population guard"
+    assert all(lines[index - 1] == "" for index in headers)
+
+
+def test_migrate_keeps_the_other_keys_of_a_package(commented_project):
+    text, _ = migrate_utils.migrate_file(commented_project / "repository.toml")
+    data = tomlkit.parse(text).unwrap()
+    core = data["package"][0]
+    assert core["towncrier"] == {"settings": "backend/pyproject.toml"}
+    assert core["publishing"] == {"mode": "none"}
+    assert [entry["name"] for entry in data["package"]] == [
+        "acme.core",
+        "acme.theme",
+        "@acme/volto-core",
+        "@acme/volto-theme",
+    ]
 
 
 @pytest.mark.parametrize(
