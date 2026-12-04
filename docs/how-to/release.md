@@ -141,20 +141,17 @@ Then restart the release from the `git` step, with the version of the release th
 uvx repoplone@{{ repoplone_version }} release --start-step git 1.2.0
 ```
 
-```{warning}
-Do not restart from `repository` or `release_python`.
-These steps cannot run twice for the same version.
-A restart from `repository` keeps the old version in the compose files.
-A restart from `release_python` fails on each package that is not on PyPI yet.
-```
+A restart from `release_python` skips the packages on PyPI and uploads the others.
+It does not set the version of a package, or build its changelog, when the package already has the new version.
 
 (how-to-release-restart-push)=
 
 ### When the push failed
 
-The `git` step does not fail when `origin` rejects the push.
-It prints `Error lines received while pushing`, finishes the release, and exits with code 0.
-The release commit and its tag then exist only in your clone.
+When `origin` rejects the push, the `git` step fails.
+repoplone prints `Release failed: Push to origin failed`, with the reason from git, and exits with code 1.
+The release commit and its tag exist only in your clone.
+The `gh_release` step does not run.
 
 Push the branch and the tag yourself.
 
@@ -167,8 +164,10 @@ git push origin 1.2.0
 
 ### When the GitHub release failed
 
-The `gh_release` step does not fail either.
-It prints `Release 1.2.0 failed to be created`, with the status and the message from GitHub, and exits with code 0.
+When GitHub refuses the release, the `gh_release` step fails.
+repoplone prints `Release failed: Release 1.2.0 failed to be created`, with the status and the message from GitHub, and exits with code 1.
+The tag is already on `origin`.
+The release itself is complete.
 
 Create the GitHub release yourself, with the new entry of the repository changelog as its notes.
 

@@ -287,18 +287,11 @@ uvx repoplone@{{ repoplone_version }} changelog preview
 
 - Add a content type for events. (#1)
 
-
-
-
 ### volto-my-site
 
 #### Features
 
 - Show events on the home page. (#2)
-
-
-
-
 ==================================================
 ```
 
@@ -310,7 +303,7 @@ Notice that the entry gathers both packages, each under its own name.
 
 Run the release with `--dry-run`, and answer `y` to each question.
 
-<!-- check: stdin y y y y -->
+<!-- check: stdin y y y -->
 ```shell
 uvx repoplone@{{ repoplone_version }} release --dry-run minor
 ```
@@ -318,9 +311,6 @@ uvx repoplone@{{ repoplone_version }} release --dry-run minor
 ```console
 Release my-site
 
-Warnings:
-- GITHUB_TOKEN is not present or does not have correct permissions. GitHub release will be skipped. Set the environment variable or authenticate with the `gh` CLI.
-   Do you want to continue the release? [y/n] (y):
 01/07 Display Changelog
    ==================================================
    ## 1.1.0 (2026-12-04)
@@ -331,18 +321,11 @@ Warnings:
 
    - Add a content type for events. (#1)
 
-
-
-
    ### volto-my-site
 
    #### Features
 
    - Show events on the home page. (#2)
-
-
-
-
    ==================================================
    Continue? [y/n] (y):
 02/07 Next version

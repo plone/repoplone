@@ -175,10 +175,6 @@ uvx repoplone@{{ repoplone_version }} changelog preview
 #### Features
 
 - Say hello to Plone. (#1)
-
-
-
-
 ==================================================
 ```
 
@@ -203,25 +199,21 @@ A new feature calls for a minor release.
 
 Run the release with `--dry-run`.
 
-<!-- check: stdin y y y y -->
+<!-- check: stdin y y y -->
 ```shell
 uvx repoplone@{{ repoplone_version }} release --dry-run minor
 ```
 
-repoplone first warns that it has no GitHub token.
 The release has no GitHub step.
-Answer `y`.
+repoplone does not check for a GitHub token in that case.
 
-It then runs each step.
+It runs each step.
 It asks you to confirm the changelog entry, the version, and the summary at the end.
 Answer `y` to each question.
 
 ```console
 Release hello-plone
 
-Warnings:
-- GITHUB_TOKEN is not present or does not have correct permissions. GitHub release will be skipped. Set the environment variable or authenticate with the `gh` CLI.
-   Do you want to continue the release? [y/n] (y):
 01/06 Display Changelog
    ==================================================
    ## 1.1.0 (2026-12-04)
@@ -231,10 +223,6 @@ Warnings:
    #### Features
 
    - Say hello to Plone. (#1)
-
-
-
-
    ==================================================
    Continue? [y/n] (y):
 02/06 Next version
@@ -270,7 +258,7 @@ The dry run changed no file.
 
 Run the same command without `--dry-run`, and answer `y` to each question.
 
-<!-- check: stdin y y y y -->
+<!-- check: stdin y y y -->
 ```shell
 uvx repoplone@{{ repoplone_version }} release minor
 ```
@@ -281,9 +269,6 @@ The `Old:` and `New:` lines come from hatch, which sets the version of the packa
 ```console
 Release hello-plone
 
-Warnings:
-- GITHUB_TOKEN is not present or does not have correct permissions. GitHub release will be skipped. Set the environment variable or authenticate with the `gh` CLI.
-   Do you want to continue the release? [y/n] (y):
 01/06 Display Changelog
    ==================================================
    ## 1.1.0 (2026-12-04)
@@ -293,10 +278,6 @@ Warnings:
    #### Features
 
    - Say hello to Plone. (#1)
-
-
-
-
    ==================================================
    Continue? [y/n] (y):
 02/06 Next version

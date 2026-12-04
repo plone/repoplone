@@ -85,8 +85,10 @@ Starting over from the first step would build an empty changelog.
 
 The state of a release lives in the files of the repository.
 repoplone keeps no record of the steps that ran.
-A restarted release reads the old version from the version file, which already holds the new one.
-That is why the steps that write files cannot run twice for the same version.
+A restarted release takes the old version from the latest version tag, because the version file may already hold the new one.
+The steps that write files still take care of a second run.
+A restart from `release_python` sets nothing again for a package that already has the new version.
+A restart from `repository` does not write a changelog entry that is already there.
 
 Two facts make recovery possible anyway.
 Until the `git` step, a release commits nothing.

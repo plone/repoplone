@@ -5,6 +5,7 @@ from repoplone.release import _types as t
 from repoplone.release.steps import canonical_step_id
 from repoplone.release.steps.version import resolve_skipped_version
 from repoplone.utils import display as dutils
+from repoplone.utils import release as release_utils
 
 
 NO_VERSION: str = "next"
@@ -85,12 +86,17 @@ class ReleasePipeline:
 
         # Repository settings
         self.settings = settings
-        # Version information
-        original_version = settings.version
-        version_format = settings.version_format
         # Restart support: skip every step before ``start_step``
         self.start_index = resolve_start(self.steps, start_step)
         skipped_ids = {step.id for step in self.steps[: self.start_index]}
+        # Version information. Once the version step is skipped, the version
+        # file may already hold the new version, so the old one comes from git.
+        version_format = settings.version_format
+        original_version = settings.version
+        if "version" in skipped_ids:
+            original_version = release_utils.version_before_release(
+                settings, desired_version
+            )
         desired_version = process_desired_version(
             settings, desired_version, skipped_ids
         )
@@ -101,6 +107,7 @@ class ReleasePipeline:
             original_version=original_version,
             next_version=desired_version,
             steps_total=len(self.steps),
+            resumed_step=self.steps[self.start_index].id if start_step else "",
         )
 
     def __call__(self) -> bool:

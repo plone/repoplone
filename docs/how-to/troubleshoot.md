@@ -171,49 +171,45 @@ Follow {ref}`how-to-release-restart`.
 
 (how-to-troubleshoot-restart)=
 
-### A restart fails on the version or the changelog
+### A restart fails on the changelog
 
 <!-- check: exit 1 -->
-<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; package_repo restart true; export UV_PUBLISH_TOKEN=pypi-fake UV_PUBLISH_URL=http://127.0.0.1:9/legacy/; yes | repoplone release minor > /dev/null 2>&1; yes | repoplone release --start-step release_python 1.1.0 -->
-```text
-ValueError: Version `1.1.0` is not higher than the original version `1.1.0`
-```
-
-<!-- check: exit 1 -->
-<!-- check: run printf '__version__ = "1.0.0"\n' > src/hello_plone/__init__.py; yes | repoplone release --start-step release_python 1.1.0 -->
+<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; package_repo restart true; export UV_PUBLISH_TOKEN=pypi-fake UV_PUBLISH_URL=http://127.0.0.1:9/legacy/; yes | repoplone release minor > /dev/null 2>&1; printf '__version__ = "1.0.0"\n' > src/hello_plone/__init__.py; yes | repoplone release --start-step release_python 1.1.0 -->
 ```text
 ValueError: It seems you've already produced newsfiles for this version?
 ```
 
-The release was restarted with `--start-step release_python`.
-That step already set the version and built the changelog before it failed.
+The release was restarted with `--start-step release_python`, and the package does not declare the new version.
+The restart sets the version and builds the changelog, but the changelog already has the entry of the release.
 
-Do not restart from a package step.
-Follow {ref}`how-to-release-restart-published` instead.
+A restart from `release_python` resumes a package that already declares the new version.
+It builds and uploads that package without setting the version or building the changelog again.
+Here the package declares the old version.
+The restart then runs its changelog step again.
+Set the version of the package to the new one, then restart from `release_python`.
+The restart then uploads the package without building the changelog again.
 
 (how-to-troubleshoot-skipped-upload)=
 
-### A package is released, but not on PyPI
+### A release stops because uv skipped a file
 
+<!-- check: exit 1 -->
 <!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; package_repo dotted true; python3 -c "import pathlib; p = pathlib.Path('pyproject.toml'); p.write_text(p.read_text().replace('name = \"hello-plone\"', 'name = \"hello.plone\"') + '\\n[tool.hatch.build]\\nstrict-naming = false\\n'); r = pathlib.Path('repository.toml'); r.write_text(r.read_text().replace('name = \"hello-plone\"\\npath', 'name = \"hello.plone\"\\npath'))"; git commit -q -am 'Dotted name'; yes | UV_PUBLISH_TOKEN=pypi-fake UV_PUBLISH_URL=http://127.0.0.1:9/legacy/ repoplone release minor -->
 ```text
-   - Released hello.plone: 1.1.0
+Release failed: UV publish skipped 2 file(s), so they did not reach the registry: `hello.plone-1.1.0-py3-none-any.whl` has a non-normalized filename (expected `hello_plone-1.1.0-py3-none-any.whl`),
+skipping; `hello.plone-1.1.0.tar.gz` has a non-normalized filename (expected `hello_plone-1.1.0.tar.gz`), skipping
 ```
 
-The release completed with exit code 0, but uv skipped the upload.
-uv skips a file whose name is not normalized, such as `hello.plone-1.1.0-py3-none-any.whl`, and still exits with code 0.
+uv skips the files whose name is not normalized, such as `hello.plone-1.1.0-py3-none-any.whl`.
+It still exits with code 0.
+repoplone reads its output to find the skipped file.
 A package with a dot in its name builds such files when its `pyproject.toml` sets `strict-naming = false` under `[tool.hatch.build]`.
-repoplone does not show the warning of uv.
 
-Run uv in the package folder to see it.
+The release stops at the `release_python` step with exit code 1.
+It stops before the `git` step.
+Nothing is committed or tagged.
 
-<!-- check: run UV_PUBLISH_TOKEN=pypi-fake UV_PUBLISH_URL=http://127.0.0.1:9/legacy/ uv publish dist/* -->
-```text
-warning: `hello.plone-1.1.0-py3-none-any.whl` has a non-normalized filename (expected `hello_plone-1.1.0-py3-none-any.whl`), skipping
-```
-
-Set `strict-naming = true`, or remove the line, then build and upload the package by hand.
-The release itself is complete.
+Set `strict-naming = true`, or remove the line, then build the package again.
 
 <!-- check: run python3 -c "import pathlib; p = pathlib.Path('pyproject.toml'); p.write_text(p.read_text().replace('strict-naming = false', 'strict-naming = true'))"; rm -rf dist; uv build -q; ls dist -->
 ```text
@@ -221,16 +217,26 @@ hello_plone-1.1.0-py3-none-any.whl
 hello_plone-1.1.0.tar.gz
 ```
 
-(how-to-troubleshoot-push)=
+Then restart the release from `release_python`.
+The restart uploads the rebuilt files, and the release goes on from there.
 
-### The release succeeded, but the remote has no tag
-
-<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; package_repo push; printf '#!/bin/sh\nexit 1\n' > ../push.git/hooks/pre-receive; chmod +x ../push.git/hooks/pre-receive; yes | repoplone release minor -->
-```text
-Error lines received while pushing: error: failed to push some refs
+<!-- check: skip -->
+```shell
+uvx repoplone@{{ repoplone_version }} release --start-step release_python 1.1.0
 ```
 
-The remote rejected the push, and the release went on with exit code 0.
+(how-to-troubleshoot-push)=
+
+### The release stops when the remote has no tag
+
+<!-- check: exit 1 -->
+<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; package_repo push; printf '#!/bin/sh\nexit 1\n' > ../push.git/hooks/pre-receive; chmod +x ../push.git/hooks/pre-receive; yes | repoplone release minor -->
+```text
+Release failed: Push to origin failed
+```
+
+The remote rejected the push.
+The `git` step failed, and the release stopped with exit code 1.
 The release commit and its tag exist only in your clone.
 
 Push them yourself, as {ref}`how-to-release-restart-push` shows.
@@ -240,10 +246,12 @@ Push them yourself, as {ref}`how-to-release-restart-push` shows.
 ### No GitHub release
 
 ```text
-Release 1.1.0 failed to be created (<status> <message>)
+Release failed: Release 1.1.0 failed to be created (<status> <message>)
 ```
 
-GitHub refused the release, and the release went on with exit code 0.
+GitHub refused the release.
+The `gh_release` step failed, and the release exited with code 1.
+The tag is already on `origin`.
 
 Create the GitHub release yourself, as {ref}`how-to-release-restart-github` shows.
 

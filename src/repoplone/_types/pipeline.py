@@ -15,6 +15,8 @@ class PipelineState:
     next_version: str = ""
     steps_current: int = 0
     steps_total: int = 0
+    #: Id of the step the run restarts from with ``--start-step``, or empty.
+    resumed_step: str = ""
 
 
 class PipelineReleaseStepFunction(Protocol):

@@ -49,8 +49,8 @@ These checks run before the first step, in a dry run too.
 | npm authentication: `npm whoami` succeeds | a Node package has `publish = true` | error, exit code 1 |
 | The repository changelog exists and has the line `<!-- towncrier release notes start -->` | repoplone writes the repository changelog itself, not a package at the root | error, exit code 1 |
 | No tracked file has uncommitted changes | always | error, exit code 1; a warning in a dry run or with `--start-step` |
-| The `origin` remote points to GitHub | always | warning |
-| `GITHUB_TOKEN` is set and can read the repository's releases | always | warning |
+| The `origin` remote points to GitHub | the `gh_release` step runs | warning |
+| `GITHUB_TOKEN` is set and can read the repository's releases | the `gh_release` step runs | warning |
 
 After a warning, repoplone asks `Do you want to continue the release?`.
 Answering no exits with code 0.
@@ -81,6 +81,7 @@ Check that the warning lists only files the release wrote.
 : Writes the changelog entry to the repository changelog, after the line `<!-- towncrier release notes start -->`.
   Deletes the repository's news fragments when `[repository.towncrier]` exists.
   Writes the new version to the `version` file.
+  A rerun does not write the entry again when the changelog already has it for the new version.
   In each `compose` file, replaces the old version with the new one in image tags.
   It only changes `image:` lines that contain `container_images_prefix`, or every `image:` line when the prefix is empty.
   A tag can be the plain version, such as `app-backend:1.0.0`, or a variable default, such as `app-backend:${VERSION:-1.0.0}`.
@@ -92,7 +93,9 @@ Check that the warning lists only files the release wrote.
   builds its changelog with towncrier and deletes its news fragments,
   and copies that changelog to each component whose `changelog_package` names the package.
   With `publish = true`, it then empties `dist/`, runs `uv build`, and runs `uv publish`.
+  It fails when uv skips a file, and prints the warning of uv.
   It skips a package whose version is already on PyPI.
+  On a restart from this step, a package that already has the new version is not set and its changelog is not built again.
 
 `release_node`
 : For each enabled Node package, converts the version to semantic versioning syntax, such as `1.0.0-alpha.1`.
@@ -105,11 +108,12 @@ Check that the warning lists only files the release wrote.
 : Runs `git commit -am "Release <version>"`.
   Creates the annotated tag `<version>`, without a `v` prefix.
   Pushes the branch, then the tag, to `origin`.
-  A rejected push does not fail the step.
+  A push that `origin` rejects fails the step, with `Release failed: Push to origin failed`.
 
 `gh_release`
 : Creates a GitHub release for the tag, with the repository changelog entry as its body.
   Without a token, or when `origin` is not on GitHub, it prints a message and goes on.
+  When GitHub refuses the release, the step fails.
   The token comes from `GITHUB_TOKEN`, or from `gh auth token` after a confirmation in an interactive terminal.
 
 `bye`
@@ -151,24 +155,25 @@ A version equal to the content of the `version` file is used as it is.
 This is the case once `repository` has run.
 Any other version must be higher than the content of the `version` file, and must not exist as a tag.
 
-A restart takes the old version from the `version` file.
+A restart takes the old version from the latest version tag reachable from HEAD.
+The tag of the new version is skipped.
+A release that was tagged already does not count as its own predecessor.
+Without such a tag, the restart takes the old version from the `version` file.
 Once `repository` has run, that file holds the new version.
-These consequences follow:
+The tag is what counts then.
+The compose files then get the right replacement, and `bye` prints the right old version.
 
-- A restart from `repository` replaces the new version with itself in the compose files, and leaves the old tags in place.
-  `bye` prints the new version as the old one.
-- A restart from `release_python` fails on each package that is not on PyPI yet.
-  hatch refuses to set a version that is not higher than the current one.
-  With the version restored, towncrier refuses to build the changelog a second time.
+A restart from `repository` writes the changelog entry only when the changelog has no entry for the new version.
+
+A restart from `release_python` resumes each package that already has the new version.
+It does not set the version or build the changelog of that package again.
+It builds the package and uploads it.
 
 The package steps skip each package already published at that version.
 A registry that cannot be reached counts as not published.
 
-`git` does not fail when `origin` rejects the push.
-It prints the lines git received, and the release goes on.
-`gh_release` does not fail when GitHub refuses the release.
-It prints `Release <version> failed to be created`, with the status and the message.
-Both cases end with exit code 0.
+`git` fails when `origin` rejects the push, and `gh_release` fails when GitHub refuses the release.
+Both end with `Release failed:` and exit code 1.
 
 {ref}`how-to-release-restart` gives the recovery for each case.
 
