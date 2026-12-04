@@ -66,7 +66,13 @@ def _print_warnings(messages: list[str]) -> None:
     body = Text("\n").join(Text(f"- {message}") for message in messages)
     console = Console(stderr=True)
     console.print(
-        Panel(body, title="Warnings", title_align="left", border_style="yellow")
+        Panel(
+            body,
+            title="Warnings",
+            title_align="left",
+            border_style="yellow",
+            expand=False,
+        )
     )
 
 

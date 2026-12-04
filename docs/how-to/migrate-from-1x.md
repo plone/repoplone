@@ -28,12 +28,17 @@ A `repository.toml` without a `spec_version` key follows specification 1.
 repoplone 2 reads it as repoplone 1 did, with the same release steps, the same changelog headings, and the same version labels.
 
 repoplone warns about settings that specification 2 drops: `repository.managed_by_uv`, `backend.path`, `frontend.path`, and a `repository.compose` written as a string.
-Each command prints the warnings on the error output.
+Each command lists them in a `Warnings` box on the error output, after its own output.
 
 <!-- check: start -->
 <!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo warnings fake-project; repoplone versions current > /dev/null -->
 ```text
-UserWarning: Setting repository.managed_by_uv is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file.
+╭─ Warnings ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ - Setting repository.managed_by_uv is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file.    │
+│ - Setting backend.path is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file.                │
+│ - Setting frontend.path is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file.               │
+│ - Setting repository.compose as `str` is deprecated and not supported in spec 2. Run `repoplone settings migrate` to convert this file. │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 ```
 <!-- check: stop -->
 

@@ -49,14 +49,17 @@ It reports two kinds of problems:
 - An unknown key, with the closest known key when there is one.
 - A key that does not apply to the type of the table, such as `plone_versions` on a `node-volto` package.
 
-Each command prints one warning per problem on the error output, then goes on.
+Each command lists one warning per problem in a `Warnings` box on the error output, after its own output.
+The command goes on.
 The file still loads.
 An unknown key has no effect.
 
 <!-- check: start -->
-<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo unknown-key fake-multi-package; python3 -c "import pathlib; p = pathlib.Path('repository.toml'); p.write_text(p.read_text().replace('publish = ', 'publsh = ', 1))"; repoplone settings dump > /dev/null -->
+<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo unknown-key fake-multi-package; repoplone settings migrate > /dev/null 2>&1; python3 -c "import pathlib; p = pathlib.Path('repository.toml'); p.write_text(p.read_text().replace('towncrier.settings', 'towncrer.settings', 1))"; repoplone settings dump > /dev/null -->
 ```text
-UserWarning: [[package]] #1 (acme.core): unknown key 'publsh'. Did you mean 'publish'?
+╭─ Warnings ──────────────────────────────────────────────────────────────────────╮
+│ - [[package]] #1 (acme.core): unknown key 'towncrer'. Did you mean 'towncrier'? │
+╰─────────────────────────────────────────────────────────────────────────────────╯
 ```
 
 `repoplone settings sanity-check` reports the same problems as failures, and exits with code 1.
@@ -66,7 +69,7 @@ Run it in CI to catch a mistyped key.
 <!-- check: run repoplone settings sanity-check -->
 ```text
 Settings sanity check failed:
-  - [[package]] #1 (acme.core): unknown key 'publsh'. Did you mean 'publish'?
+  - [[package]] #1 (acme.core): unknown key 'towncrer'. Did you mean 'towncrier'?
 ```
 <!-- check: stop -->
 
