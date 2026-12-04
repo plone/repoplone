@@ -60,7 +60,8 @@ These commands read from the network, with a timeout of 5 seconds per request.
 
 | Endpoint | Read by |
 |---|---|
-| `https://pypi.org/pypi/<package>/json` | `deps check`, `deps upgrade`, `release` |
+| `https://dist.plone.org/release/` | `deps check`, `deps upgrade` for the latest Plone release |
+| `https://pypi.org/pypi/<package>/json` | `deps check`, `deps upgrade`, `release`; for Plone, the fallback when `dist.plone.org` cannot be read |
 | `https://registry.npmjs.org/<package>` | `deps check`, `deps upgrade`, `release` |
 | `https://dist.plone.org/release/<version>/constraints.txt` | `deps upgrade` and `deps constraints` for Plone |
 | `https://raw.githubusercontent.com/<org>/<repository>/refs/tags/<version>/backend/pyproject.toml` | `deps upgrade` and `deps constraints` for kitconcept and PortalBrasil distributions |

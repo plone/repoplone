@@ -28,6 +28,8 @@ uvx repoplone@{{ repoplone_version }} deps info
 ```
 
 Compare the version each component pins with the latest release on PyPI or npm.
+For Plone, the latest release comes from `dist.plone.org`, which also lists releases that do not publish a new `Products.CMFPlone`.
+PyPI is the fallback when `dist.plone.org` cannot be read.
 
 ```shell
 uvx repoplone@{{ repoplone_version }} deps check

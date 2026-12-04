@@ -192,8 +192,19 @@ def test_deps_stamp_volto_version(
 
 
 def test_deps_timeout(
-    bust_path_cache, bust_package_versions_cache, requests_timeout, test_public_project
+    bust_path_cache,
+    bust_package_versions_cache,
+    requests_timeout,
+    test_public_project,
+    monkeypatch,
 ):
+    from repoplone.utils.dependencies import versions
+
+    def unreachable():
+        raise exceptions.RepoPloneExternalException("dist.plone.org unreachable")
+
+    # Both sources are down: dist.plone.org and, as the fallback, PyPI.
+    monkeypatch.setattr(versions, "plone_release_versions", unreachable)
     result = runner.invoke(app, ["deps", "check"])
     assert result.exit_code == 1
     exception = result.exception

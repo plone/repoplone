@@ -254,6 +254,7 @@ def test_parse_constraints_skips_comments_and_blanks():
 def test_get_package_constraints_version_not_available(monkeypatch):
     """An unknown version raises before any constraint is resolved."""
     monkeypatch.setattr(const_utils, "pypi_package_versions", lambda name: ["6.0.0"])
+    monkeypatch.setattr(const_utils, "plone_release_versions", lambda: ["6.0.0"])
     with pytest.raises(RuntimeError) as exc:
         const_utils.get_package_constraints("Products.CMFPlone", "9.9.9", {})
     assert "9.9.9 not available" in str(exc)
