@@ -4,6 +4,7 @@ from dynaconf.base import LazySettings
 from pathlib import Path
 from repoplone import _types as t
 from repoplone import utils
+from repoplone.exceptions import RepoPloneException
 from repoplone.release.config import build_release_steps
 from repoplone.utils import _components as components_utils
 from repoplone.utils import _git as git_utils
@@ -14,6 +15,11 @@ from typing import Any
 import dataclasses
 import warnings
 
+
+#: Files a ``[repository]`` table falls back to when it leaves them out. The
+#: table replaces the shipped defaults as a whole, so these are repeated here.
+DEFAULT_CHANGELOG = "CHANGELOG.md"
+DEFAULT_VERSION = "version.txt"
 
 DEPRECATIONS: dict[str, dict] = {
     "repository.managed_by_uv": {
@@ -72,10 +78,7 @@ def _get_compose_path(root_path: Path, raw_settings: LazySettings) -> list[Path]
 
 def _get_raw_settings(cwd_path: Path) -> tuple[LazySettings, int]:
     raw_settings = parse_config(cwd_path)
-    try:
-        _ = raw_settings.repository.name
-    except AttributeError:
-        raise RuntimeError() from None
+    spec.check_repository_name(raw_settings)
     spec_version = spec.resolve_spec_version(raw_settings)
     if spec_version == 1:
         # Spec 2 carries no legacy keys: there they are errors, raised while
@@ -222,6 +225,22 @@ def _family_primary(
     return builder(root_path, raw_settings)
 
 
+def _read_version(version_path: Path, relative: str) -> str:
+    """Return the repository version, read from its version file.
+
+    :param version_path: Absolute path of the version file.
+    :param relative: The file as written in ``repository.toml``, for the message.
+    :returns: The version, without surrounding whitespace.
+    :raises RepoPloneException: If the file does not exist.
+    """
+    if not version_path.is_file():
+        raise RepoPloneException(
+            f"The version file {relative!r} does not exist. Create it, or set "
+            "version in [repository] to the file that holds the version."
+        )
+    return version_path.read_text().strip()
+
+
 def _get_settings(cwd_path: Path) -> t.RepositorySettings:
     """Given a path to a repository root or repository.toml
 
@@ -231,9 +250,10 @@ def _get_settings(cwd_path: Path) -> t.RepositorySettings:
     root_path: Path = repository.__root__
     name: str = repository.name
     container_images_prefix: str = repository.get("container_images_prefix", "") or ""
-    root_changelog: Path = root_path / repository.changelog
-    version_path: Path = root_path / repository.version
-    version: str = version_path.read_text().strip()
+    root_changelog: Path = root_path / repository.get("changelog", DEFAULT_CHANGELOG)
+    version_file: str = repository.get("version", DEFAULT_VERSION)
+    version_path: Path = root_path / version_file
+    version: str = _read_version(version_path, version_file)
     version_format: str = repository.get("version_format", "semver")
     compose_path: list[Path] = _get_compose_path(root_path, raw_settings)
     repository_towncrier: dict | None = repository.get("towncrier", None)

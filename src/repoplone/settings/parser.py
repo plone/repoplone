@@ -1,9 +1,21 @@
 from dynaconf import Dynaconf
 from dynaconf.base import LazySettings
 from pathlib import Path
+from repoplone.exceptions import RepoPloneException
+from tomlkit.exceptions import TOMLKitError
+
+import tomlkit
 
 
 SETTINGS_FILE = "repository.toml"
+
+
+class RepositoryNotFound(RuntimeError):
+    """Raised when no ``repository.toml`` is at or above the working directory.
+
+    The command line reports it as a missing file, not as an error: a folder
+    without the file is not a repository, and the commands say so.
+    """
 
 
 def _default_toml_path() -> Path:
@@ -30,16 +42,32 @@ def find_settings_file(cwd_path: Path) -> Path | None:
     return None
 
 
+def _check_toml_syntax(settings_path: Path) -> None:
+    """Report a file that is not TOML before dynaconf reads it.
+
+    Dynaconf reads the file lazily and prints its own traceback for a syntax
+    error. Parsing it here gives the error a message that names the file.
+
+    :param settings_path: Path of the settings file.
+    :raises RepoPloneException: If the file is not valid TOML.
+    """
+    try:
+        tomlkit.parse(settings_path.read_text())
+    except TOMLKitError as exc:
+        raise RepoPloneException(f"{SETTINGS_FILE} is not valid TOML: {exc}") from exc
+
+
 def parse_config(cwd_path: Path) -> LazySettings:
     """Parse repo settings.
 
     :param cwd_path: Directory the command runs in.
     :returns: The parsed settings.
-    :raises RuntimeError: If no ``repository.toml`` is found.
+    :raises RepositoryNotFound: If no ``repository.toml`` is found.
     """
     settings_path = find_settings_file(cwd_path)
     if settings_path is None:
-        raise RuntimeError(f"No {SETTINGS_FILE} found at or above {cwd_path}")
+        raise RepositoryNotFound(f"No {SETTINGS_FILE} found at or above {cwd_path}")
+    _check_toml_syntax(settings_path)
     settings = Dynaconf(
         root_path=settings_path.parent,
         preload=[_default_toml_path()],

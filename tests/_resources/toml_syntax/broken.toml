@@ -1,0 +1,5 @@
+# A table header that is never closed: the file is not TOML at all.
+spec_version = "2"
+
+[repository
+name = "acme-site"

@@ -25,6 +25,8 @@ The first file found wins.
 Every relative path in the file is relative to the folder that holds it.
 
 Without a file, every command prints `Did not find a repository.toml file.` and exits with code 0.
+A file that is present but cannot be loaded prints `Error: <reason>` and exits with code 1.
+`repoplone <command> --help` works without a file.
 
 (reference-settings-file-example)=
 
@@ -84,8 +86,8 @@ repoplone refuses them and points to `repoplone settings migrate`.
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `name` | string | yes | | The name of the repository. It names the release in changelogs and in the GitHub release. |
-| `changelog` | path | yes | | The repository changelog, usually `CHANGELOG.md`. |
-| `version` | path | yes | | The file that holds the repository version, usually `version.txt`. |
+| `changelog` | path | no | `CHANGELOG.md` | The repository changelog. |
+| `version` | path | no | `version.txt` | The file that holds the repository version. |
 | `version_format` | string | no | `"semver"` | `"semver"` or `"calver"`. See {doc}`/explanation/versioning`. |
 | `container_images_prefix` | string | no | `""` | The prefix of the container image names. A component's image is `<prefix>-<component name>`. |
 | `compose` | list of paths | no | `[]` | Compose files. A release replaces the old version with the new one in the tags of the images that match `container_images_prefix`. |
@@ -93,8 +95,8 @@ repoplone refuses them and points to `repoplone settings migrate`.
 | `[repository.towncrier]` | table | no | | News fragments for the repository as a whole. See {ref}`reference-settings-file-towncrier`. |
 | `[repository.release]` | table | no | | The release pipeline. See {ref}`reference-settings-file-release`. |
 
-Write `changelog` and `version` even when you use the usual file names.
 A `[repository]` table replaces the built-in defaults as a whole.
+`changelog` and `version` fall back to `CHANGELOG.md` and `version.txt` when the table leaves them out.
 
 `compose` must be a list.
 `managed_by_uv` is not part of specification 2: repoplone reads it from the backend's `pyproject.toml`.
@@ -141,6 +143,9 @@ An `enabled` key, or any other key, is an error.
 | `python_versions` | list of strings | no | from `pyproject.toml` | The supported Python versions. Python types only. |
 | `plone_versions` | list of strings | no | from `pyproject.toml` | The supported Plone versions. `python-plone` only. |
 | `towncrier` | table | no | | See {ref}`reference-settings-file-towncrier`. |
+
+Every package needs a `changelog`.
+A `[[package]]` has no default changelog, so repoplone reports the package by name when it is missing.
 
 Two packages must not share a name or a path.
 A family has at most one package with `primary = true`.
