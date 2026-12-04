@@ -28,6 +28,7 @@ dependencies = [
     "dynaconf>=3.3.5",
     "gitpython>=3.2.1",
     "hatch>=1.18.2",
+    "jsonschema>=4.26.0",
     "hatchling>=1.33.0",
     "mxdev[uv]>=5.4.1",
     "packaging>=26.4",

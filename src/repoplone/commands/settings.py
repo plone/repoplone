@@ -4,8 +4,11 @@ from repoplone.app import RepoPlone
 from repoplone.release.steps import BUILTIN_STEPS
 from repoplone.release.steps.local_step import _resolve_entrypoint
 from repoplone.settings import migrate as migrate_utils
+from repoplone.settings import schema_check
+from repoplone.settings.parser import SETTINGS_FILE
 from repoplone.utils import display as dutils
 from repoplone.utils import settings as utils
+from rich.markup import escape
 from typing import Annotated
 
 import json
@@ -64,6 +67,8 @@ def sanity_check(ctx: typer.Context):
     """
     settings: t.RepositorySettings = ctx.obj.settings
     failures: list[str] = []
+    if settings.spec_version == 2:
+        failures.extend(schema_check.problems(settings.root_path / SETTINGS_FILE))
     for step in settings.release_steps:
         function_id = _function_id_for(step)
         if function_id != "local_step":
@@ -81,7 +86,8 @@ def sanity_check(ctx: typer.Context):
     if failures:
         dutils.print("[bold red]Settings sanity check failed:[/bold red]")
         for failure in failures:
-            dutils.print(f"  - {failure}")
+            # Escaped: rich would read [[package]] in a message as markup.
+            dutils.print(f"  - {escape(failure)}")
         raise typer.Exit(code=1)
     dutils.print(
         f"[bold green]Settings OK[/bold green] — {len(settings.release_steps)} "

@@ -1,0 +1,1 @@
+A specification 1 `repository.toml` that sets `repository.managed_by_uv`, `backend.path`, `frontend.path` or a string `repository.compose` now prints a warning that points to `repoplone settings migrate`. Before, Python hid these deprecation warnings, so the file loaded without a word about the keys it no longer supports. @ericof
