@@ -24,13 +24,13 @@ In a repository without `[[component]]` tables, the apps are `backend` and `fron
 List the base package of each component.
 
 ```shell
-uvx repoplone deps info
+uvx repoplone@{{ repoplone_version }} deps info
 ```
 
 Compare the version each component pins with the latest release on PyPI or npm.
 
 ```shell
-uvx repoplone deps check
+uvx repoplone@{{ repoplone_version }} deps check
 ```
 
 The table has one row per component, with its base package, the version it uses, and the latest version.
@@ -43,13 +43,13 @@ A Python component that is not managed by uv shows `not managed by uv` instead o
 Upgrade a component to the latest release of its base package.
 
 ```shell
-uvx repoplone deps upgrade backend
+uvx repoplone@{{ repoplone_version }} deps upgrade backend
 ```
 
 Or to a version of your choice.
 
 ```shell
-uvx repoplone deps upgrade backend 6.1.4
+uvx repoplone@{{ repoplone_version }} deps upgrade backend 6.1.4
 ```
 
 For a Node component, give the version in semantic versioning syntax, such as `19.0.0-alpha.7`.
@@ -74,7 +74,7 @@ Plone publishes the versions of its own dependencies as constraints.
 To pull the constraints of the Plone version the backend already uses, without changing that version, run this command.
 
 ```shell
-uvx repoplone deps constraints backend
+uvx repoplone@{{ repoplone_version }} deps constraints backend
 ```
 
 It only works for a backend managed by uv, with its dependencies in `pyproject.toml`.
@@ -86,7 +86,7 @@ It only works for a backend managed by uv, with its dependencies in `pyproject.t
 To test the backend against a branch of its base package, give the branch name with a leading `@`.
 
 ```shell
-uvx repoplone deps upgrade backend @main
+uvx repoplone@{{ repoplone_version }} deps upgrade backend @main
 ```
 
 repoplone reads the constraints from the branch's `pyproject.toml` and pins the base package to the branch with a `[tool.uv.sources]` entry instead of a version.
@@ -99,7 +99,7 @@ The base package must declare its repository in its metadata for this to work.
 To refresh the lockfile of a component without changing any pin, run its install target through repoplone.
 
 ```shell
-uvx repoplone deps sync volto
+uvx repoplone@{{ repoplone_version }} deps sync volto
 ```
 
 Without a component name, `deps sync` installs every component in turn.

@@ -38,7 +38,7 @@ If the file has no `spec_version = "2"` line, follow {doc}`migrate-from-1x` firs
 Let repoplone write the components it derives today.
 
 ```shell
-uvx repoplone settings migrate --components
+uvx repoplone@{{ repoplone_version }} settings migrate --components
 ```
 
 The command adds a `backend` and a `frontend` component, and a `components` list to every package.
@@ -106,20 +106,20 @@ No app installs it, and no component reports it.
 List the base packages of each app.
 
 ```shell
-uvx repoplone deps info
+uvx repoplone@{{ repoplone_version }} deps info
 ```
 
 The table has one row per component: `Backend`, `Volto`, and `Aurora`, with their base packages.
 Compare the versions the apps pin with the latest releases.
 
 ```shell
-uvx repoplone deps check
+uvx repoplone@{{ repoplone_version }} deps check
 ```
 
 Check the folders that trigger each app in CI.
 
 ```shell
-uvx repoplone settings github-outputs
+uvx repoplone@{{ repoplone_version }} settings github-outputs
 ```
 
 The `paths-filter` block lists `packages/videos-core/**` under both `volto` and `aurora`.

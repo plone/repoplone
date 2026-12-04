@@ -15,6 +15,10 @@ This guide shows you how to feed a GitHub Actions workflow from `repository.toml
 One job reads the settings.
 The jobs after it build only the components that changed.
 
+```{versionadded} 2.0.0a2
+`repoplone settings github-outputs`.
+```
+
 (how-to-use-in-github-actions-config)=
 
 ## Read the settings in a first job
@@ -40,12 +44,14 @@ jobs:
 
       - name: Read repository settings
         id: settings
-        run: uvx repoplone@2.0.0a2 settings github-outputs >> "$GITHUB_OUTPUT"
+        run: uvx repoplone@{{ repoplone_version }} settings github-outputs >> "$GITHUB_OUTPUT"
 ```
 
 For a repository with a `backend`, a `volto`, and an `aurora` component, the command prints these lines after `components` and `packages`.
 Those two are JSON lists, one entry per component and per package, described in {doc}`/reference/github-outputs`.
 
+<!-- check: start -->
+<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo outputs fake-components; repoplone settings github-outputs -->
 ```text
 image-name-prefix=ghcr.io/organization/fake-components
 backend-version=6.2.3
@@ -66,6 +72,7 @@ aurora:
   - 'packages/videos-core/**'
 REPOPLONE_PATHS_FILTER
 ```
+<!-- check: stop -->
 
 A repository without `[[component]]` tables gets the same outputs for its implicit `backend` and `frontend` components.
 
@@ -142,6 +149,79 @@ The image is then built against the Plone or Volto version the repository pins.
           PLONE_VERSION: ${{ needs.config.outputs.backend-version }}
         run: |
           docker build --build-arg PLONE_VERSION="${PLONE_VERSION}" -t backend backend
+```
+
+(how-to-use-in-github-actions-whole)=
+
+## Put it together
+
+This workflow joins the jobs above.
+Save it as `.github/workflows/ci.yml`.
+`dorny/paths-filter` needs the `pull-requests: read` permission on pull requests.
+
+```yaml
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    outputs:
+      components: ${{ steps.settings.outputs.components }}
+      image-name-prefix: ${{ steps.settings.outputs.image-name-prefix }}
+      paths-filter: ${{ steps.settings.outputs.paths-filter }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Read repository settings
+        id: settings
+        run: uvx repoplone@{{ repoplone_version }} settings github-outputs >> "$GITHUB_OUTPUT"
+
+  changes:
+    needs: config
+    runs-on: ubuntu-latest
+    outputs:
+      components: ${{ steps.filter.outputs.changes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Find changed components
+        id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: ${{ needs.config.outputs.paths-filter }}
+
+  images:
+    needs: [config, changes]
+    if: ${{ needs.changes.outputs.components != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        component: ${{ fromJSON(needs.changes.outputs.components) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Build the image of ${{ matrix.component }}
+        env:
+          PREFIX: ${{ needs.config.outputs.image-name-prefix }}
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          docker build -t "${PREFIX}-${COMPONENT}" "${COMPONENT}"
 ```
 
 ```{seealso}

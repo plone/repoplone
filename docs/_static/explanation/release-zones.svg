@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 230" width="720" height="230" role="img" aria-labelledby="title desc" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <title id="title">The three zones of a release</title>
+  <desc id="desc">The release steps in order, in three zones. First zone, nothing written: changelog and version. Second zone, the working tree changes and packages are published: repository, release_python, and release_node. Third zone, the release is public: git and gh_release. The last step, bye, prints a summary.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4a5a6a"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="720" height="230" rx="12" fill="#ffffff"/>
+  <rect x="12" y="16" width="180" height="198" rx="10" fill="#eef6ee" stroke="#4f8a4f"/>
+  <rect x="204" y="16" width="268" height="198" rx="10" fill="#fdf1e3" stroke="#c07a2c"/>
+  <rect x="484" y="16" width="224" height="198" rx="10" fill="#fbeaea" stroke="#b04a4a"/>
+  <g font-size="13" font-weight="600" fill="#1f2a36" text-anchor="middle">
+    <text x="102" y="40">Nothing written</text>
+    <text x="338" y="40">Files change, packages publish</text>
+    <text x="596" y="40">The release is public</text>
+  </g>
+  <g font-size="11" fill="#4a5a6a" text-anchor="middle">
+    <text x="102" y="196">Answer no: nothing happened</text>
+    <text x="338" y="196">Undo files with git restore;</text>
+    <text x="338" y="210">a published version is final</text>
+    <text x="596" y="196">Commit, tag, and GitHub release</text>
+  </g>
+  <g font-size="13" fill="#1f2a36" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">
+    <rect x="28" y="70" width="148" height="34" rx="6" fill="#ffffff" stroke="#4f8a4f"/>
+    <text x="102" y="92">changelog</text>
+    <rect x="28" y="126" width="148" height="34" rx="6" fill="#ffffff" stroke="#4f8a4f"/>
+    <text x="102" y="148">version</text>
+    <rect x="220" y="70" width="236" height="30" rx="6" fill="#ffffff" stroke="#c07a2c"/>
+    <text x="338" y="90">repository</text>
+    <rect x="220" y="110" width="236" height="30" rx="6" fill="#ffffff" stroke="#c07a2c"/>
+    <text x="338" y="130">release_python</text>
+    <rect x="220" y="150" width="236" height="30" rx="6" fill="#ffffff" stroke="#c07a2c"/>
+    <text x="338" y="170">release_node</text>
+    <rect x="500" y="70" width="192" height="34" rx="6" fill="#ffffff" stroke="#b04a4a"/>
+    <text x="596" y="92">git</text>
+    <rect x="500" y="126" width="192" height="34" rx="6" fill="#ffffff" stroke="#b04a4a"/>
+    <text x="596" y="148">gh_release</text>
+  </g>
+  <g stroke="#4a5a6a" stroke-width="1.5" fill="none" marker-end="url(#arrow)">
+    <path d="M 176 143 L 218 85"/>
+    <path d="M 456 165 L 498 87"/>
+  </g>
+</svg>

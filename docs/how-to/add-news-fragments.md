@@ -22,22 +22,26 @@ Make your change first.
 Then ask repoplone which parts of the repository need a fragment.
 
 ```shell
-uvx repoplone changelog check
+uvx repoplone@{{ repoplone_version }} changelog check
 ```
 
 The command compares your branch with `origin/main`, including uncommitted and untracked files.
 It prints a table with one row per {term}`area`: each package, and the repository itself.
 For each area missing a fragment, it names the news folder to add it to.
 
+<!-- check: start -->
+<!-- check: exit 1 -->
+<!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo news fake_distribution; git init -q --bare ../news.git; git remote add origin ../news.git; git push -q origin main; git switch -q -c my-change; printf '\n' >> backend/pyproject.toml; repoplone changelog check -->
 ```text
 Missing a news fragment:
 - fake.distribution: add one to backend/news/
 ```
+<!-- check: stop -->
 
 To compare with another branch, pass it with `--compare-with`.
 
 ```shell
-uvx repoplone changelog check --compare-with origin/1.x
+uvx repoplone@{{ repoplone_version }} changelog check --compare-with origin/1.x
 ```
 
 (how-to-add-news-fragments-write)=
@@ -66,7 +70,7 @@ Write one or two sentences in the present tense, and end with the handle of the 
 Show the changelog that the next release would write.
 
 ```shell
-uvx repoplone changelog preview
+uvx repoplone@{{ repoplone_version }} changelog preview
 ```
 
 The draft shows the new version, with one section per package and one for the repository.
@@ -79,7 +83,7 @@ It writes nothing.
 Run the check once more.
 
 ```shell
-uvx repoplone changelog check
+uvx repoplone@{{ repoplone_version }} changelog check
 ```
 
 It exits with `0` and prints `Every area that changed has a news fragment.` when every area that changed has its fragment.

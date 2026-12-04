@@ -45,6 +45,7 @@ Each must be on the `PATH` for the commands that need it.
 | `npx release-it` | `release` | Releases Node packages with `publish = true`. |
 | `uvx towncrier` | `release`, `changelog preview` | Builds changelogs. Requires towncrier 25.8.0 or later. |
 | `gh auth token` | `release` | Reads a GitHub token, after a confirmation. |
+| `pocompile` | `release` | Compiles the `.po` files of each Python package. It comes with repoplone. |
 | `make <component>-install` | `deps upgrade`, `deps sync` | Installs a component and updates its lockfile. |
 
 repoplone also uses git, through GitPython, and hatch, to read and set the version of Python packages.
@@ -67,4 +68,5 @@ These commands read from the network, with a timeout of 5 seconds per request.
 
 ```{seealso}
 - {doc}`/how-to/authenticate`, to set up the tokens.
+- {doc}`requirements`, for the versions repoplone checks and the `Makefile` targets.
 ```

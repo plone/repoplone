@@ -55,6 +55,7 @@ In CI, check that the file exists before you rely on the exit code.
 | `release` | `--start-step` skips `version`, and no version was given. |
 | `release` | A step failed. The command prints `Release failed:` and the reason. |
 | `settings sanity-check` | A `local_step` entrypoint cannot be imported. |
+| `settings sanity-check` | A `[[package]]` or `[[component]]` table has an unknown key, or a key that does not apply to its type. |
 | `settings migrate` | The file cannot be migrated, or already follows specification 2. |
 | `settings migrate --components` | The file already declares components, or `--path` was given too. |
 | `changelog check` | An area has changes and no news fragment. |

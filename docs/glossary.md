@@ -51,4 +51,59 @@ Volto distribution
 
 workspace
   The folder of a Node app that holds its `package.json`, its lockfile, and, for Volto, its `mrs.developer.json`.
+
+Plone
+  The content management system that a Plone backend builds on, published to PyPI as `Products.CMFPlone`.
+  See [plone.org](https://plone.org).
+
+Volto
+  The React frontend of Plone, published to npm as `@plone/volto`.
+  A Volto app pins its version in `mrs.developer.json`.
+
+Aurora
+  A frontend for Plone, published to npm as `@plone/aurora`.
+  An Aurora app pins its version as a pnpm config dependency in `pnpm-workspace.yaml`.
+
+cookieplone
+  The tool that generates Plone projects and add-ons from templates, with a `repository.toml` for repoplone.
+  See [cookieplone](https://github.com/plone/cookieplone).
+
+add-on
+  A package that extends Plone or Volto, installed in a site rather than run on its own.
+  An add-on repository often holds a Python package and a Volto add-on released together.
+
+backend
+  The Python side of a Plone site: Plone and the packages that extend it.
+  Without `[[component]]` tables, repoplone names the component of the primary Python package `backend`.
+
+frontend
+  The Node side of a Plone site: a Volto or Aurora app and its add-ons.
+  Without `[[component]]` tables, repoplone names the component of the primary Node package `frontend`.
+
+towncrier
+  The tool that builds changelogs from {term}`news fragments <news fragment>`.
+  repoplone runs it for every package and for the repository.
+  See [towncrier](https://towncrier.readthedocs.io).
+
+release-it
+  The tool that releases a Node package with `publish = true` to npm.
+
+lockfile
+  The file that pins every installed version of an app: `uv.lock` for a backend, `pnpm-lock.yaml` for a frontend.
+  `repoplone deps upgrade` refreshes it through `make <component>-install`.
+
+bump keyword
+  A word that names the next version relative to the current one, such as `minor`, `patch`, `a`, or `rc`.
+  `repoplone versions next` lists each keyword with the version it gives.
+
+pre-release
+  A version before a final release, such as `1.0.0a1` or `1.0.0rc1`.
+  A Node package gets the same version in semantic versioning syntax, such as `1.0.0-alpha.1`.
+
+trusted publishing
+  A way to publish to PyPI or npm from a CI workflow without a stored token.
+  The registry trusts the workflow, which gets a short-lived credential for one upload.
+
+dry run
+  A run of `repoplone release --dry-run`, which walks through every step without committing, tagging, or publishing.
 ```

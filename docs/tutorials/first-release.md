@@ -26,6 +26,8 @@ You need [uv](https://docs.astral.sh/uv/) and git.
 
 Create a folder with a git repository, and the folders the package needs.
 
+<!-- check: start -->
+
 ```shell
 mkdir hello-plone
 cd hello-plone
@@ -35,12 +37,14 @@ mkdir -p src/hello_plone news
 
 Create `src/hello_plone/__init__.py` with the version of the package.
 
+<!-- check: file src/hello_plone/__init__.py -->
 ```python
 __version__ = "1.0.0"
 ```
 
 Create `version.txt` with the version of the repository.
 
+<!-- check: file version.txt -->
 ```text
 1.0.0
 ```
@@ -48,6 +52,7 @@ Create `version.txt` with the version of the repository.
 Create `pyproject.toml`.
 It tells hatch where the version is, and tells towncrier where the news fragments and the changelog are.
 
+<!-- check: file pyproject.toml -->
 ```toml
 [project]
 name = "hello-plone"
@@ -73,6 +78,7 @@ underlines = ["", "", ""]
 Create `CHANGELOG.md`.
 towncrier writes each release below the marker line.
 
+<!-- check: file CHANGELOG.md -->
 ```markdown
 # Changelog
 
@@ -85,6 +91,7 @@ towncrier writes each release below the marker line.
 
 Create `repository.toml`.
 
+<!-- check: file repository.toml -->
 ```toml
 spec_version = "2"
 
@@ -122,7 +129,7 @@ git commit -m "Start hello-plone"
 Ask repoplone for the versions.
 
 ```shell
-uvx repoplone@2.0.0a2 versions current
+uvx repoplone@{{ repoplone_version }} versions current
 ```
 
 ```console
@@ -148,6 +155,7 @@ Its name is the issue number and the type of change.
 
 Create `news/1.feature`.
 
+<!-- check: file news/1.feature -->
 ```text
 Say hello to Plone.
 ```
@@ -155,18 +163,21 @@ Say hello to Plone.
 See the changelog entry the release will write.
 
 ```shell
-uvx repoplone@2.0.0a2 changelog preview
+uvx repoplone@{{ repoplone_version }} changelog preview
 ```
 
 ```console
 ==================================================
-## 1.0.0 (2026-12-03)
+## 1.0.0 (2026-12-04)
 
 ### hello-plone
 
 #### Features
 
 - Say hello to Plone. (#1)
+
+
+
 
 ==================================================
 ```
@@ -180,7 +191,7 @@ The preview uses the current version, because the next one is not chosen yet.
 See where each bump keyword leads.
 
 ```shell
-uvx repoplone@2.0.0a2 versions next
+uvx repoplone@{{ repoplone_version }} versions next
 ```
 
 The table lists `minor` with `1.1.0`.
@@ -192,30 +203,56 @@ A new feature calls for a minor release.
 
 Run the release with `--dry-run`.
 
+<!-- check: stdin y y y y -->
 ```shell
-uvx repoplone@2.0.0a2 release --dry-run minor
+uvx repoplone@{{ repoplone_version }} release --dry-run minor
 ```
 
 repoplone first warns that it has no GitHub token.
 The release has no GitHub step.
 Answer `y`.
 
-It then runs each step, and asks you to confirm the changelog entry and the version.
+It then runs each step.
+It asks you to confirm the changelog entry, the version, and the summary at the end.
 Answer `y` to each question.
 
 ```console
+Release hello-plone
+
+Warnings:
+- GITHUB_TOKEN is not present or does not have correct permissions. GitHub release will be skipped. Set the environment variable or authenticate with the `gh` CLI.
+   Do you want to continue the release? [y/n] (y):
+01/06 Display Changelog
+   ==================================================
+   ## 1.1.0 (2026-12-04)
+
+   ### hello-plone
+
+   #### Features
+
+   - Say hello to Plone. (#1)
+
+
+
+
+   ==================================================
+   Continue? [y/n] (y):
 02/06 Next version
    - Bump version from 1.0.0 to 1.1.0
-   Continue? [y/n] (y): y
+   Continue? [y/n] (y):
 03/06 Update repository components
-   - Would update CHANGELOG.md file
-   - Would update version.txt file
+   - Would update ~/hello-plone/CHANGELOG.md file
+   - Would update ~/hello-plone/version.txt file
 
 04/06 Release Python packages
    - Released hello-plone: 1.1.0
 
 05/06 Commit changes, create tag
    - Skipped creating tag 1.1.0
+
+06/06 Summary and goodbye
+   - Completed the release of version 1.1.0 from version 1.0.0
+   Continue? [y/n] (y):
 ```
 
 Check the working tree.
@@ -233,18 +270,45 @@ The dry run changed no file.
 
 Run the same command without `--dry-run`, and answer `y` to each question.
 
+<!-- check: stdin y y y y -->
 ```shell
-uvx repoplone@2.0.0a2 release minor
+uvx repoplone@{{ repoplone_version }} release minor
 ```
 
 This time, the steps write.
+The `Old:` and `New:` lines come from hatch, which sets the version of the package.
 
 ```console
+Release hello-plone
+
+Warnings:
+- GITHUB_TOKEN is not present or does not have correct permissions. GitHub release will be skipped. Set the environment variable or authenticate with the `gh` CLI.
+   Do you want to continue the release? [y/n] (y):
+01/06 Display Changelog
+   ==================================================
+   ## 1.1.0 (2026-12-04)
+
+   ### hello-plone
+
+   #### Features
+
+   - Say hello to Plone. (#1)
+
+
+
+
+   ==================================================
+   Continue? [y/n] (y):
+02/06 Next version
+   - Bump version from 1.0.0 to 1.1.0
+   Continue? [y/n] (y):
 03/06 Update repository components
-   - Updated CHANGELOG.md file
-   - Updated version.txt file
+   - Updated ~/hello-plone/CHANGELOG.md file
+   - Updated ~/hello-plone/version.txt file
 
 04/06 Release Python packages
+Old: 1.0.0
+New: 1.1.0
    - Released hello-plone: 1.1.0
 
 05/06 Commit changes, create tag
@@ -252,6 +316,7 @@ This time, the steps write.
 
 06/06 Summary and goodbye
    - Completed the release of version 1.1.0 from version 1.0.0
+   Continue? [y/n] (y):
 ```
 
 (tutorial-first-release-result)=
@@ -269,7 +334,7 @@ cat CHANGELOG.md
 
 <!-- towncrier release notes start -->
 
-## 1.1.0 (2026-12-03)
+## 1.1.0 (2026-12-04)
 
 ### Features
 
@@ -286,10 +351,12 @@ git tag
 ```
 
 ```console
-9a06bcb Release 1.1.0
-9559186 Start hello-plone
+2ec2821 Release 1.1.0
+2efc9c2 Start hello-plone
 1.1.0
 ```
+
+<!-- check: stop -->
 
 repoplone committed the release as `Release 1.1.0` and tagged it `1.1.0`.
 `version.txt` and `src/hello_plone/__init__.py` both hold `1.1.0`.

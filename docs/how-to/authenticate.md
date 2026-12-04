@@ -133,6 +133,10 @@ export GITHUB_TOKEN="github_pat_your-token"
 ```
 
 Without `GITHUB_TOKEN`, repoplone offers to use the token of the GitHub CLI, `gh`, when you run it in a terminal.
+
+```{versionadded} 2.0.0a1
+The GitHub CLI token.
+```
 Without any token, it warns before the release and skips the GitHub release.
 
 ```{seealso}

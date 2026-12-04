@@ -12,7 +12,13 @@ myst:
 # `repository.toml` specification 1
 
 This page lists the keys of a `repository.toml` file in specification 1, and the specification 2 form of each.
-repoplone 2 still reads these files.
+
+```{warning}
+Specification 1 is the format of repoplone 1.
+repoplone 2 still reads it, but new features, such as several packages per family and `[[component]]` tables, need specification 2.
+For a new file, or for any guide on this site, see {doc}`repository-toml`.
+To convert a file, follow {doc}`/how-to/migrate-from-1x`.
+```
 
 A file follows specification 1 when it has no `spec_version` key, or when `spec_version` is `"1"` or `"1.0"`.
 

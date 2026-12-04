@@ -126,6 +126,11 @@ docs-generate-check: $(VENV_FOLDER) ## Fail when the command line reference is o
 	@echo "$(GREEN)==> Check the command line reference$(RESET)"
 	@uv run --group docs python docs/_generate/cli.py --check
 
+.PHONY: docs-check
+docs-check: $(VENV_FOLDER) ## Run the commands of the documentation pages and compare their output (PAGE=..., UPDATE=1)
+	@echo "$(GREEN)==> Check the commands of the documentation$(RESET)"
+	@uv run python docs/_checks/run.py $(if $(UPDATE),--update) $(PAGE)
+
 .PHONY: docs-clean
 docs-clean: ## Remove the built documentation
 	rm -rf "$(DOCS_BUILDDIR)"
