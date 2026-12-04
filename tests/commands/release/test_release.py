@@ -33,7 +33,7 @@ def test_release_help(bust_path_cache, test_public_project):
     assert result.exit_code == 0
     output = result.stdout
     assert "release [OPTIONS] [desired_version] COMMAND" in output
-    assert "Could be the version" in output
+    assert "The next version" in output
 
 
 def test_release_defines_start_step_option():

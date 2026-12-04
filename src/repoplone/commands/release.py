@@ -47,12 +47,15 @@ def main(
         str,
         typer.Argument(
             help=(
-                "Next version. Could be the version number, or "
-                "a segment like: a, minor, major, rc"
+                "The next version: a version number, or a keyword "
+                "such as a, minor, major, or rc."
             ),
         ),
     ] = NO_VERSION,
-    dry_run: Annotated[bool, typer.Option(help="Is this a dry run?")] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option(help="Run every step without committing, tagging, or publishing."),
+    ] = False,
     start_step: Annotated[
         str,
         typer.Option(

@@ -50,7 +50,7 @@ def main(
         bool, typer.Option(help="Report the version of this app.")
     ] = False,
 ):
-    """Welcome to Plone Repository Helper."""
+    """Release and maintain the repository of a Plone project."""
     if version:
         typer.echo(f"repoplone {__version__}")
         return

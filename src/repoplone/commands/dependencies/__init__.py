@@ -219,7 +219,7 @@ def constraints(
     ctx: typer.Context,
     component: Annotated[
         str,
-        typer.Argument(help="Which python component to update constraints?"),
+        typer.Argument(help="The Python component whose constraints to update."),
     ] = "backend",
 ):
     """Update constraints for a python component."""
@@ -256,7 +256,7 @@ def sync(
     component: Annotated[
         str,
         typer.Argument(
-            help="Which component to sync the lockfile of? A component name, "
+            help="The component whose lockfile to sync: a component name, "
             "or 'all' for every component."
         ),
     ] = "all",
@@ -325,12 +325,12 @@ def upgrade(
     component: Annotated[
         str,
         typer.Argument(
-            help="Which component to upgrade? backend or frontend, or the name "
+            help="The component to upgrade: backend, frontend, or the name "
             "of a \\[\\[component]]."
         ),
     ],
     version: Annotated[
-        str, typer.Argument(help="New version the base package")
+        str, typer.Argument(help="The new version of the base package, or 'latest'.")
     ] = "latest",
 ):
     """Upgrade a component's base package to a newer version."""

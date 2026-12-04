@@ -6,7 +6,7 @@
 
 ### `repoplone`
 
-Welcome to Plone Repository Helper.
+Release and maintain the repository of a Plone project.
 
 Subcommands: {ref}`changelog <cli-changelog>`, {ref}`deps <cli-deps>`, {ref}`release <cli-release>`, {ref}`settings <cli-settings>`, {ref}`versions <cli-versions>`.
 
@@ -64,7 +64,7 @@ Update constraints for a python component.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `component` | str | no | `backend` | Which python component to update constraints? |
+| `component` | str | no | `backend` | The Python component whose constraints to update. |
 
 (cli-deps-info)=
 
@@ -90,7 +90,7 @@ Sync the lockfile of a component, with `make <component>-install`.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `component` | str | no | `all` | Which component to sync the lockfile of? A component name, or 'all' for every component. |
+| `component` | str | no | `all` | The component whose lockfile to sync: a component name, or 'all' for every component. |
 
 (cli-deps-upgrade)=
 
@@ -100,8 +100,8 @@ Upgrade a component's base package to a newer version.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `component` | str | yes | - | Which component to upgrade? backend or frontend, or the name of a [[component]]. |
-| `version` | str | no | `latest` | New version the base package |
+| `component` | str | yes | - | The component to upgrade: backend, frontend, or the name of a [[component]]. |
+| `version` | str | no | `latest` | The new version of the base package, or 'latest'. |
 
 (cli-release)=
 
@@ -111,8 +111,8 @@ Release packages in this repository
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `desired_version` | str | no | `next` | Next version. Could be the version number, or a segment like: a, minor, major, rc |
-| `--dry-run`, `--no-dry-run` | flag | no | - | Is this a dry run? |
+| `desired_version` | str | no | `next` | The next version: a version number, or a keyword such as a, minor, major, or rc. |
+| `--dry-run`, `--no-dry-run` | flag | no | - | Run every step without committing, tagging, or publishing. |
 | `--start-step` | str | no | - | Restart the release from this step id, skipping earlier steps. Requires a concrete version when the version step is skipped. |
 
 (cli-settings)=
