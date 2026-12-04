@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "acme.tool"
+dynamic = ["version"]
+description = "A small tool."
+requires-python = ">=3.12"
+dependencies = [
+    "click",
+]
+
+[tool.hatch.version]
+path = "src/acme/tool/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/acme"]

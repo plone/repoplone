@@ -58,6 +58,8 @@ In CI, check that the file exists before you rely on the exit code.
 | `settings sanity-check` | A `[[package]]` or `[[component]]` table has an unknown key, or a key that does not apply to its type. |
 | `settings migrate` | The file cannot be migrated, or already follows specification 2. |
 | `settings migrate --components` | The file already declares components, or `--path` was given too. |
+| `settings init` | A `repository.toml` already exists in the folder. |
+| `settings init` | One folder holds both a `pyproject.toml` and a `package.json`. |
 | `changelog check` | An area has changes and no news fragment. |
 | `changelog check` | The branch cannot be compared with the base, or both `--json` and `--github` were given. |
 | `deps` | The component is unknown, has no base package, or the version is not valid for it. |

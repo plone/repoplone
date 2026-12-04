@@ -4,6 +4,7 @@ from repoplone.app import RepoPlone
 from repoplone.release.steps import BUILTIN_STEPS
 from repoplone.release.steps.local_step import _resolve_entrypoint
 from repoplone.settings import migrate as migrate_utils
+from repoplone.settings import scaffold as scaffold_utils
 from repoplone.settings import schema_check
 from repoplone.settings.parser import SETTINGS_FILE
 from repoplone.utils import display as dutils
@@ -203,3 +204,46 @@ def migrate(
         typer.echo(f"\nDeclared the components of {target}.")
     else:
         typer.echo(f"\nMigrated {target} to specification 2.")
+
+
+@app.command()
+def init(
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Print the file instead of writing it.",
+        ),
+    ] = False,
+) -> None:
+    """Write a first specification 2 `repository.toml` for this repository.
+
+    The command looks for a `pyproject.toml` and a `package.json` in the folders
+    of the repository. It writes a `\\[\\[package]]` table for each Python package
+    and each Node package it finds, and a `\\[repository.towncrier]` table when a
+    `towncrier.toml` sits at the root. It writes no other file, and it never
+    overwrites an existing `repository.toml`.
+    """
+    root = Path.cwd().resolve()
+    target = root / SETTINGS_FILE
+    if target.exists():
+        # Raw echo: the message has no markup, and the paths read as text.
+        typer.echo(
+            f"Error: {target} already exists. Edit it, or remove it to write a "
+            "new one.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    try:
+        scaffold = scaffold_utils.build(root)
+    except scaffold_utils.ScaffoldError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    if dry_run:
+        typer.echo(scaffold.text, nl=False)
+        typer.echo(f"\nDry run: {target} was not written.")
+    else:
+        target.write_text(scaffold.text)
+        typer.echo(f"Wrote {target}.")
+    for note in scaffold.notes:
+        typer.echo(f"Note: {note}")

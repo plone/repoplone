@@ -16,6 +16,7 @@ import typer
 
 
 HELP_REQUESTED = "repoplone.help_requested"
+INIT_REQUESTED = "repoplone.init_requested"
 
 
 class _RootGroup(TyperGroup):
@@ -23,11 +24,13 @@ class _RootGroup(TyperGroup):
 
     Click runs the root callback before a subcommand parses its own ``--help``,
     so the callback cannot see the flag. The group sees every argument while it
-    parses them, and leaves a note for the callback in the context.
+    parses them, and leaves a note for the callback in the context. The same
+    holds for ``settings init``, which writes the file the settings are read from.
     """
 
     def parse_args(self, ctx: _click.Context, args: list[str]) -> list[str]:
         ctx.meta[HELP_REQUESTED] = "--help" in args
+        ctx.meta[INIT_REQUESTED] = args[:2] == ["settings", "init"]
         return super().parse_args(ctx, args)
 
 
@@ -38,9 +41,14 @@ def _help_requested(ctx: typer.Context) -> bool:
     """Return whether the settings are not needed to answer this command line.
 
     :param ctx: Context of the root command.
-    :returns: ``True`` for ``--help`` on any command, and for shell completion.
+    :returns: ``True`` for ``--help`` on any command, for shell completion, and
+        for ``settings init``, which runs before a ``repository.toml`` exists.
     """
-    return ctx.resilient_parsing or bool(ctx.meta.get(HELP_REQUESTED, False))
+    return (
+        ctx.resilient_parsing
+        or bool(ctx.meta.get(HELP_REQUESTED, False))
+        or bool(ctx.meta.get(INIT_REQUESTED, False))
+    )
 
 
 @app.callback(invoke_without_command=True)

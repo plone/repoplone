@@ -121,7 +121,7 @@ Release packages in this repository
 
 Manage settings for a repository
 
-Subcommands: {ref}`dump <cli-settings-dump>`, {ref}`github-outputs <cli-settings-github-outputs>`, {ref}`migrate <cli-settings-migrate>`, {ref}`release-steps <cli-settings-release-steps>`, {ref}`sanity-check <cli-settings-sanity-check>`.
+Subcommands: {ref}`dump <cli-settings-dump>`, {ref}`github-outputs <cli-settings-github-outputs>`, {ref}`init <cli-settings-init>`, {ref}`migrate <cli-settings-migrate>`, {ref}`release-steps <cli-settings-release-steps>`, {ref}`sanity-check <cli-settings-sanity-check>`.
 
 (cli-settings-dump)=
 
@@ -134,6 +134,16 @@ Dumps the current repository settings as JSON.
 ### `repoplone settings github-outputs`
 
 Print the repository settings as GitHub Actions step outputs.
+
+(cli-settings-init)=
+
+### `repoplone settings init`
+
+Write a first specification 2 `repository.toml` for this repository.
+
+| Argument or option | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `--dry-run` | flag | no | - | Print the file instead of writing it. |
 
 (cli-settings-migrate)=
 

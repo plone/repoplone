@@ -1,0 +1,16 @@
+{
+  "core": {
+    "output": "./core",
+    "package": "@plone/volto",
+    "url": "git@github.com:plone/volto.git",
+    "https": "https://github.com/plone/volto.git",
+    "tag": "18.14.1"
+  },
+  "checkout": {
+    "output": "./checkout",
+    "package": "@kitconcept/volto-intranet",
+    "url": "git@github.com:kitconcept/volto-intranet.git",
+    "https": "https://github.com/kitconcept/volto-intranet.git",
+    "tag": "1.0.0"
+  }
+}
