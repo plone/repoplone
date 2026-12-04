@@ -203,6 +203,8 @@ skipping; `hello.plone-1.1.0.tar.gz` has a non-normalized filename (expected `he
 uv skips the files whose name is not normalized, such as `hello.plone-1.1.0-py3-none-any.whl`.
 It still exits with code 0.
 repoplone reads its output to find the skipped file.
+It only sees the files uv reports as skipped.
+It does not compare the uploaded files with the files in `dist/`.
 A package with a dot in its name builds such files when its `pyproject.toml` sets `strict-naming = false` under `[tool.hatch.build]`.
 
 The release stops at the `release_python` step with exit code 1.

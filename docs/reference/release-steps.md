@@ -82,6 +82,8 @@ Check that the warning lists only files the release wrote.
   Deletes the repository's news fragments when `[repository.towncrier]` exists.
   Writes the new version to the `version` file.
   A rerun does not write the entry again when the changelog already has it for the new version.
+  It finds the entry by a heading that starts with `## ` and the new version.
+  A towncrier `title_format` that leaves the version out of that heading gets the entry a second time.
   In each `compose` file, replaces the old version with the new one in image tags.
   It only changes `image:` lines that contain `container_images_prefix`, or every `image:` line when the prefix is empty.
   A tag can be the plain version, such as `app-backend:1.0.0`, or a variable default, such as `app-backend:${VERSION:-1.0.0}`.
