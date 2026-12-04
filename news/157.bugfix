@@ -1,0 +1,1 @@
+`repoplone deps upgrade frontend` keeps the final newline of `mrs.developer.json` when it rewrites the file, as it does for `package.json`. @ericof

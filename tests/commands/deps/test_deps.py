@@ -199,3 +199,29 @@ def test_deps_timeout(
     exception = result.exception
     assert isinstance(exception, exceptions.RepoPloneExternalException)
     assert "Failed to fetch versions for package" in exception.message
+
+
+def test_deps_upgrade_backend_branch_refused_for_plone(
+    bust_path_cache, test_public_project, in_patch_sync, monkeypatch
+):
+    """A branch for Plone fails with a message and leaves the pyproject alone."""
+    from repoplone.commands import dependencies as deps_cmd
+
+    def check(settings, component=None):
+        return ("Products.CMFPlone", "6.1.0", "6.2.0")
+
+    monkeypatch.setitem(
+        deps_cmd.UPGRADE_FUNC, "python", (check, deps_cmd._upgrade_backend)
+    )
+    pyproject = test_public_project / "backend" / "pyproject.toml"
+    before = pyproject.read_text()
+
+    result = runner.invoke(app, ["deps", "upgrade", "backend", "@main"])
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    prefix = "- Failed to upgrade Products.CMFPlone (Backend) to version @main"
+    assert any(
+        line.startswith(prefix) and "not published as a branch" in line
+        for line in result.stdout.splitlines()
+    )
+    assert pyproject.read_text() == before

@@ -3,6 +3,8 @@ from .versions import pypi_package_versions
 from mxdev.processing import resolve_dependencies
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
+from packaging.version import InvalidVersion
+from packaging.version import Version
 from repoplone import _types as t
 from repoplone import exceptions
 from repoplone.distributions import PACKAGE_CONSTRAINTS
@@ -100,12 +102,20 @@ def get_base_constraints(package_name: str, version: str) -> list[str]:
     :param version: Version to pin, or ``@branch`` to install from a branch.
     :returns: List of constraint specifiers.
     :raises AttributeError: If the package has an invalid constraints type.
+    :raises ValueError: If a pip-based package is asked for a branch.
     """
     pkg_config = get_constraint_info(package_name)
     constraints_type = pkg_config["type"]
     constraints_url = pkg_config["url"].format(version=version)
     match constraints_type:
         case "pip":
+            if version.startswith("@"):
+                raise ValueError(
+                    f"{package_name} is not published as a branch: its constraints "
+                    "come from the release versions on dist.plone.org. Give a "
+                    "version instead, or track a branch of a base package with uv "
+                    "constraints."
+                )
             constraints = _get_pip_constraints(constraints_url, package_name, version)
         case "uv":
             constraints = _get_uv_constraints(constraints_url, package_name, version)
@@ -114,6 +124,65 @@ def get_base_constraints(package_name: str, version: str) -> list[str]:
                 f"{package_name} has an invalid constraints type: {constraints_type}."
             )
     return constraints
+
+
+def plone_version_from_constraints(constraints: list[str]) -> str | None:
+    """Return the Plone ``major.minor`` pinned by a list of constraints.
+
+    :param constraints: Constraint specifiers, as fetched for a base package.
+    :returns: ``6.1`` for ``Products.CMFPlone==6.1.4``, or ``None`` when the list
+        holds no single exact pin of Products.CMFPlone.
+    """
+    for line in constraints:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        req = Requirement(stripped)
+        if canonicalize_name(req.name) != "products-cmfplone":
+            continue
+        pins = [spec.version for spec in req.specifier if spec.operator == "=="]
+        if len(pins) != 1:
+            return None
+        try:
+            release = Version(pins[0]).release
+        except InvalidVersion:
+            return None
+        return f"{release[0]}.{release[1]}" if len(release) >= 2 else None
+    return None
+
+
+def fetch_package_constraints(
+    package_name: str, version: str, existing_pins: t.Requirements
+) -> tuple[list[str], list[str]]:
+    """Return the constraints for a version, and the upstream list they came from.
+
+    The first list is what :func:`get_package_constraints` returns. The second
+    is the upstream list as fetched, before packages already pinned are removed,
+    so it still carries the pin of the Plone version.
+
+    :param package_name: Name of the base package.
+    :param version: Version to pin, or ``@branch`` to install from a branch.
+    :param existing_pins: Pins already declared in ``pyproject.toml``.
+    :returns: ``(filtered, upstream)``.
+    :raises RuntimeError: If the version is not available on PyPI.
+    """
+    from_branch = version.startswith("@")
+    if not from_branch and version not in pypi_package_versions(package_name):
+        raise RuntimeError(f"{package_name} {version} not available.")
+    excluded = {
+        canonicalize_name(name) for name in existing_pins if name != package_name
+    }
+    upstream = get_base_constraints(package_name, version)
+    filtered: list[str] = []
+    for line in upstream:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if canonicalize_name(Requirement(stripped).name) in excluded:
+            continue
+        filtered.append(stripped)
+    filtered.sort(key=lambda line: canonicalize_name(Requirement(line).name))
+    return filtered, upstream
 
 
 def get_package_constraints(
@@ -126,19 +195,5 @@ def get_package_constraints(
     ``tool.uv.override-dependencies`` are skipped so each package appears only
     once in the final ``pyproject.toml``.
     """
-    from_branch = version.startswith("@")
-    if not from_branch and version not in pypi_package_versions(package_name):
-        raise RuntimeError(f"{package_name} {version} not available.")
-    excluded = {
-        canonicalize_name(name) for name in existing_pins if name != package_name
-    }
-    constraints = get_base_constraints(package_name, version)
-    filtered: list[str] = []
-    for line in constraints:
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        if canonicalize_name(Requirement(stripped).name) in excluded:
-            continue
-        filtered.append(stripped)
-    return sorted(filtered, key=lambda line: canonicalize_name(Requirement(line).name))
+    filtered, _ = fetch_package_constraints(package_name, version, existing_pins)
+    return filtered

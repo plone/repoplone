@@ -291,3 +291,17 @@ def test_get_package_constraints_branch_skips_pypi_check(monkeypatch):
     )
     result = const_utils.get_package_constraints("kitconcept.core", "@main", {})
     assert result == ["requests==2.0"]
+
+
+def test_get_base_constraints_pip_branch_is_refused(monkeypatch):
+    """Plone publishes no constraints per branch: a branch is refused, not fetched."""
+    fetched = []
+
+    def fake_resolve(url, *args, **kwargs):
+        fetched.append(url)
+        return ([], [])
+
+    monkeypatch.setattr(const_utils, "resolve_dependencies", fake_resolve)
+    with pytest.raises(ValueError, match="not published as a branch"):
+        const_utils.get_base_constraints("Products.CMFPlone", "@main")
+    assert fetched == []

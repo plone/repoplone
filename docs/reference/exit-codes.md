@@ -61,6 +61,7 @@ In CI, check that the file exists before you rely on the exit code.
 | `changelog check` | An area has changes and no news fragment. |
 | `changelog check` | The branch cannot be compared with the base, or both `--json` and `--github` were given. |
 | `deps` | The component is unknown, has no base package, or the version is not valid for it. |
+| `deps upgrade` | The base package is Plone and the version is a branch (`@<branch>`). Plone publishes no constraints for a branch. |
 | `deps upgrade`, `deps sync` | The upgrade or `make <component>-install` failed. |
 | `deps stamp-volto-version` | `mrs.developer.json` has no `@plone/volto` tag, or the package has no `package.json`. |
 
