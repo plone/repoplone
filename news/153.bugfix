@@ -1,0 +1,1 @@
+RepoPlone 1 now refuses a `repository.toml` whose `spec_version` it does not know, and says that the file needs RepoPlone 2. Before, it read such a file without an error, found no packages, and exited with code 0. @ericof
