@@ -1,7 +1,7 @@
 import logging
 
 
-__version__ = "1.1.5.dev0"
+__version__ = "1.1.5"
 
 
 PACKAGE_NAME = "repoplone"

@@ -2,6 +2,23 @@
 
 <!-- towncrier release notes start -->
 
+## 1.1.5 (2026-12-05)
+
+
+### Feature
+
+- When `GITHUB_TOKEN` is not set, repoplone now offers to reuse the authentication session from the GitHub CLI (`gh`), after asking for confirmation in the terminal. @fredvd 
+
+
+### Bugfix
+
+- RepoPlone 1 now refuses a `repository.toml` whose `spec_version` it does not know, and says that the file needs RepoPlone 2. Before, it read such a file without an error, found no packages, and exited with code 0. @ericof [#153](https://github.com/plone/repoplone/issues/153)
+
+
+### Internal
+
+- RepoPlone 1.x is now maintained on the `1.x` branch, while `main` develops the next major release. The changelog check runs on pull requests to both, and the README documents the branch policy. @ericof [#102](https://github.com/plone/repoplone/issues/102)
+
 ## 1.1.4 (2026-10-08)
 
 
