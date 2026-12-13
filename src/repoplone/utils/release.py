@@ -91,7 +91,7 @@ def _node_registry_errors(settings: t.RepositorySettings) -> list[str]:
 def sanity_check(
     settings: t.RepositorySettings, step_ids: Iterable[str] | None = None
 ) -> ReleaseSanityCheckResult:
-    """Check if components needed for release are propertly configured.
+    """Check if apps needed for release are propertly configured.
 
     The GitHub token and origin are only checked when the ``gh_release`` step
     will run.

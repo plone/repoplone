@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/plone/repoplone/main/src/repoplone/schemas/repository-v2.json",
   "title": "repoplone repository.toml (spec 2)",
-  "description": "Specification 2 of the repository.toml file read by repoplone. Selected by spec_version = \"2\". Packages are declared as a flat [[package]] array, each entry carrying a type. The [backend] and [frontend] component tables are gone, as are the keys spec 1 deprecated. Run `repoplone settings migrate` to convert a spec 1 file.",
+  "description": "Specification 2 of the repository.toml file read by repoplone. Selected by spec_version = \"2\". Packages are declared as a flat [[package]] array, each entry carrying a type. The [backend] and [frontend] app tables are gone, as are the keys spec 1 deprecated. Run `repoplone settings migrate` to convert a spec 1 file.",
   "type": "object",
   "required": ["spec_version", "repository"],
   "properties": {
@@ -16,23 +16,33 @@
       "type": "array",
       "items": { "$ref": "#/$defs/package" }
     },
-    "component": {
-      "description": "The apps the packages are developed in. Optional: without it, repoplone derives a backend and a frontend component from the primary package of each family.",
+    "app": {
+      "description": "The apps the packages are developed in. Optional: without it, repoplone derives a backend and a frontend app from the primary package of each family.",
       "type": "array",
-      "items": { "$ref": "#/$defs/component" }
+      "items": { "$ref": "#/$defs/app" }
+    },
+    "component": {
+      "description": "Deprecated alias of `app`, kept until repoplone 2.x is released.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/app" },
+      "deprecated": true
     },
     "backend": false,
     "frontend": false
   },
   "additionalProperties": true,
+  "not": {
+    "$comment": "app and component say the same thing: set one of them.",
+    "required": ["app", "component"]
+  },
   "$defs": {
-    "component": {
+    "app": {
       "type": "object",
       "description": "A place where packages are installed and run: a development app with its own base package, lockfile and make <name>-install target.",
       "required": ["name", "type", "path"],
       "properties": {
         "name": {
-          "description": "Component name. It is also the make target prefix (<name>-install) and the container image name suffix.",
+          "description": "App name. It is also the make target prefix (<name>-install) and the container image name suffix.",
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9_.-]*$"
         },
@@ -117,6 +127,19 @@
         "issues_url": {
           "description": "URL where issues are tracked. Derived from the git origin when unset.",
           "type": "string"
+        },
+        "description": {
+          "description": "Short summary of the repository, read by add-on listings.",
+          "type": "string"
+        },
+        "documentation_url": {
+          "description": "URL of the documentation, read by add-on listings.",
+          "type": "string"
+        },
+        "keywords": {
+          "description": "Keywords describing the repository, read by add-on listings.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
         },
         "managed_by_uv": false,
         "towncrier": {
@@ -235,6 +258,28 @@
       },
       "additionalProperties": false
     },
+    "media": {
+      "type": "object",
+      "description": "An image or a video shown in an add-on listing.",
+      "required": ["url"],
+      "properties": {
+        "url": {
+          "description": "Absolute URL of the image or video.",
+          "type": "string",
+          "pattern": "^https?://"
+        },
+        "type": {
+          "description": "Kind of media. Defaults to image.",
+          "enum": ["image", "video"],
+          "default": "image"
+        },
+        "caption": {
+          "description": "Text shown with the media.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
     "package": {
       "type": "object",
       "description": "One package released from this repository. The language prefix of `type` decides how the package is built and published; the ecosystem suffix decides which extra keys apply.",
@@ -275,12 +320,20 @@
           "description": "Path to the source code, relative to the package path.",
           "type": "string"
         },
-        "components": {
-          "description": "Names of the [[component]] entries this package is installed in. A package without it is released but installed by no component.",
+        "apps": {
+          "description": "Names of the [[app]] entries this package is installed in. A package without it is released but installed by no app.",
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
           "minItems": 1,
           "uniqueItems": true
+        },
+        "components": {
+          "description": "Deprecated alias of `apps`, kept until repoplone 2.x is released.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "uniqueItems": true,
+          "deprecated": true
         },
         "publish": {
           "description": "Deprecated: whether to publish this package to its registry. `true` reads as mode `local` and `false` as mode `none` of `publishing`. Setting both is an error. `repoplone settings migrate` rewrites it.",
@@ -312,6 +365,28 @@
           "description": "Supported Plone versions. Read from the package classifiers when unset.",
           "type": "array",
           "items": { "type": "string" }
+        },
+        "description": {
+          "description": "Short summary of the package, read by add-on listings. Falls back to the package manifest (pyproject.toml or package.json), then to the repository description.",
+          "type": "string"
+        },
+        "documentation_url": {
+          "description": "URL of the package documentation, read by add-on listings. Falls back to the package manifest, then to the repository documentation_url.",
+          "type": "string"
+        },
+        "issues_url": {
+          "description": "URL where the package issues are tracked, read by add-on listings. Falls back to the package manifest, then to the repository issues_url.",
+          "type": "string"
+        },
+        "keywords": {
+          "description": "Keywords describing the package, read by add-on listings. Falls back to the package manifest, then to the repository keywords. When set, they replace the repository keywords; they are not merged with them.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "media": {
+          "description": "Images and videos shown in add-on listings. No fallback.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/media" }
         }
       },
       "additionalProperties": false,
@@ -319,6 +394,10 @@
         {
           "$comment": "publish and publishing say the same thing: set one of them.",
           "not": { "required": ["publish", "publishing"] }
+        },
+        {
+          "$comment": "apps and components say the same thing: set one of them.",
+          "not": { "required": ["apps", "components"] }
         },
         {
           "$comment": "Node packages carry no Python or Plone version keys.",

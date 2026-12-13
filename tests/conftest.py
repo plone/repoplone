@@ -182,7 +182,7 @@ def test_root_package_project(monkeypatch, tmp_path) -> Path:
 
 
 @pytest.fixture
-def test_components_project(monkeypatch, tmp_path) -> Path:
+def test_apps_project(monkeypatch, tmp_path) -> Path:
     """A spec 2 project declaring backend, volto and aurora components."""
     src = RESOURCES / "fake-components"
     dst = tmp_path / "fake-components"

@@ -32,15 +32,30 @@ def _serialize_dict(data: dict) -> dict:
     return data
 
 
-#: Package keys that only have an effect without ``[[component]]`` tables.
+#: Package keys that only have an effect without ``[[app]]`` tables.
 _IMPLICIT_ONLY_PACKAGE_KEYS = ("primary", "base_package")
 
 
+def package_apps(settings: t.RepositorySettings, package: t.Package) -> dict:
+    """Return the apps of a package, under both of their names.
+
+    ``components`` is the deprecated name of ``apps``. Workflows written for
+    the first 2.0 pre-releases read it, so every output that lists the apps
+    of a package repeats them under it until repoplone 2.0 is released.
+
+    :param settings: Repository settings.
+    :param package: The package.
+    :returns: ``apps`` and ``components``, the same list of app names.
+    """
+    names = [app.name for app in settings.apps_of(package.name)]
+    return {"apps": names, "components": list(names)}
+
+
 def _explicit_package(settings: t.RepositorySettings, package: t.Package) -> dict:
-    """Return a package as dumped by a file that declares components.
+    """Return a package as dumped by a file that declares apps.
 
     ``primary`` and ``base_package`` have no effect there: the base package
-    comes from the component. Membership is listed on the package instead.
+    comes from the app. Membership is listed on the package instead.
 
     :param settings: Repository settings.
     :param package: The package to dump.
@@ -49,26 +64,26 @@ def _explicit_package(settings: t.RepositorySettings, package: t.Package) -> dic
     entry = asdict(package)
     for key in _IMPLICIT_ONLY_PACKAGE_KEYS:
         entry.pop(key, None)
-    entry["components"] = [
-        component.name for component in settings.components_of(package.name)
-    ]
+    entry.update(package_apps(settings, package))
     return entry
 
 
 def settings_to_dict(settings: t.RepositorySettings) -> dict[str, Any]:
     """Recursevely convert the settings object to a dictionary.
 
-    In a file with ``[[component]]`` tables, each package lists its components
+    In a file with ``[[app]]`` tables, each package lists its apps
     and drops the keys that no longer apply to it.
 
     :param settings: Repository settings.
     :returns: The settings as a dictionary.
     """
     data = asdict(settings)
-    if settings.explicit_components:
+    if settings.explicit_apps:
         data["packages"] = [
             _explicit_package(settings, package) for package in settings.packages
         ]
+    # Deprecated name of ``apps``, kept until repoplone 2.0 is released.
+    data["components"] = data["apps"]
     return _serialize_dict(data)
 
 
@@ -85,25 +100,25 @@ def _relative(settings: t.RepositorySettings, path: Path) -> str:
         return path.as_posix()
 
 
-def components_summary(settings: t.RepositorySettings) -> list[dict[str, Any]]:
-    """Return what CI needs to know about each component.
+def apps_summary(settings: t.RepositorySettings) -> list[dict[str, Any]]:
+    """Return what CI needs to know about each app.
 
     :param settings: Repository settings.
-    :returns: One entry per component, with paths relative to the root.
+    :returns: One entry per app, with paths relative to the root.
     """
     return [
         {
-            "name": component.name,
-            "type": component.type,
-            "path": _relative(settings, component.path),
-            "base_package": component.base_package,
-            "base_package_version": component.base_package_version,
-            "volto_version": component.volto_version,
-            "image_name": component.image_name,
-            "packages": list(component.packages),
-            "watch_paths": list(component.watch_paths),
+            "name": app.name,
+            "type": app.type,
+            "path": _relative(settings, app.path),
+            "base_package": app.base_package,
+            "base_package_version": app.base_package_version,
+            "volto_version": app.volto_version,
+            "image_name": app.image_name,
+            "packages": list(app.packages),
+            "watch_paths": list(app.watch_paths),
         }
-        for component in settings.components
+        for app in settings.apps
     ]
 
 
@@ -126,9 +141,7 @@ def packages_summary(settings: t.RepositorySettings) -> list[dict[str, Any]]:
             "index": package.publishing_index,
             "changelog": _relative(settings, package.changelog),
             "towncrier": _relative(settings, package.towncrier),
-            "components": [
-                component.name for component in settings.components_of(package.name)
-            ],
+            **package_apps(settings, package),
         }
         for package in settings.packages
         if package.enabled
@@ -145,16 +158,16 @@ def slug_of(name: str) -> str:
 
 
 def _workspace(settings: t.RepositorySettings, package: t.Package) -> dict | None:
-    """Return the component whose workspace packs a package, or ``None``.
+    """Return the app whose workspace packs a package, or ``None``.
 
     :param settings: Repository settings.
     :param package: Package to look up.
-    :returns: The name, path and type of the package's first component.
+    :returns: The name, path and type of the package's first app.
     """
-    components = settings.components_of(package.name)
-    if not components:
+    apps = settings.apps_of(package.name)
+    if not apps:
         return None
-    first = components[0]
+    first = apps[0]
     return {
         "name": first.name,
         "path": _relative(settings, first.path),
@@ -166,7 +179,7 @@ def package_listing(
     settings: t.RepositorySettings,
     types: list[str] | None = None,
     families: list[str] | None = None,
-    components: list[str] | None = None,
+    apps: list[str] | None = None,
     publishing: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Return the enabled packages that match every filter given.
@@ -177,7 +190,7 @@ def package_listing(
     :param settings: Repository settings.
     :param types: Canonical package types to keep.
     :param families: Families to keep.
-    :param components: Component names to keep.
+    :param apps: App names to keep.
     :param publishing: Publishing modes to keep.
     :returns: One entry per package, in document order.
     """
@@ -185,12 +198,13 @@ def package_listing(
     for package in settings.packages:
         if not package.enabled:
             continue
-        names = [component.name for component in settings.components_of(package.name)]
+        memberships = package_apps(settings, package)
+        names = memberships["apps"]
         if types and package.type not in types:
             continue
         if families and package.family not in families:
             continue
-        if components and not set(names) & set(components):
+        if apps and not set(names) & set(apps):
             continue
         if publishing and package.publishing_mode not in publishing:
             continue
@@ -202,50 +216,50 @@ def package_listing(
             "version": package.version,
             "mode": package.publishing_mode,
             "index": package.publishing_index,
-            "components": names,
+            **memberships,
             "workspace": _workspace(settings, package),
             "slug": slug_of(package.name),
         })
     return rows
 
 
-def component_listing(
+def app_listing(
     settings: t.RepositorySettings,
     types: list[str] | None = None,
     families: list[str] | None = None,
-    components: list[str] | None = None,
+    apps: list[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Return the components that match every filter given.
+    """Return the apps that match every filter given.
 
     :param settings: Repository settings.
-    :param types: Canonical component types to keep.
-    :param families: Families to keep, by the family of the component type.
-    :param components: Component names to keep.
-    :returns: One entry per component, in document order.
+    :param types: Canonical app types to keep.
+    :param families: Families to keep, by the family of the app type.
+    :param apps: App names to keep.
+    :returns: One entry per app, in document order.
     """
     rows = []
-    for row in components_summary(settings):
+    for row in apps_summary(settings):
         family = t.PACKAGE_FAMILIES.get(row["type"], "")
         if types and row["type"] not in types:
             continue
         if families and family not in families:
             continue
-        if components and row["name"] not in components:
+        if apps and row["name"] not in apps:
             continue
         rows.append({**row, "family": family})
     return rows
 
 
 def paths_filter(settings: t.RepositorySettings) -> str:
-    """Return a ``dorny/paths-filter`` filter with one entry per component.
+    """Return a ``dorny/paths-filter`` filter with one entry per app.
 
     :param settings: Repository settings.
     :returns: The filters, as YAML.
     """
     lines = []
-    for component in settings.components:
-        lines.append(f"{component.name}:")
-        lines.extend(f"  - '{pattern}'" for pattern in component.watch_paths)
+    for app in settings.apps:
+        lines.append(f"{app.name}:")
+        lines.extend(f"  - '{pattern}'" for pattern in app.watch_paths)
     return "\n".join(lines)
 
 
@@ -256,17 +270,19 @@ def github_outputs(settings: t.RepositorySettings) -> list[str]:
     :returns: ``key=value`` lines, and the multi-line ``paths-filter``.
     """
     compact = (",", ":")
-    components = json.dumps(components_summary(settings), separators=compact)
+    apps = json.dumps(apps_summary(settings), separators=compact)
     packages = json.dumps(packages_summary(settings), separators=compact)
     lines = [
-        f"components={components}",
+        f"apps={apps}",
+        # Deprecated name of ``apps``, kept until repoplone 2.x is released.
+        f"components={apps}",
         f"packages={packages}",
         f"image-name-prefix={settings.container_images_prefix}",
     ]
-    for component in settings.components:
-        lines.append(f"{component.name}-version={component.base_package_version}")
-        if component.type == "node-volto":
-            lines.append(f"{component.name}-volto-version={component.volto_version}")
+    for app in settings.apps:
+        lines.append(f"{app.name}-version={app.base_package_version}")
+        if app.type == "node-volto":
+            lines.append(f"{app.name}-volto-version={app.volto_version}")
     lines.append(f"paths-filter<<{GITHUB_OUTPUT_DELIMITER}")
     lines.append(paths_filter(settings))
     lines.append(GITHUB_OUTPUT_DELIMITER)

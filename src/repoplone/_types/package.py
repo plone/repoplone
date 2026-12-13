@@ -1,4 +1,4 @@
-from .repository import Component
+from .repository import App
 from .repository import RepositorySettings
 from packaging.requirements import Requirement
 from typing import NotRequired
@@ -29,7 +29,7 @@ class VersionChecker(Protocol):
     """Protocol for version checkers."""
 
     def __call__(
-        self, settings: RepositorySettings, component: Component | None = None
+        self, settings: RepositorySettings, app: App | None = None
     ) -> tuple[str, str, str]: ...
 
 
@@ -37,7 +37,7 @@ class VersionUpgrader(Protocol):
     """Protocol for version upgraders."""
 
     def __call__(
-        self, settings: RepositorySettings, component: Component, version: str
+        self, settings: RepositorySettings, app: App, version: str
     ) -> bool: ...
 
 

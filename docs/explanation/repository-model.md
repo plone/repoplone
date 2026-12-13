@@ -1,17 +1,17 @@
 ---
 myst:
   html_meta:
-    "description": "How repoplone sees a repository: the repository itself, its packages and their families, the primary package, and the components the packages run in."
-    "property=og:description": "How repoplone sees a repository: the repository itself, its packages and their families, the primary package, and the components the packages run in."
+    "description": "How repoplone sees a repository: the repository itself, its packages and their families, the primary package, and the apps the packages run in."
+    "property=og:description": "How repoplone sees a repository: the repository itself, its packages and their families, the primary package, and the apps the packages run in."
     "property=og:title": "The repository model"
-    "keywords": "Plone, repoplone, repository.toml, package, component, family, primary package"
+    "keywords": "Plone, repoplone, repository.toml, package, app, family, primary package"
 ---
 
 (repository-model)=
 
 # The repository model
 
-repoplone reads a repository through four ideas: the repository, its packages, their families, and the components the packages run in.
+repoplone reads a repository through four ideas: the repository, its packages, their families, and the apps the packages run in.
 This page explains each of them and why `repository.toml` describes a repository this way.
 
 (repository-model-repository)=
@@ -55,7 +55,7 @@ Packages fall into two {term}`families <family>` by the first part of their type
 Each family is released by its own pipeline step, with its own tools.
 
 In each family, one package is the {term}`primary package`.
-When a repository declares no components, the primary package stands for its whole side of the repository.
+When a repository declares no apps, the primary package stands for its whole side of the repository.
 `deps` tracks its base package.
 For the backend, the `pyproject.toml` at the root of the repository, or else in the package folder, pins that base package.
 For the frontend, the `mrs.developer.json` at the root of the workspace that holds the package pins it.
@@ -65,28 +65,28 @@ A package becomes primary with `primary = true`, or by being the first of its fa
 This is how repoplone 1 saw every repository: one backend package and one frontend package.
 It still describes most Plone projects well.
 
-(repository-model-components)=
+(repository-model-apps)=
 
-## Components
+## Apps
 
-A {term}`component` is an app the packages are developed and installed in: a Plone backend, a Volto site, or an Aurora site.
-A component has its own folder, its own lockfile, and its own `make <component>-install` target.
+An {term}`app` is where the packages are developed and installed: a Plone backend, a Volto site, or an Aurora site.
+An app has its own folder, its own lockfile, and its own `make <app>-install` target.
 Its base package version is the one the app really runs.
 
-```{figure} /_static/explanation/packages-and-components.svg
-:alt: Four packages above three components. acme-videos runs in backend, volto-videos in volto, aurora-videos in aurora, and the shared videos-core in both volto and aurora.
+```{figure} /_static/explanation/packages-and-apps.svg
+:alt: Four packages above three apps. acme-videos runs in backend, volto-videos in volto, aurora-videos in aurora, and the shared videos-core in both volto and aurora.
 
-Packages are versioned and released. Components are the apps they run in.
+Packages are versioned and released. Apps are where they run.
 ```
 
-Components exist because packages and apps are not the same thing.
+Apps exist because packages and apps are not the same thing.
 A repository can develop one set of frontend packages in two apps, a Volto site and an Aurora site, each pinning its own base package.
 A shared package then belongs to both apps, and an upgrade of Volto must not touch the Aurora app.
 
-A repository that declares no components gets two implicit ones, `backend` and `frontend`, derived from the primary packages.
+A repository that declares no apps gets two implicit ones, `backend` and `frontend`, derived from the primary packages.
 Nothing changes for such a repository.
-A repository that declares components with `[[component]]` tables lists, for each package, the components it belongs to.
-{doc}`components` describes the two modes and when to move from one to the other.
+A repository that declares apps with `[[app]]` tables lists, for each package, the apps it belongs to.
+{doc}`apps` describes the two modes and when to move from one to the other.
 
 (repository-model-specs)=
 
@@ -96,12 +96,12 @@ The first specification of `repository.toml` described one `[backend]` table and
 It could not describe a second Python package, a published add-on next to the site's own package, or two frontends.
 
 The second specification, selected with `spec_version = "2"`, replaces those tables with a list of `[[package]]` tables, each with a type.
-It adds the `[[component]]` tables and groups the towncrier options of each package in a `towncrier` table.
+It adds the `[[app]]` tables and groups the towncrier options of each package in a `towncrier` table.
 A file without `spec_version` is read as specification 1 and keeps working.
 `repoplone settings migrate` rewrites it to specification 2 and keeps its comments.
 
 ```{seealso}
 - {doc}`/reference/repository-toml`, for every table and key.
-- {doc}`components`, for repositories with several apps.
+- {doc}`apps`, for repositories with several apps.
 - {doc}`/how-to/migrate-from-1x`, to move a repository to specification 2.
 ```

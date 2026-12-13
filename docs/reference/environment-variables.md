@@ -46,7 +46,7 @@ Each must be on the `PATH` for the commands that need it.
 | `uvx towncrier` | `release`, `changelog preview` | Builds changelogs. Requires towncrier 25.8.0 or later. |
 | `gh auth token` | `release` | Reads a GitHub token, after a confirmation. |
 | `pocompile` | `release` | Compiles the `.po` files of each Python package. It comes with repoplone. |
-| `make <component>-install` | `deps upgrade`, `deps sync` | Installs a component and updates its lockfile. |
+| `make <app>-install` | `deps upgrade`, `deps sync` | Installs an app and updates its lockfile. |
 
 repoplone also uses git, through GitPython, and hatch, to read and set the version of Python packages.
 

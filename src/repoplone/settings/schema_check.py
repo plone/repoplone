@@ -2,12 +2,14 @@
 
 A spec 2 file is validated against the shipped schema when it is loaded. Each
 problem becomes one readable message naming the ``[[package]]`` or
-``[[component]]`` table and the key, so a warning or a sanity-check error
+``[[app]]`` table and the key, so a warning or a sanity-check error
 points at the line to fix. Loading still succeeds: the schema reports what
 repoplone would otherwise ignore, it does not stop a file from working.
 """
 
+from collections.abc import Callable
 from difflib import get_close_matches
+from functools import partial
 from pathlib import Path
 from repoplone import schemas
 from repoplone.settings import spec
@@ -18,9 +20,10 @@ import tomlkit
 
 
 #: Array of tables whose entries are described by their own ``[[name]]`` label.
-TABLE_LABELS = {
+TABLE_LABELS: dict[str, Callable[[Any, int], str]] = {
     "package": spec._package_label,
-    "component": spec._component_label,
+    spec.APP_TABLE: spec._app_label,
+    spec.LEGACY_APP_TABLE: partial(spec._app_label, key=spec.LEGACY_APP_TABLE),
 }
 
 
@@ -50,33 +53,61 @@ PUBLISH_DEPRECATION = (
 )
 
 
-def deprecations(settings_path: Path) -> list[str]:
-    """Return one message per ``[[package]]`` that still sets ``publish``.
+#: Message for ``[[component]]`` tables, read as ``[[app]]`` until 2.x.
+APP_TABLE_DEPRECATION = (
+    "[[component]] is deprecated: rename it to [[app]]. "
+    "Run `repoplone settings migrate` to convert this file."
+)
 
-    A deprecation is not a problem: the file loads and the key keeps working.
-    These messages are warnings, so ``settings sanity-check`` reports them
-    without failing.
+#: Message for a ``components`` key, read as ``apps`` until 2.x.
+PACKAGE_APPS_DEPRECATION = (
+    "components is deprecated: rename it to apps. "
+    "Run `repoplone settings migrate` to convert this file."
+)
+
+#: Deprecated package keys, mapped to the message that names the replacement.
+PACKAGE_DEPRECATIONS: dict[str, str] = {
+    "publish": PUBLISH_DEPRECATION,
+    spec.LEGACY_PACKAGE_APPS_KEY: PACKAGE_APPS_DEPRECATION,
+}
+
+
+def deprecations(settings_path: Path) -> list[str]:
+    """Return one message per deprecated name a spec 2 file still uses.
+
+    These are ``[[component]]`` tables, and the ``publish`` and ``components``
+    keys of a ``[[package]]``. A deprecation is not a problem: the file loads
+    and the name keeps working. These messages are warnings, so
+    ``settings sanity-check`` reports them without failing.
 
     :param settings_path: Path of the ``repository.toml`` to check.
-    :returns: The messages, in document order; empty when no table uses it.
+    :returns: The messages, in document order; empty when the file uses none.
     """
     data = tomlkit.parse(settings_path.read_text()).unwrap()
-    return [
-        f"{spec._package_label(entry, position)}: {PUBLISH_DEPRECATION}"
-        for position, entry in enumerate(data.get("package", []))
-        if isinstance(entry, dict) and "publish" in entry
-    ]
+    messages = []
+    if spec.LEGACY_APP_TABLE in data:
+        messages.append(APP_TABLE_DEPRECATION)
+    for position, entry in enumerate(data.get("package", [])):
+        if not isinstance(entry, dict):
+            continue
+        label = spec._package_label(entry, position)
+        messages.extend(
+            f"{label}: {message}"
+            for key, message in PACKAGE_DEPRECATIONS.items()
+            if key in entry
+        )
+    return messages
 
 
 def _in_scope(path: Any) -> bool:
-    """Return whether an error belongs to a package or component table.
+    """Return whether an error belongs to a package or app table.
 
     Other tables, such as ``[repository.release]``, have their own checks with
     their own messages, which name the step or key at fault. Reporting the
     schema's version of the same problem would only repeat them, less clearly.
 
     :param path: The error path, from the root of the file.
-    :returns: ``True`` for an error inside a ``[[package]]`` or ``[[component]]``.
+    :returns: ``True`` for an error inside a ``[[package]]`` or ``[[app]]``.
     """
     return bool(path) and path[0] in TABLE_LABELS
 
@@ -120,7 +151,7 @@ def _describe(error: Any, data: dict, schema: dict, cls: type) -> list[str]:
     """
     label, below = _location(error.absolute_path, data)
     if error.validator == "not" and not below:
-        return [f"{label}: sets both publish and publishing. Remove publish."]
+        return [_both_names_message(label, error.schema)]
     if error.validator == "additionalProperties":
         table = _at(data, error.absolute_path)
         known = error.schema.get("properties", {})
@@ -137,6 +168,28 @@ def _describe(error: Any, data: dict, schema: dict, cls: type) -> list[str]:
     if key is None:
         return [f"{where}: {error.message}"]
     return [f"{where}: key {key!r}: {error.message}"]
+
+
+#: Pairs of keys that say the same thing, mapped to the deprecated one.
+DEPRECATED_OF_PAIR: dict[frozenset[str], str] = {
+    frozenset({"publish", "publishing"}): "publish",
+    frozenset({spec.PACKAGE_APPS_KEY, spec.LEGACY_PACKAGE_APPS_KEY}): (
+        spec.LEGACY_PACKAGE_APPS_KEY
+    ),
+}
+
+
+def _both_names_message(label: str, rule: dict) -> str:
+    """Return the message for a table that sets a key and its deprecated name.
+
+    :param label: The label of the table.
+    :param rule: The schema rule that failed: ``not`` both keys required.
+    :returns: The message, naming the key to remove.
+    """
+    keys = list(rule.get("not", {}).get("required", []))
+    deprecated = DEPRECATED_OF_PAIR.get(frozenset(keys), keys[0] if keys else "")
+    current = next((key for key in keys if key != deprecated), "")
+    return f"{label}: sets both {deprecated} and {current}. Remove {deprecated}."
 
 
 def _where(label: str, table_path: list) -> str:

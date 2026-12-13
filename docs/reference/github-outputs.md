@@ -26,30 +26,31 @@ The outputs come in this order.
 
 | Output | Format | Value |
 |---|---|---|
-| `components` | JSON list | One object per component. See {ref}`reference-github-outputs-component`. |
+| `apps` | JSON list | One object per app. See {ref}`reference-github-outputs-app`. |
+| `components` | JSON list | Deprecated: the same value as `apps`, under its old name. Removed when repoplone 2.0 is released. |
 | `packages` | JSON list | One object per enabled package. See {ref}`reference-github-outputs-package`. |
 | `image-name-prefix` | text | `[repository] container_images_prefix`, or empty. |
-| `<component>-version` | text | The version of the component's base package. One line per component. |
-| `<component>-volto-version` | text | The Volto core version of a `node-volto` component. Only for `node-volto` components. |
-| `paths-filter` | multi-line, delimiter `REPOPLONE_PATHS_FILTER` | A `dorny/paths-filter` filter: one key per component, listing its watch paths. |
+| `<app>-version` | text | The version of the app's base package. One line per app. |
+| `<app>-volto-version` | text | The Volto core version of a `node-volto` app. Only for `node-volto` apps. |
+| `paths-filter` | multi-line, delimiter `REPOPLONE_PATHS_FILTER` | A `dorny/paths-filter` filter: one key per app, listing its watch paths. |
 
-A repository without `[[component]]` tables reports its implicit `backend` and `frontend` components.
+A repository without `[[app]]` tables reports its implicit `backend` and `frontend` apps.
 
-(reference-github-outputs-component)=
+(reference-github-outputs-app)=
 
-### Component object
+### App object
 
 | Key | Type | Value |
 |---|---|---|
-| `name` | string | Component name. |
-| `type` | string | Component type, such as `node-volto`. |
-| `path` | string | Folder of the component, relative to the repository root. `.` for the root. |
+| `name` | string | App name. |
+| `type` | string | App type, such as `node-volto`. |
+| `path` | string | Folder of the app, relative to the repository root. `.` for the root. |
 | `base_package` | string | Base package, or empty. |
-| `base_package_version` | string | Version of the base package the component pins, or empty. |
-| `volto_version` | string | Volto core version of a `node-volto` component, or empty. |
+| `base_package_version` | string | Version of the base package the app pins, or empty. |
+| `volto_version` | string | Volto core version of a `node-volto` app, or empty. |
 | `image_name` | string | `<image-name-prefix>-<name>`, or empty without a prefix. |
-| `packages` | list of strings | Names of the packages that list the component. |
-| `watch_paths` | list of strings | Glob patterns of the folders whose changes affect the component: its own folder, then the folders of its packages that are outside it. `**` for a component at the root. |
+| `packages` | list of strings | Names of the packages that list the app. |
+| `watch_paths` | list of strings | Glob patterns of the folders whose changes affect the app: its own folder, then the folders of its packages that are outside it. `**` for an app at the root. |
 
 (reference-github-outputs-package)=
 
@@ -66,7 +67,8 @@ A repository without `[[component]]` tables reports its implicit `backend` and `
 | `index` | string | Registry the package is published to. |
 | `changelog` | string | Changelog file, relative to the repository root. |
 | `towncrier` | string | towncrier configuration file, relative to the repository root. |
-| `components` | list of strings | Names of the components the package belongs to. |
+| `apps` | list of strings | Names of the apps the package belongs to. |
+| `components` | list of strings | Deprecated: the same value as `apps`, under its old name. Removed when repoplone 2.0 is released. |
 
 (reference-github-outputs-changelog-check)=
 

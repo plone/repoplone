@@ -14,20 +14,19 @@ myst:
 This guide shows you how to upgrade the base package of one app in a repository.
 The base package is Plone for a backend, and Volto or Aurora for a frontend.
 
-Each app is a {term}`component`.
-In a repository without `[[component]]` tables, the apps are `backend` and `frontend`.
+In a repository without `[[app]]` tables, the {term}`apps <app>` are `backend` and `frontend`.
 
 (how-to-upgrade-base-packages-check)=
 
 ## See what is out of date
 
-List the base package of each component.
+List the base package of each app.
 
 ```shell
 uvx repoplone@{{ repoplone_version }} deps info
 ```
 
-Compare the version each component pins with the latest release on PyPI or npm.
+Compare the version each app pins with the latest release on PyPI or npm.
 For Plone, the latest release comes from `dist.plone.org`, which also lists releases that do not publish a new `Products.CMFPlone`.
 PyPI is the fallback when `dist.plone.org` cannot be read.
 
@@ -35,14 +34,14 @@ PyPI is the fallback when `dist.plone.org` cannot be read.
 uvx repoplone@{{ repoplone_version }} deps check
 ```
 
-The table has one row per component, with its base package, the version it uses, and the latest version.
-A Python component that is not managed by uv shows `not managed by uv` instead of the latest version.
+The table has one row per app, with its base package, the version it uses, and the latest version.
+A Python app that is not managed by uv shows `not managed by uv` instead of the latest version.
 
 (how-to-upgrade-base-packages-upgrade)=
 
-## Upgrade one component
+## Upgrade one app
 
-Upgrade a component to the latest release of its base package.
+Upgrade an app to the latest release of its base package.
 
 ```shell
 uvx repoplone@{{ repoplone_version }} deps upgrade backend
@@ -54,18 +53,18 @@ Or to a version of your choice.
 uvx repoplone@{{ repoplone_version }} deps upgrade backend 6.1.4
 ```
 
-For a Node component, give the version in semantic versioning syntax, such as `19.0.0-alpha.7`.
+For a Node app, give the version in semantic versioning syntax, such as `19.0.0-alpha.7`.
 repoplone refuses a Python-style version such as `19.0.0a7`, and suggests the right spelling.
 
-repoplone edits the file where the component pins its base package.
+repoplone edits the file where the app pins its base package.
 
-| Component type | File repoplone edits |
+| App type | File repoplone edits |
 |---|---|
-| `python-plone` | The constraints and the pin of `Products.CMFPlone` in `pyproject.toml`, and `version.txt` when the component has one. |
+| `python-plone` | The constraints and the pin of `Products.CMFPlone` in `pyproject.toml`, and `version.txt` when the app has one. |
 | `node-volto` | The `@plone/volto` tag in `mrs.developer.json`, or the dependency in `package.json` when there is no `mrs.developer.json` entry. |
 | `node-aurora` | The `@plone/aurora` entry of `configDependencies` in `pnpm-workspace.yaml`. Comments in the file stay. |
 
-After the edit, repoplone runs `make <component>-install` to update the component's lockfile.
+After the edit, repoplone runs `make <app>-install` to update the app's lockfile.
 It then reminds you to add a news fragment, and names the folder.
 
 (how-to-upgrade-base-packages-constraints)=
@@ -103,13 +102,13 @@ Give a version instead.
 
 ## Update the lockfiles only
 
-To refresh the lockfile of a component without changing any pin, run its install target through repoplone.
+To refresh the lockfile of an app without changing any pin, run its install target through repoplone.
 
 ```shell
 uvx repoplone@{{ repoplone_version }} deps sync volto
 ```
 
-Without a component name, `deps sync` installs every component in turn.
+Without an app name, `deps sync` installs every app in turn.
 
 ```{seealso}
 - {doc}`upgrade-a-volto-distribution`, when the frontend builds on a Volto distribution.

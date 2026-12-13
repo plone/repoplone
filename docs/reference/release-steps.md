@@ -93,7 +93,7 @@ Check that the warning lists only files the release wrote.
   compiles its `.po` files,
   sets its version with hatch,
   builds its changelog with towncrier and deletes its news fragments,
-  and copies that changelog to each component whose `changelog_package` names the package.
+  and copies that changelog to each app whose `changelog_package` names the package.
   With `mode = "local"`, it then empties `dist/`, runs `uv build`, and runs `uv publish --publish-url <index>`.
   With `mode = "trusted"` or `"none"`, it stops after the changelog: a workflow uploads a `trusted` package, and a `none` package is not uploaded.
   It fails when uv skips a file, and prints the warning of uv.
@@ -103,7 +103,7 @@ Check that the warning lists only files the release wrote.
 
 `release_node`
 : For each enabled Node package, converts the version to semantic versioning syntax, such as `1.0.0-alpha.1`.
-  With `mode = "trusted"` or `"none"`, it writes the version to `package.json`, builds the changelog with towncrier, and copies it to components as above.
+  With `mode = "trusted"` or `"none"`, it writes the version to `package.json`, builds the changelog with towncrier, and copies it to apps as above.
   It writes `package.json` back with an indentation of two spaces.
   With `mode = "local"`, it runs `npx release-it --ci --no-git --no-github.release` in the package folder, with the index as the npm registry.
   It skips a package whose version is already on its registry.

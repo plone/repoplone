@@ -10,6 +10,7 @@ from repoplone.utils import versions
 from repoplone.utils._path import frontend_root
 from repoplone.utils.dependencies import frontend as frontend_utils
 from repoplone.utils.dependencies import pyproject as pyproject_utils
+from typing import Any
 
 import tomlkit
 
@@ -239,8 +240,55 @@ def _get_package_info(
         "type": package_type,
         "primary": bool(package_settings.get("primary", False)),
         "section": section,
+        **listing_keys(package_settings),
+        "media": _media(package_settings.get("media", None)),
     }
     return payload
+
+
+#: Listing metadata keys a ``[repository]`` table and a ``[[package]]`` share.
+LISTING_KEYS: tuple[str, ...] = ("description", "documentation_url", "keywords")
+
+
+def listing_keys(
+    table: Any, keys: tuple[str, ...] = (*LISTING_KEYS, "issues_url")
+) -> dict:
+    """Return the listing metadata a table declares, empty where it has none.
+
+    :param table: Raw ``[repository]`` or ``[[package]]`` table.
+    :param keys: The keys to read.
+    :returns: Each key, as a string, or as a list of strings for ``keywords``.
+    """
+    values: dict[str, Any] = {}
+    for key in keys:
+        raw = table.get(key, None) if table else None
+        if key == "keywords":
+            values[key] = [str(item) for item in (raw or []) if str(item)]
+        else:
+            values[key] = str(raw or "")
+    return values
+
+
+def _media(raw: Any) -> list[t.Media]:
+    """Return the media a ``[[package]]`` table lists.
+
+    The schema check reports a malformed entry, so an entry is read as it is.
+
+    :param raw: The ``media`` array, or ``None``.
+    :returns: One item per entry, in document order.
+    """
+    items = []
+    for entry in raw or []:
+        if not hasattr(entry, "get"):
+            continue
+        items.append(
+            t.Media(
+                url=str(entry.get("url", "") or ""),
+                type=str(entry.get("type", "") or t.MEDIA_IMAGE),
+                caption=str(entry.get("caption", "") or ""),
+            )
+        )
+    return items
 
 
 def _get_python_version(package_settings: DynaBox, data: tomlkit.TOMLDocument) -> str:
@@ -286,8 +334,8 @@ def _build_backend_package(
     :param package_type: Canonical package type.
     :param spec_version: Spec version of the file.
     :param read_base_versions: Whether to read the base package version from
-        the package. A file with ``[[component]]`` tables reads it from the
-        component instead.
+        the package. A file with ``[[app]]`` tables reads it from the
+        app instead.
     :returns: The package.
     """
     version_func = versions.get_backend_version
@@ -349,8 +397,8 @@ def _build_frontend_package(
     :param package_type: Canonical package type.
     :param spec_version: Spec version of the file.
     :param read_base_versions: Whether to read the base package and Volto
-        versions from the package's workspace. A file with ``[[component]]``
-        tables reads them from the component instead.
+        versions from the package's workspace. A file with ``[[app]]``
+        tables reads them from the app instead.
     :returns: The package.
     """
     version_func = versions.get_frontend_version
@@ -401,7 +449,7 @@ def build_package(
     :param package_settings: Raw ``[[package]]`` entry.
     :param package_type: Canonical package type.
     :param read_base_versions: Whether the package reads its own base package
-        version; ``False`` when the file declares components.
+        version; ``False`` when the file declares apps.
     :returns: The package.
     """
     family = t.PACKAGE_FAMILIES[package_type]

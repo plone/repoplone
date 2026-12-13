@@ -1,9 +1,9 @@
-"""Build the components of a repository: the apps its packages are developed in.
+"""Build the apps of a repository: the places its packages are developed in.
 
-A file can declare components with ``[[component]]`` tables (*explicit*
-mode). Without them, repoplone derives *implicit* components named
-``backend`` and ``frontend`` from the primary package of each family, which
-reproduces what every repository did before components existed.
+A file can declare apps with ``[[app]]`` tables (*explicit* mode). Without
+them, repoplone derives *implicit* apps named ``backend`` and ``frontend``
+from the primary package of each family, which reproduces what every
+repository did before apps existed.
 """
 
 from collections.abc import Iterable
@@ -17,11 +17,11 @@ from typing import Any
 
 PYPROJECT_TOML = "pyproject.toml"
 
-#: File holding a python component's base package version, relative to its
+#: File holding a python app's base package version, relative to its
 #: path, when its ``pyproject.toml`` does not pin it.
 DEFAULT_BASE_PACKAGE_VERSION_FILE = "version.txt"
 
-#: Names of the implicit components, by family.
+#: Names of the implicit apps, by family.
 IMPLICIT_NAMES: dict[str, str] = {
     t.FAMILY_PYTHON: "backend",
     t.FAMILY_NODE: "frontend",
@@ -29,10 +29,10 @@ IMPLICIT_NAMES: dict[str, str] = {
 
 
 def image_name(prefix: str, name: str) -> str:
-    """Return the container image name of a component.
+    """Return the container image name of an app.
 
     :param prefix: ``[repository] container_images_prefix``.
-    :param name: Component name.
+    :param name: App name.
     :returns: ``<prefix>-<name>``, or an empty string without a prefix.
     """
     return f"{prefix}-{name}" if prefix else ""
@@ -52,13 +52,13 @@ def _relative(root_path: Path, path: Path) -> str:
 
 
 def watch_paths(root_path: Path, paths: Iterable[Path]) -> list[str]:
-    """Return the glob patterns a change to a component is detected with.
+    """Return the glob patterns a change to an app is detected with.
 
-    A package inside the component's path is already covered by its pattern,
+    A package inside the app's path is already covered by its pattern,
     so only paths outside every earlier one get their own.
 
     :param root_path: Repository root.
-    :param paths: The component path, then the paths of its packages.
+    :param paths: The app path, then the paths of its packages.
     :returns: One ``<path>/**`` pattern per path not already covered, in order.
     """
     kept: list[Path] = []
@@ -82,9 +82,9 @@ def _pyproject(path: Path) -> Path | None:
 def python_base_package_version(
     pyproject: Path | None, base_package: str, version_file: Path | None
 ) -> str:
-    """Return the version a python component pins its base package to.
+    """Return the version a python app pins its base package to.
 
-    :param pyproject: The component's ``pyproject.toml``, if it has one.
+    :param pyproject: The app's ``pyproject.toml``, if it has one.
     :param base_package: Name of the base package.
     :param version_file: File holding the version when ``pyproject.toml``
         does not pin it.
@@ -98,19 +98,17 @@ def python_base_package_version(
     return version
 
 
-def node_base_package_version(
-    component_type: str, path: Path, base_package: str
-) -> str:
-    """Return the version a node component uses of its base package.
+def node_base_package_version(app_type: str, path: Path, base_package: str) -> str:
+    """Return the version a node app uses of its base package.
 
-    :param component_type: Canonical component type.
-    :param path: Workspace root of the component.
+    :param app_type: Canonical app type.
+    :param path: Workspace root of the app.
     :param base_package: Name of the base package.
     :returns: The version, or an empty string when nothing records it.
     """
     if not base_package:
         return ""
-    if component_type == "node-aurora":
+    if app_type == "node-aurora":
         version = frontend_utils.config_dependency_version(path, base_package)
         if version:
             return version
@@ -118,50 +116,51 @@ def node_base_package_version(
 
 
 def _members(package_tables: list, name: str) -> list[str]:
-    """Return the names of the packages that list a component.
+    """Return the names of the packages that list an app.
 
     :param package_tables: The raw ``[[package]]`` entries.
-    :param name: Component name.
+    :param name: App name.
     :returns: Package names, in document order.
     """
+    # The tables are already checked, so at most one of the two keys is set.
+    # ``components`` is the deprecated name of ``apps``.
     return [
         str(table.get("name", ""))
         for table in package_tables
-        if name in (table.get("components", None) or [])
+        if name in (table.get("apps", None) or table.get("components", None) or [])
     ]
 
 
 def build_explicit(
     root_path: Path,
-    component_tables: list,
+    app_tables: list,
     package_tables: list,
     packages: list[t.Package],
     prefix: str,
-) -> list[t.Component]:
-    """Build the components a file declares.
+) -> list[t.App]:
+    """Build the apps a file declares.
 
     :param root_path: Repository root.
-    :param component_tables: The raw ``[[component]]`` entries, already checked.
+    :param app_tables: The raw ``[[app]]`` entries, already checked.
     :param package_tables: The raw ``[[package]]`` entries.
     :param packages: The packages built from those entries.
     :param prefix: ``[repository] container_images_prefix``.
-    :returns: The components, in document order.
+    :returns: The apps, in document order.
     """
     by_name = {package.name: package for package in packages}
-    components = []
-    for table in component_tables:
+    apps = []
+    for table in app_tables:
         name = str(table["name"])
-        component_type = t.PACKAGE_TYPE_ALIASES.get(str(table["type"]), table["type"])
+        app_type = t.PACKAGE_TYPE_ALIASES.get(str(table["type"]), table["type"])
         path = (root_path / str(table["path"])).resolve()
         base_package = str(
-            table.get("base_package", "")
-            or t.DEFAULT_BASE_PACKAGES.get(component_type, "")
+            table.get("base_package", "") or t.DEFAULT_BASE_PACKAGES.get(app_type, "")
         )
         members = _members(package_tables, name)
         member_paths = [by_name[member].path for member in members if member in by_name]
-        component: dict[str, Any] = {
+        app: dict[str, Any] = {
             "name": name,
-            "type": component_type,
+            "type": app_type,
             "path": path,
             "base_package": base_package,
             "packages": members,
@@ -169,34 +168,34 @@ def build_explicit(
             "image_name": image_name(prefix, name),
             "watch_paths": watch_paths(root_path, [path, *member_paths]),
         }
-        if t.PACKAGE_FAMILIES[component_type] == t.FAMILY_PYTHON:
+        if t.PACKAGE_FAMILIES[app_type] == t.FAMILY_PYTHON:
             pyproject = _pyproject(path)
             version_file = path / str(
                 table.get("base_package_version_file", "")
                 or DEFAULT_BASE_PACKAGE_VERSION_FILE
             )
-            component["pyproject"] = pyproject
-            component["base_package_version_file"] = version_file
-            component["managed_by_uv"] = bool(
+            app["pyproject"] = pyproject
+            app["base_package_version_file"] = version_file
+            app["managed_by_uv"] = bool(
                 pyproject and pyproject_utils.managed_by_uv(pyproject)
             )
-            component["base_package_version"] = python_base_package_version(
+            app["base_package_version"] = python_base_package_version(
                 pyproject, base_package, version_file
             )
         else:
-            component["base_package_version"] = node_base_package_version(
-                component_type, path, base_package
+            app["base_package_version"] = node_base_package_version(
+                app_type, path, base_package
             )
-            if component_type == "node-volto":
-                component["volto_version"] = (
+            if app_type == "node-volto":
+                app["volto_version"] = (
                     frontend_utils.package_version(path, "@plone/volto") or ""
                 )
-        components.append(t.Component(**component))
-    return components
+        apps.append(t.App(**app))
+    return apps
 
 
 def implicit_pyproject(root_path: Path, package_path: Path) -> Path | None:
-    """Return the ``pyproject.toml`` an implicit backend component edits.
+    """Return the ``pyproject.toml`` an implicit backend app edits.
 
     The repository root is tried first, then the package path: the lookup
     ``deps`` commands have always made.
@@ -214,8 +213,8 @@ def derive_implicit(
     backend: t.BackendPackage,
     frontend: t.FrontendPackage,
     prefix: str,
-) -> list[t.Component]:
-    """Derive the components of a file that declares none.
+) -> list[t.App]:
+    """Derive the apps of a file that declares none.
 
     :param root_path: Repository root.
     :param packages: Every package of the file.
@@ -224,12 +223,12 @@ def derive_implicit(
     :param prefix: ``[repository] container_images_prefix``.
     :returns: ``backend`` and ``frontend``, for each family that has a package.
     """
-    components = []
+    apps = []
     if backend.enabled:
         name = IMPLICIT_NAMES[t.FAMILY_PYTHON]
         members = [p for p in packages if p.family == t.FAMILY_PYTHON and p.enabled]
-        components.append(
-            t.Component(
+        apps.append(
+            t.App(
                 name=name,
                 type=backend.type or "python-plone",
                 path=backend.path,
@@ -252,8 +251,8 @@ def derive_implicit(
         name = IMPLICIT_NAMES[t.FAMILY_NODE]
         members = [p for p in packages if p.family == t.FAMILY_NODE and p.enabled]
         path = frontend_root(root_path, frontend.path)
-        components.append(
-            t.Component(
+        apps.append(
+            t.App(
                 name=name,
                 type=frontend.type or "node-volto",
                 path=path,
@@ -267,27 +266,27 @@ def derive_implicit(
                 implicit=True,
             )
         )
-    return components
+    return apps
 
 
-def alias_component(components: list[t.Component], family: str) -> t.Component | None:
-    """Return the component ``settings.backend`` or ``settings.frontend`` reports.
+def alias_app(apps: list[t.App], family: str) -> t.App | None:
+    """Return the app ``settings.backend`` or ``settings.frontend`` reports.
 
-    :param components: The repository's components.
+    :param apps: The repository's apps.
     :param family: Family of the alias.
-    :returns: The component named ``backend`` / ``frontend``; else the first
-        python component, or the first ``node-volto`` one, then the first node
-        one; ``None`` when the family has no component.
+    :returns: The app named ``backend`` / ``frontend``; else the first
+        python app, or the first ``node-volto`` one, then the first node
+        one; ``None`` when the family has no app.
     """
     name = IMPLICIT_NAMES[family]
-    for component in components:
-        if component.name == name and component.family == family:
-            return component
+    for app in apps:
+        if app.name == name and app.family == family:
+            return app
     if family == t.FAMILY_NODE:
-        for component in components:
-            if component.type == "node-volto":
-                return component
-    for component in components:
-        if component.family == family:
-            return component
+        for app in apps:
+            if app.type == "node-volto":
+                return app
+    for app in apps:
+        if app.family == family:
+            return app
     return None

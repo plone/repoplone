@@ -218,7 +218,7 @@ def test_spec1_packages_are_normalized_into_the_list(
     assert result.frontend is result.packages[1]
 
 
-def test_spec1_disabled_component_is_absent_from_packages(
+def test_spec1_disabled_app_is_absent_from_packages(
     test_backend_only_no_section_project, bust_path_cache
 ):
     result = settings.get_settings()
@@ -232,7 +232,7 @@ def test_flat_array_requires_spec_2(load):
         load("spec1_invalid_flat_package.toml")
 
 
-def test_component_tables_are_rejected_in_spec_2(load):
+def test_app_tables_are_rejected_in_spec_2(load):
     with pytest.raises(spec.RepositorySpecError, match=r"\[backend.package\]"):
         load("spec2_invalid_component_tables.toml")
 

@@ -61,7 +61,7 @@ Then run `repoplone settings sanity-check` to check the whole file.
 ╰─────────────────────────────────────────────────────────────────────────────────╯
 ```
 
-A `[[package]]` or `[[component]]` table has a key that specification 2 does not know, or that does not apply to its type.
+A `[[package]]` or `[[app]]` table has a key that specification 2 does not know, or that does not apply to its type.
 The command goes on, and the key has no effect.
 
 Rename or remove the key.
@@ -270,7 +270,7 @@ Create the GitHub release yourself, as {ref}`how-to-release-restart-github` show
 
 (how-to-troubleshoot-semver)=
 
-### A Python-style version for a Node component
+### A Python-style version for a Node app
 
 <!-- check: exit 1 -->
 <!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo semver fake-project; repoplone deps upgrade frontend 19.0.0a7 -->
@@ -292,11 +292,11 @@ Give the version the message suggests.
  - Error running 'make frontend-install': There was an error while running make: make: *** No rule to make target 'frontend-install'.  Stop.
 ```
 
-`deps upgrade` and `deps sync` run `make <component>-install` at the root of the repository.
+`deps upgrade` and `deps sync` run `make <app>-install` at the root of the repository.
 The `Makefile` has no such target, or there is no `Makefile`.
 `deps upgrade` has already changed the pin.
 
-Add the target, as {ref}`reference-requirements-makefile` describes, then run `repoplone deps sync <component>`.
+Add the target, as {ref}`reference-requirements-makefile` describes, then run `repoplone deps sync <app>`.
 
 (how-to-troubleshoot-local-step)=
 

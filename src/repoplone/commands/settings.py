@@ -47,10 +47,11 @@ def github_outputs(ctx: typer.Context):
 
         uvx repoplone settings github-outputs >> "$GITHUB_OUTPUT"
 
-    Outputs: `components` and `packages` as compact JSON (for `fromJSON()`
-    matrices), `image-name-prefix`, one `<component>-version` per component,
-    `<component>-volto-version` for Volto components, and `paths-filter`, a
-    filter `dorny/paths-filter` accepts, with one entry per component.
+    Outputs: `apps` and `packages` as compact JSON (for `fromJSON()`
+    matrices), `image-name-prefix`, one `<app>-version` per app,
+    `<app>-volto-version` for Volto apps, and `paths-filter`, a
+    filter `dorny/paths-filter` accepts, with one entry per app.
+    `components` repeats `apps` under its deprecated name.
     """
     settings: t.RepositorySettings = ctx.obj.settings
     # Raw echo, not the rich console: it would wrap long lines and read the
@@ -155,13 +156,15 @@ def migrate(
             help="repository.toml to migrate. Defaults to the detected one.",
         ),
     ] = None,
-    components: Annotated[
+    apps: Annotated[
         bool,
         typer.Option(
+            "--apps",
             "--components",
             help=(
-                "Also write the implicit backend and frontend components out "
-                "as \\[\\[component]] tables. Works on a specification 2 file too."
+                "Also write the implicit backend and frontend apps out "
+                "as \\[\\[app]] tables. Works on a specification 2 file too. "
+                "--components is a deprecated alias."
             ),
         ),
     ] = False,
@@ -171,27 +174,27 @@ def migrate(
     Comments and formatting are preserved. The result is validated against the
     specification 2 JSON Schema before anything is written.
 
-    With `--components`, the components repoplone derives for the file are
-    written out as `\\[\\[component]]` tables, and each package lists the
-    components it belongs to.
+    With `--apps`, the apps repoplone derives for the file are
+    written out as `\\[\\[app]]` tables, and each package lists the
+    apps it belongs to.
     """
     settings: t.RepositorySettings = ctx.obj.settings
     default_target = settings.root_path / migrate_utils.SETTINGS_FILE
     target = path or default_target
     specs = None
-    if components:
+    if apps:
         if target.resolve() != default_target.resolve():
             dutils.print(
-                "[bold red]--components only works on the detected "
-                "repository.toml[/bold red]: it writes out the components "
+                "[bold red]--apps only works on the detected "
+                "repository.toml[/bold red]: it writes out the apps "
                 "repoplone derives for that file."
             )
             raise typer.Exit(code=1)
-        if settings.explicit_components:
-            # Raw echo: rich would read [[component]] as markup.
-            typer.echo("repository.toml already declares [[component]] tables.")
+        if settings.explicit_apps:
+            # Raw echo: rich would read [[app]] as markup.
+            typer.echo("repository.toml already declares [[app]] tables.")
             raise typer.Exit(code=1)
-        specs = migrate_utils.component_specs(settings.components, settings.root_path)
+        specs = migrate_utils.app_specs(settings.apps, settings.root_path)
     try:
         text, notes = migrate_utils.migrate_file(target, specs)
     except migrate_utils.MigrationError as exc:
@@ -207,8 +210,8 @@ def migrate(
         typer.echo(f"\nDry run: {target} was not modified.")
         return
     target.write_text(text)
-    if components:
-        typer.echo(f"\nDeclared the components of {target}.")
+    if apps:
+        typer.echo(f"\nDeclared the apps of {target}.")
     else:
         typer.echo(f"\nMigrated {target} to specification 2.")
 

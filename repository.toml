@@ -3,9 +3,12 @@ spec_version = "2"
 
 [repository]
 name = "repoplone"
+description = "Toolset for Plone mono repo maintainers."
 changelog = "CHANGELOG.md"
 version = "version.txt"
 issues_url = "https://github.com/plone/repoplone/issues"
+documentation_url = "https://plone.github.io/repoplone/"
+keywords = ["Plone", "monorepo", "release", "changelog"]
 
 [[package]]
 type = "python"

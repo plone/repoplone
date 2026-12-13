@@ -28,9 +28,9 @@ AREAS = [
 
 
 @pytest.fixture
-def project(test_components_project, bust_path_cache, initialize_repo) -> Path:
-    initialize_repo(test_components_project)
-    return test_components_project
+def project(test_apps_project, bust_path_cache, initialize_repo) -> Path:
+    initialize_repo(test_apps_project)
+    return test_apps_project
 
 
 @pytest.fixture

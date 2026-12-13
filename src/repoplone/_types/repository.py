@@ -77,6 +77,21 @@ def resolve_primary(packages: list[Package], family: str) -> Package | None:
     return family_packages[0] if family_packages else None
 
 
+#: Kinds of media a package shows in an add-on listing.
+MEDIA_IMAGE = "image"
+MEDIA_VIDEO = "video"
+MEDIA_TYPES: tuple[str, ...] = (MEDIA_IMAGE, MEDIA_VIDEO)
+
+
+@dataclass
+class Media:
+    """An image or a video shown in an add-on listing."""
+
+    url: str
+    type: str = MEDIA_IMAGE
+    caption: str = ""
+
+
 @dataclass
 class Changelogs:
     """Changelog locations."""
@@ -107,6 +122,13 @@ class Package:
     type: str = ""
     primary: bool = False
     section: str = ""
+    # Listing metadata, as ``repository.toml`` declares it: empty when the
+    # file leaves it out. ``utils._listing`` resolves the fallbacks.
+    description: str = ""
+    documentation_url: str = ""
+    issues_url: str = ""
+    keywords: list[str] = field(default_factory=list)
+    media: list[Media] = field(default_factory=list)
 
     @property
     def family(self) -> str:
@@ -149,16 +171,16 @@ class FrontendPackage(Package):
 
 
 @dataclass
-class Component:
+class App:
     """A place where packages are installed and run: a development app.
 
-    A package is something that gets versioned and released; a component is
-    where it is developed. A component owns what belongs to the app rather
+    A package is something that gets versioned and released; an app is
+    where it is developed. An app owns what belongs to the app rather
     than to a single package: its base package and that package's version,
     its lockfile, and the ``make <name>-install`` target that syncs it.
 
-    A file declares components with ``[[component]]`` tables. Without them,
-    repoplone derives *implicit* components named ``backend`` and
+    A file declares apps with ``[[app]]`` tables. Without them,
+    repoplone derives *implicit* apps named ``backend`` and
     ``frontend`` from the primary package of each family, as it always has.
     """
 
@@ -179,11 +201,11 @@ class Component:
 
     @property
     def family(self) -> str:
-        """Return the family this component belongs to, or an empty string."""
+        """Return the family this app belongs to, or an empty string."""
         return PACKAGE_FAMILIES.get(self.type, "")
 
     def sanity(self) -> bool:
-        # An implicit component is derived from its packages, which carry
+        # An implicit app is derived from its packages, which carry
         # their own checks; only a declared path is the file's promise.
         return self.implicit or self.path.exists()
 
@@ -263,7 +285,10 @@ class RepositorySettings:
     issues_url: str = ""
     spec_version: int = 1
     packages: list[Package] = field(default_factory=list)
-    components: list[Component] = field(default_factory=list)
+    description: str = ""
+    documentation_url: str = ""
+    keywords: list[str] = field(default_factory=list)
+    apps: list[App] = field(default_factory=list)
     _tmp_changelog: str = ""
 
     @property
@@ -271,43 +296,37 @@ class RepositorySettings:
         return self.root_path
 
     @property
-    def explicit_components(self) -> bool:
-        """Whether the file declares its components with ``[[component]]``."""
-        return any(not component.implicit for component in self.components)
+    def explicit_apps(self) -> bool:
+        """Whether the file declares its apps with ``[[app]]``."""
+        return any(not app.implicit for app in self.apps)
 
-    def component(self, name: str) -> Component | None:
-        """Return a component by name, ignoring case.
+    def app(self, name: str) -> App | None:
+        """Return an app by name, ignoring case.
 
-        :param name: Component name.
-        :returns: The component, or ``None`` when no component has that name.
+        :param name: App name.
+        :returns: The app, or ``None`` when no app has that name.
         """
         wanted = name.lower()
-        for component in self.components:
-            if component.name.lower() == wanted:
-                return component
+        for app in self.apps:
+            if app.name.lower() == wanted:
+                return app
         return None
 
-    def components_for(self, family: str) -> list[Component]:
-        """Return every component of a family, in document order.
+    def apps_for(self, family: str) -> list[App]:
+        """Return every app of a family, in document order.
 
         :param family: Family name, :data:`FAMILY_PYTHON` or :data:`FAMILY_NODE`.
-        :returns: The components of that family.
+        :returns: The apps of that family.
         """
-        return [
-            component for component in self.components if component.family == family
-        ]
+        return [app for app in self.apps if app.family == family]
 
-    def components_of(self, package_name: str) -> list[Component]:
-        """Return the components a package is installed in.
+    def apps_of(self, package_name: str) -> list[App]:
+        """Return the apps a package is installed in.
 
         :param package_name: Package name.
-        :returns: The components listing the package, in document order.
+        :returns: The apps listing the package, in document order.
         """
-        return [
-            component
-            for component in self.components
-            if package_name in component.packages
-        ]
+        return [app for app in self.apps if package_name in app.packages]
 
     def package(self, name: str) -> Package | None:
         """Return a package by name.
@@ -331,7 +350,7 @@ class RepositorySettings:
     def primary(self, family: str) -> Package | None:
         """Return the primary package of a family.
 
-        The primary package owns the component-level settings: the base package
+        The primary package owns the app-level settings: the base package
         and its constraints, the lockfiles, ``mrs.developer.json``.
 
         :param family: Family name, :data:`FAMILY_PYTHON` or :data:`FAMILY_NODE`.
@@ -347,7 +366,7 @@ class RepositorySettings:
             self.towncrier.sanity(),
             self.changelogs.sanity(),
             *[package.sanity() for package in self.packages],
-            *[component.sanity() for component in self.components],
+            *[app.sanity() for app in self.apps],
         ]
         if not self.packages:
             # Spec 1 keeps checking the disabled placeholders.

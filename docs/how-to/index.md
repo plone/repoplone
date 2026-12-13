@@ -74,7 +74,7 @@ To learn repoplone by doing, follow {doc}`/tutorials/first-release`.
 : Check on every pull request that each changed package has a news fragment.
 
 {doc}`use-in-github-actions`
-: Drive GitHub Actions jobs from `repository.toml`: versions, image names, component matrices, and path filters.
+: Drive GitHub Actions jobs from `repository.toml`: versions, image names, app matrices, and path filters.
 
 (how-to-index-troubleshoot)=
 

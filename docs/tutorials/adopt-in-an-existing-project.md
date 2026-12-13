@@ -243,16 +243,16 @@ uvx repoplone@{{ repoplone_version }} deps info
 ```
 
 ```console
-          Base packages
-┏━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┓
-┃ Component ┃ Package Name      ┃
-┡━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━┩
-│ Backend   │ Products.CMFPlone │
-│ Frontend  │ @plone/volto      │
-└───────────┴───────────────────┘
+         Base packages
+┏━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━┓
+┃ App      ┃ Package Name      ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━┩
+│ Backend  │ Products.CMFPlone │
+│ Frontend │ @plone/volto      │
+└──────────┴───────────────────┘
 ```
 
-repoplone found two {term}`components <component>`, the backend and the frontend, without any `[[component]]` table.
+repoplone found two {term}`apps <app>`, the backend and the frontend, without any `[[app]]` table.
 It derived them from the packages.
 
 Commit the file.
@@ -371,5 +371,5 @@ The project is now described, checked, and ready to release.
 ```{seealso}
 - {doc}`release-a-backend-and-frontend`, to release this project.
 - {doc}`/reference/repository-toml`, for every key of the file you wrote.
-- {doc}`/explanation/components`, for how repoplone derives the components.
+- {doc}`/explanation/apps`, for how repoplone derives the apps.
 ```

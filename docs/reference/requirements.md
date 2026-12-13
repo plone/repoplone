@@ -55,14 +55,14 @@ It does not check the versions of the other tools.
 
 <!-- source: src/repoplone/commands/dependencies/__init__.py _sync_dependencies; src/repoplone/integrations/make.py -->
 
-`repoplone deps sync` and `repoplone deps upgrade` run `make <component>-install` for each component they handle.
+`repoplone deps sync` and `repoplone deps upgrade` run `make <app>-install` for each app they handle.
 `deps upgrade` runs it after it changes the base package pin.
 
 | Fact | Value |
 |---|---|
-| Target | `<component>-install`, such as `backend-install` or `frontend-install`. |
+| Target | `<app>-install`, such as `backend-install` or `frontend-install`. |
 | Folder | The root of the repository, the folder that holds `repository.toml`. |
-| Expected effect | Install the component and update its lockfile. |
+| Expected effect | Install the app and update its lockfile. |
 | Output | Hidden when the target succeeds. |
 | Failure | repoplone prints `Error running 'make <target>':` with the error output of make, and exits with code 1. |
 
@@ -71,7 +71,7 @@ repoplone then exits with code 1.
 `deps upgrade` has already changed the pin at that point.
 
 The targets of the cookieplone templates fit this contract.
-{ref}`how-to-declare-several-frontends-makefile` shows targets for components of your own.
+{ref}`how-to-declare-several-frontends-makefile` shows targets for apps of your own.
 
 (reference-requirements-node)=
 

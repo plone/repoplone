@@ -8,13 +8,26 @@
 
 Release and maintain the repository of a Plone project.
 
-Subcommands: {ref}`changelog <cli-changelog>`, {ref}`components <cli-components>`, {ref}`deps <cli-deps>`, {ref}`packages <cli-packages>`, {ref}`release <cli-release>`, {ref}`settings <cli-settings>`, {ref}`versions <cli-versions>`.
+Subcommands: {ref}`apps <cli-apps>`, {ref}`changelog <cli-changelog>`, {ref}`deps <cli-deps>`, {ref}`metadata <cli-metadata>`, {ref}`packages <cli-packages>`, {ref}`release <cli-release>`, {ref}`settings <cli-settings>`, {ref}`versions <cli-versions>`.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `--version`, `--no-version` | flag | no | - | Report the version of this app. |
 | `--install-completion` | flag | no | - | Install completion for the current shell. |
 | `--show-completion` | flag | no | - | Show completion for the current shell, to copy it or customize the installation. |
+
+(cli-apps)=
+
+### `repoplone apps`
+
+List the apps of the repository, in document order.
+
+| Argument or option | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `--type` | str | no | - | Keep apps of this type, such as python-plone or node-volto. Repeat the option to keep several types. |
+| `--family` | str | no | - | Keep apps of this family: python or node. Repeat to keep several. |
+| `--component`, `--app` | str | no | - | Keep the app with this name. Repeat to keep several. --component is a deprecated alias. |
+| `--json` | flag | no | - | Print a compact JSON list, for a workflow, instead of a table. |
 
 (cli-changelog)=
 
@@ -42,19 +55,6 @@ Report which areas of the repository need a news fragment.
 
 Generate a draft of the final changelog.
 
-(cli-components)=
-
-### `repoplone components`
-
-List the components of the repository, in document order.
-
-| Argument or option | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `--type` | str | no | - | Keep components of this type, such as python-plone or node-volto. Repeat the option to keep several types. |
-| `--family` | str | no | - | Keep components of this family: python or node. Repeat to keep several. |
-| `--component` | str | no | - | Keep the component with this name. Repeat to keep several. |
-| `--json` | flag | no | - | Print a compact JSON list, for a workflow, instead of a table. |
-
 (cli-deps)=
 
 ### `repoplone deps`
@@ -73,11 +73,11 @@ Check latest version of base package and compare it to our current pinning.
 
 ### `repoplone deps constraints`
 
-Update constraints for a python component.
+Update constraints for a python app.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `component` | str | no | `backend` | The Python component whose constraints to update. |
+| `app` | str | no | `backend` | The Python app whose constraints to update. |
 
 (cli-deps-info)=
 
@@ -99,22 +99,33 @@ Stamp the Volto core version into the frontend package.json.
 
 ### `repoplone deps sync`
 
-Sync the lockfile of a component, with `make <component>-install`.
+Sync the lockfile of an app, with `make <app>-install`.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `component` | str | no | `all` | The component whose lockfile to sync: a component name, or 'all' for every component. |
+| `app` | str | no | `all` | The app whose lockfile to sync: an app name, or 'all' for every app. |
 
 (cli-deps-upgrade)=
 
 ### `repoplone deps upgrade`
 
-Upgrade a component's base package to a newer version.
+Upgrade an app's base package to a newer version.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `component` | str | yes | - | The component to upgrade: backend, frontend, or the name of a [[component]]. |
+| `app` | str | yes | - | The app to upgrade: backend, frontend, or the name of a [[app]]. |
 | `version` | str | no | `latest` | The new version of the base package, or 'latest'. |
+
+(cli-metadata)=
+
+### `repoplone metadata`
+
+Print the listing metadata of the repository and its packages as JSON.
+
+| Argument or option | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `--package` | str | no | - | Keep the package with this name. Repeat to keep several. |
+| `--compact` | flag | no | - | Print the JSON on one line, for a workflow. |
 
 (cli-packages)=
 
@@ -126,7 +137,7 @@ List the packages of the repository, in document order.
 |---|---|---|---|---|
 | `--type` | str | no | - | Keep packages of this type, such as python-plone or node-volto. Repeat the option to keep several types. |
 | `--family` | str | no | - | Keep packages of this family: python or node. Repeat to keep several. |
-| `--component` | str | no | - | Keep packages installed in this component. Repeat to keep several. |
+| `--component`, `--app` | str | no | - | Keep packages installed in this app. Repeat to keep several. --component is a deprecated alias. |
 | `--publishing` | str | no | - | Keep packages with this publishing mode: local, trusted or none. Repeat to keep several. |
 | `--json` | flag | no | - | Print a compact JSON list, for a workflow, instead of a table. |
 
@@ -182,7 +193,7 @@ Rewrite `repository.toml` from specification 1 to specification 2.
 |---|---|---|---|---|
 | `--dry-run` | flag | no | - | Print the migrated file instead of writing it. |
 | `--path` | path | no | - | repository.toml to migrate. Defaults to the detected one. |
-| `--components` | flag | no | - | Also write the implicit backend and frontend components out as [[component]] tables. Works on a specification 2 file too. |
+| `--components`, `--apps` | flag | no | - | Also write the implicit backend and frontend apps out as [[app]] tables. Works on a specification 2 file too. --components is a deprecated alias. |
 
 (cli-settings-release-steps)=
 
@@ -212,7 +223,7 @@ Subcommands: {ref}`current <cli-versions-current>`, {ref}`dependencies <cli-vers
 
 ### `repoplone versions current`
 
-Report versions of all components of this repository.
+Report versions of all apps of this repository.
 
 (cli-versions-dependencies)=
 
@@ -224,4 +235,4 @@ Report versions of major dependencies.
 
 ### `repoplone versions next`
 
-Report next version of all components of this repository.
+Report next version of all apps of this repository.

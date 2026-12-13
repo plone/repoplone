@@ -19,7 +19,7 @@ It also shows how to release a distribution so that projects built on it can fol
 ## Name the distribution as the base package
 
 A frontend built on a distribution names it as its base package.
-Without components, set it on the primary Node package.
+Without `[[app]]` tables, set it on the primary Node package.
 
 ```toml
 [[package]]
@@ -29,10 +29,10 @@ path = "frontend/packages/my-site"
 base_package = "@kitconcept/volto-intranet"
 ```
 
-With components, set it on the component instead.
+With `[[app]]` tables, set it on the app instead.
 
 ```toml
-[[component]]
+[[app]]
 name = "frontend"
 type = "node-volto"
 path = "frontend"

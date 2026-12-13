@@ -15,7 +15,7 @@ This page lists the keys of a `repository.toml` file in specification 1, and the
 
 ```{warning}
 Specification 1 is the format of repoplone 1.
-repoplone 2 still reads it, but new features, such as several packages per family and `[[component]]` tables, need specification 2.
+repoplone 2 still reads it, but new features, such as several packages per family and `[[app]]` tables, need specification 2.
 For a new file, or for any guide on this site, see {doc}`repository-toml`.
 To convert a file, follow {doc}`/how-to/migrate-from-1x`.
 ```
@@ -98,7 +98,7 @@ Release steps
 : `[repository.release] steps` accepts both the old and the new ids.
 
 Arrays
-: A specification 1 file must not contain `[[package]]` or `[[component]]` tables.
+: A specification 1 file must not contain `[[package]]` or `[[app]]` tables.
   repoplone refuses them and asks for `spec_version = "2"`.
 
 ```{seealso}

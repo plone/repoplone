@@ -86,8 +86,18 @@ def test_a_repeated_filter_keeps_any_of_its_values(project):
     ]
 
 
-def test_a_component_filter_keeps_the_packages_it_installs(project):
-    assert _names(_packages("--component", "backend")) == ["acme.core", "acme.theme"]
+@pytest.mark.parametrize("option", ["--app", "--component"])
+def test_an_app_filter_keeps_the_packages_it_installs(project, option: str):
+    """``--component`` is the deprecated name of ``--app``."""
+    assert _names(_packages(option, "backend")) == ["acme.core", "acme.theme"]
+
+
+def test_a_package_row_lists_its_apps(project):
+    """``components`` repeats ``apps`` under its deprecated name until 2.0."""
+    rows = _packages()
+    assert rows, "population guard"
+    assert rows[0]["apps"] == ["backend"]
+    assert all(row["components"] == row["apps"] for row in rows)
 
 
 def test_a_type_alias_matches_its_canonical_type(project):
@@ -107,15 +117,31 @@ def test_packages_table_is_printed_without_json(project):
     assert "@acme" not in result.output
 
 
-def test_components_are_listed_with_their_packages(project):
-    result = runner.invoke(app, ["components", "--json"])
+@pytest.mark.parametrize("command", ["apps", "components"])
+def test_apps_are_listed_with_their_packages(project, command: str):
+    """``components`` is the deprecated name of the ``apps`` command."""
+    result = runner.invoke(app, [command, "--json"])
     assert result.exit_code == 0, result.output
     rows = json.loads(result.stdout)
     assert [row["name"] for row in rows] == ["backend", "frontend"]
     assert rows[0]["packages"] == ["acme.core", "acme.theme"]
 
 
-def test_a_component_type_filter(project):
-    result = runner.invoke(app, ["components", "--type", "python-plone", "--json"])
+def test_an_app_type_filter(project):
+    result = runner.invoke(app, ["apps", "--type", "python-plone", "--json"])
     assert result.exit_code == 0, result.output
     assert [row["name"] for row in json.loads(result.stdout)] == ["backend"]
+
+
+@pytest.mark.parametrize("option", ["--app", "--component"])
+def test_an_app_name_filter(project, option: str):
+    result = runner.invoke(app, ["apps", option, "frontend", "--json"])
+    assert result.exit_code == 0, result.output
+    assert [row["name"] for row in json.loads(result.stdout)] == ["frontend"]
+
+
+def test_the_deprecated_command_is_hidden(project):
+    result = runner.invoke(app, ["--help"], env={"COLUMNS": "200"})
+    assert result.exit_code == 0
+    assert " apps " in result.stdout
+    assert " components " not in result.stdout

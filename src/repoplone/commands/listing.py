@@ -1,6 +1,7 @@
-"""List the packages and components of a repository, filtered, for people and CI."""
+"""List the packages and apps of a repository, filtered, for people and CI."""
 
 from repoplone import _types as t
+from repoplone.utils import _listing as listing_utils
 from repoplone.utils import display as dutils
 from repoplone.utils import settings as utils
 from typing import Annotated
@@ -80,11 +81,15 @@ def packages(
             ),
         ),
     ] = None,
-    component: Annotated[
+    app: Annotated[
         list[str] | None,
         typer.Option(
+            "--app",
             "--component",
-            help="Keep packages installed in this component. Repeat to keep several.",
+            help=(
+                "Keep packages installed in this app. Repeat to keep several. "
+                "--component is a deprecated alias."
+            ),
         ),
     ] = None,
     publishing: Annotated[
@@ -109,7 +114,7 @@ def packages(
 
     A package must match every filter given. Repeating a filter keeps any of
     its values. Each entry carries the publishing mode and index, the workspace
-    component (name, path and type, or null) and a slug usable as an artifact
+    app (name, path and type, or null) and a slug usable as an artifact
     name.
     """
     settings: t.RepositorySettings = ctx.obj.settings
@@ -123,7 +128,7 @@ def packages(
             )
         ),
         families=_checked(family, FAMILIES, "--family"),
-        components=list(component or []),
+        apps=list(app or []),
         publishing=_checked(publishing, t.PUBLISH_MODES, "--publishing"),
     )
     if as_json:
@@ -152,14 +157,14 @@ def packages(
     dutils.print(table)
 
 
-def components(
+def apps(
     ctx: typer.Context,
-    component_type: Annotated[
+    app_type: Annotated[
         list[str] | None,
         typer.Option(
             "--type",
             help=(
-                "Keep components of this type, such as python-plone or node-volto. "
+                "Keep apps of this type, such as python-plone or node-volto. "
                 "Repeat the option to keep several types."
             ),
         ),
@@ -168,17 +173,18 @@ def components(
         list[str] | None,
         typer.Option(
             "--family",
-            help=(
-                "Keep components of this family: python or node. "
-                "Repeat to keep several."
-            ),
+            help=("Keep apps of this family: python or node. Repeat to keep several."),
         ),
     ] = None,
     name: Annotated[
         list[str] | None,
         typer.Option(
+            "--app",
             "--component",
-            help="Keep the component with this name. Repeat to keep several.",
+            help=(
+                "Keep the app with this name. Repeat to keep several. "
+                "--component is a deprecated alias."
+            ),
         ),
     ] = None,
     as_json: Annotated[
@@ -189,29 +195,29 @@ def components(
         ),
     ] = False,
 ) -> None:
-    """List the components of the repository, in document order.
+    """List the apps of the repository, in document order.
 
-    A component must match every filter given. Repeating a filter keeps any of
+    An app must match every filter given. Repeating a filter keeps any of
     its values.
     """
     settings: t.RepositorySettings = ctx.obj.settings
-    rows = utils.component_listing(
+    rows = utils.app_listing(
         settings,
         types=_canonical_types(
             _checked(
-                component_type,
+                app_type,
                 tuple(t.PACKAGE_FAMILIES) + tuple(t.PACKAGE_TYPE_ALIASES),
                 "--type",
             )
         ),
         families=_checked(family, FAMILIES, "--family"),
-        components=list(name or []),
+        apps=list(name or []),
     )
     if as_json:
         _print_json(rows)
         return
     table = dutils.table(
-        "Components",
+        "Apps",
         [
             {"header": "Name"},
             {"header": "Type"},
@@ -224,3 +230,42 @@ def components(
         ],
     )
     dutils.print(table)
+
+
+def metadata(
+    ctx: typer.Context,
+    package: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--package",
+            help="Keep the package with this name. Repeat to keep several.",
+        ),
+    ] = None,
+    compact: Annotated[
+        bool,
+        typer.Option(
+            "--compact",
+            help="Print the JSON on one line, for a workflow.",
+        ),
+    ] = False,
+) -> None:
+    """Print the listing metadata of the repository and its packages as JSON.
+
+    Each package gets its description, documentation URL, issue tracker URL,
+    keywords and media, for a service that builds add-on listings. A value
+    missing from its `\\[\\[package]]` table comes from the package's
+    `pyproject.toml` or `package.json`, then from `\\[repository]`.
+    """
+    settings: t.RepositorySettings = ctx.obj.settings
+    names = list(package or [])
+    known = [item.name for item in settings.packages if item.enabled]
+    for name in names:
+        if name not in known:
+            # Raw echo: rich would read the brackets of the list as markup.
+            typer.echo(f"Error: no package named {name!r}. Packages: {known}.")
+            raise typer.Exit(code=1)
+    data = listing_utils.listing(settings, names)
+    indent = None if compact else 2
+    separators = (",", ":") if compact else None
+    # Raw echo: rich would wrap the lines and read the brackets as markup.
+    typer.echo(json.dumps(data, indent=indent, separators=separators))

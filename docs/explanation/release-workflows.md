@@ -27,7 +27,7 @@ A version published to PyPI or npm can never be published again.
 
 So a maintainer runs the release, from a clone of the repository.
 CI does the work around it.
-It checks the news fragments of every pull request, builds and tests each component, and can publish what the release tagged.
+It checks the news fragments of every pull request, builds and tests each app, and can publish what the release tagged.
 
 (explanation-release-workflows-publish)=
 

@@ -225,16 +225,16 @@ def node_latest_package_version(package_name: str) -> str | None:
 
 
 def check_backend_base_package(
-    settings: t.RepositorySettings, component: t.Component | None = None
+    settings: t.RepositorySettings, app: t.App | None = None
 ) -> tuple[str, str, str]:
-    """Check latest version of a python component's base package.
+    """Check latest version of a python app's base package.
 
     :param settings: Repository settings.
-    :param component: The component to check; ``settings.backend`` when unset.
+    :param app: The app to check; ``settings.backend`` when unset.
     :returns: The base package, its current version and its latest version.
-    :raises RuntimeError: If the component is not managed by uv.
+    :raises RuntimeError: If the app is not managed by uv.
     """
-    source: t.Component | t.BackendPackage = component or settings.backend
+    source: t.App | t.BackendPackage = app or settings.backend
     package_name: str = source.base_package
     if not source.managed_by_uv:
         raise RuntimeError(
@@ -247,15 +247,15 @@ def check_backend_base_package(
 
 
 def check_frontend_base_package(
-    settings: t.RepositorySettings, component: t.Component | None = None
+    settings: t.RepositorySettings, app: t.App | None = None
 ) -> tuple[str, str, str]:
-    """Check latest version of a node component's base package.
+    """Check latest version of a node app's base package.
 
     :param settings: Repository settings.
-    :param component: The component to check; ``settings.frontend`` when unset.
+    :param app: The app to check; ``settings.frontend`` when unset.
     :returns: The base package, its current version and its latest version.
     """
-    source: t.Component | t.FrontendPackage = component or settings.frontend
+    source: t.App | t.FrontendPackage = app or settings.frontend
     package_name: str = source.base_package
     current = source.base_package_version
     latest_version = node_latest_package_version(package_name) or "unknown"

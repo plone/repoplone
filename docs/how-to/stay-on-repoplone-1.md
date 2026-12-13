@@ -47,7 +47,7 @@ Its commands carry the same names as in repoplone 2, with these differences.
 - `repoplone changelog` prints the draft of the changelog entry.
   repoplone 2 moved it to `repoplone changelog preview`.
 - `changelog check`, `settings migrate`, and `settings github-outputs` do not exist.
-- A repository has one Python package and one Node package at most, and no `[[component]]` tables.
+- A repository has one Python package and one Node package at most, and no `[[app]]` tables.
 
 The guides on this site use repoplone 2 commands and specification 2 files.
 Follow them only after you migrate.

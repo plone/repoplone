@@ -201,7 +201,7 @@ def update_backend_changelog(
     if draft:
         result = _cleanup_draft(result, True)
     else:
-        _copy_to_components(settings, package)
+        _copy_to_apps(settings, package)
     return result
 
 
@@ -212,47 +212,47 @@ def _missing_copy_message(package_name: str, path: Path) -> str:
     )
 
 
-def warn_missing_component_changelogs(settings: t.RepositorySettings) -> list[Path]:
-    """Warn about the component changelogs a release would not write.
+def warn_missing_app_changelogs(settings: t.RepositorySettings) -> list[Path]:
+    """Warn about the app changelogs a release would not write.
 
-    A release copies a component's ``changelog_package`` changelog over
-    ``<component path>/CHANGELOG.md`` only when that file exists, so a missing
+    A release copies an app's ``changelog_package`` changelog over
+    ``<app path>/CHANGELOG.md`` only when that file exists, so a missing
     one is reported before the release, with the warning the release gives.
 
     :param settings: Repository settings.
-    :returns: The missing files, one per component that names a package.
+    :returns: The missing files, one per app that names a package.
     """
     missing = []
-    for component in settings.components:
-        if not component.changelog_package:
+    for app in settings.apps:
+        if not app.changelog_package:
             continue
-        path = Path(component.path) / "CHANGELOG.md"
+        path = Path(app.path) / "CHANGELOG.md"
         if not path.exists():
-            logger.warning(_missing_copy_message(component.changelog_package, path))
+            logger.warning(_missing_copy_message(app.changelog_package, path))
             missing.append(path)
     return missing
 
 
-def _copy_to_components(settings: t.RepositorySettings, package: t.Package) -> None:
-    """Copy a package changelog over the changelog of the components it feeds.
+def _copy_to_apps(settings: t.RepositorySettings, package: t.Package) -> None:
+    """Copy a package changelog over the changelog of the apps it feeds.
 
-    A component names the package that feeds its ``CHANGELOG.md`` with
+    An app names the package that feeds its ``CHANGELOG.md`` with
     ``changelog_package``. The implicit frontend is fed by the primary node
-    package, as the frontend-wide changelog always was; a component without
-    one gets no copy, and neither does a component without a changelog file.
+    package, as the frontend-wide changelog always was; an app without
+    one gets no copy, and neither does an app without a changelog file.
 
     :param settings: Repository settings.
     :param package: The package whose changelog was just written.
     """
     package_changelog = Path(package.path) / "CHANGELOG.md"
-    for component in settings.components:
-        if component.changelog_package != package.name:
+    for app in settings.apps:
+        if app.changelog_package != package.name:
             continue
-        component_changelog = Path(component.path) / "CHANGELOG.md"
-        if component_changelog.exists():
-            component_changelog.write_text(package_changelog.read_text())
+        app_changelog = Path(app.path) / "CHANGELOG.md"
+        if app_changelog.exists():
+            app_changelog.write_text(package_changelog.read_text())
         else:
-            logger.warning(_missing_copy_message(package.name, component_changelog))
+            logger.warning(_missing_copy_message(package.name, app_changelog))
 
 
 def update_frontend_changelog(
@@ -264,7 +264,7 @@ def update_frontend_changelog(
     """Build the changelog of one frontend package.
 
     Outside of a draft, the package changelog is also copied over the
-    changelog of every component whose ``changelog_package`` it is.
+    changelog of every app whose ``changelog_package`` it is.
 
     :param settings: Repository settings.
     :param package: Frontend package to build the changelog for.
@@ -280,7 +280,7 @@ def update_frontend_changelog(
     if draft:
         result = _cleanup_draft(result, True)
     else:
-        _copy_to_components(settings, package)
+        _copy_to_apps(settings, package)
     return result
 
 

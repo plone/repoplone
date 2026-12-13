@@ -147,9 +147,9 @@ def next_version(desired_version: str, original_version: str) -> str:
         return semver.next_version(desired_version, original_version)
 
 
-#: Component labels a spec 1 file has always printed, kept so upgrading
+#: App labels a spec 1 file has always printed, kept so upgrading
 #: repoplone never changes the output for an existing project.
-LEGACY_COMPONENT_NAMES: dict[str, str] = {
+LEGACY_APP_NAMES: dict[str, str] = {
     t.FAMILY_PYTHON: "Backend",
     t.FAMILY_NODE: "Frontend",
 }
@@ -174,7 +174,7 @@ def report_cur_versions(settings: t.RepositorySettings) -> dict:
             continue
         title = package.type
         if settings.spec_version == 1:
-            title = LEGACY_COMPONENT_NAMES.get(package.family, package.type)
+            title = LEGACY_APP_NAMES.get(package.family, package.type)
         sections.append({
             "title": title,
             "name": package.name,
@@ -190,13 +190,13 @@ def report_deps_versions(settings: t.RepositorySettings) -> dict:
         "sections": sections,
     }
     rows = []
-    # One row per component. A Volto component built on a distribution also
-    # reports the Volto core it uses; no other component has one.
-    for component in settings.components:
-        title = component.name.title()
-        rows.append((title, component.base_package, component.base_package_version))
-        if component.type == "node-volto" and component.base_package != "@plone/volto":
-            rows.append((title, "@plone/volto", component.volto_version))
+    # One row per app. A Volto app built on a distribution also
+    # reports the Volto core it uses; no other app has one.
+    for app in settings.apps:
+        title = app.name.title()
+        rows.append((title, app.base_package, app.base_package_version))
+        if app.type == "node-volto" and app.base_package != "@plone/volto":
+            rows.append((title, "@plone/volto", app.volto_version))
 
     for title, package, version in rows:
         sections.append({

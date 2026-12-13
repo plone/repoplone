@@ -101,7 +101,7 @@ def test_backend_only_deps_upgrade_frontend_error(
 ):
     result = runner.invoke(app, ["deps", "upgrade", "frontend", "1.0.0"])
     assert result.exit_code == 1
-    assert "Error: Frontend component is not enabled" in result.stdout
+    assert "Error: Frontend app is not enabled" in result.stdout
 
 
 def test_frontend_only_deps_upgrade_backend_error(
@@ -109,62 +109,62 @@ def test_frontend_only_deps_upgrade_backend_error(
 ):
     result = runner.invoke(app, ["deps", "upgrade", "backend", "1.0.0"])
     assert result.exit_code == 1
-    assert "Error: Backend component is not enabled" in result.stdout
+    assert "Error: Backend app is not enabled" in result.stdout
 
 
-@pytest.mark.parametrize("component", ["FRONTEND", "Frontend", "FrOnTeNd"])
-def test_deps_upgrade_component_case_insensitive(
-    test_backend_only_project, bust_path_cache, runner, component
+@pytest.mark.parametrize("app_name", ["FRONTEND", "Frontend", "FrOnTeNd"])
+def test_deps_upgrade_app_case_insensitive(
+    test_backend_only_project, bust_path_cache, runner, app_name
 ):
-    """Mixed-case component names are normalized before validation.
+    """Mixed-case app names are normalized before validation.
 
     Reaching the "not enabled" gate (rather than "must be either") proves the
     value was lowercased: an un-normalized "FRONTEND" would be rejected as an
-    invalid component instead.
+    invalid app instead.
     """
-    result = runner.invoke(app, ["deps", "upgrade", component, "1.0.0"])
+    result = runner.invoke(app, ["deps", "upgrade", app_name, "1.0.0"])
     assert result.exit_code == 1
-    assert "Error: Frontend component is not enabled" in result.stdout
-    assert "Component must be either" not in result.stdout
+    assert "Error: Frontend app is not enabled" in result.stdout
+    assert "App must be either" not in result.stdout
 
 
-@pytest.mark.parametrize("component", ["FRONTEND", "Frontend", "FrOnTeNd"])
-def test_deps_sync_component_case_insensitive(
-    test_backend_only_project, bust_path_cache, runner, component
+@pytest.mark.parametrize("app_name", ["FRONTEND", "Frontend", "FrOnTeNd"])
+def test_deps_sync_app_case_insensitive(
+    test_backend_only_project, bust_path_cache, runner, app_name
 ):
-    """``deps sync`` normalizes the component name before the enabled check."""
-    result = runner.invoke(app, ["deps", "sync", component])
+    """``deps sync`` normalizes the app name before the enabled check."""
+    result = runner.invoke(app, ["deps", "sync", app_name])
     assert result.exit_code == 1
-    assert "Error: Frontend component is not enabled" in result.stdout
-    assert "Component must be either" not in result.stdout
+    assert "Error: Frontend app is not enabled" in result.stdout
+    assert "App must be either" not in result.stdout
 
 
-@pytest.mark.parametrize("component", ["BACKEND", "Backend", "BaCkEnD"])
-def test_deps_constraints_component_case_insensitive(
-    test_frontend_only_project, bust_path_cache, runner, component
+@pytest.mark.parametrize("app_name", ["BACKEND", "Backend", "BaCkEnD"])
+def test_deps_constraints_app_case_insensitive(
+    test_frontend_only_project, bust_path_cache, runner, app_name
 ):
     """``deps constraints`` accepts mixed-case ``backend`` past validation.
 
     On a frontend-only project it stops at the uv-managed guard instead of the
-    invalid-component error, confirming the name was normalized.
+    invalid-app error, confirming the name was normalized.
     """
-    result = runner.invoke(app, ["deps", "constraints", component])
+    result = runner.invoke(app, ["deps", "constraints", app_name])
     assert result.exit_code == 0
-    assert "Component must be 'backend'." not in result.stdout
+    assert "App must be 'backend'." not in result.stdout
 
 
-@pytest.mark.parametrize("component", ["back", "end", "acken", "backendX"])
+@pytest.mark.parametrize("app_name", ["back", "end", "acken", "backendX"])
 def test_deps_constraints_rejects_substrings(
-    test_backend_only_project, bust_path_cache, runner, component
+    test_backend_only_project, bust_path_cache, runner, app_name
 ):
     """Substrings of "backend" must be rejected, not accepted.
 
-    Guards against the regression where ``component not in ("backend")`` did a
+    Guards against the regression where ``app not in ("backend")`` did a
     substring membership test, wrongly accepting e.g. "back" or "end".
     """
-    result = runner.invoke(app, ["deps", "constraints", component])
+    result = runner.invoke(app, ["deps", "constraints", app_name])
     assert result.exit_code == 1
-    assert "Component must be 'backend'." in result.stdout
+    assert "App must be 'backend'." in result.stdout
 
 
 def test_backend_only_no_section_settings(

@@ -4,7 +4,7 @@ myst:
     "description": "Terms used in the repoplone documentation."
     "property=og:description": "Terms used in the repoplone documentation."
     "property=og:title": "Glossary"
-    "keywords": "Plone, repoplone, glossary, component, package, area, base package"
+    "keywords": "Plone, repoplone, glossary, app, package, area, base package"
 ---
 
 (glossary)=
@@ -14,17 +14,18 @@ myst:
 ```{glossary}
 :sorted:
 
+app
+  Where packages are developed and installed, such as a Plone backend, a Volto site, or an Aurora site.
+  Declared with an `[[app]]` table, or derived as `backend` and `frontend` when none is declared.
+  Early 2.0 pre-releases called it a component.
+
 area
   A part of a repository with its own towncrier configuration: a package, or the repository itself when `[repository.towncrier]` is set.
   `repoplone changelog check` reports, per area, whether a news fragment is required and present.
 
 base package
-  The package a component or package builds on, whose version `repoplone deps` reports and upgrades.
+  The package an app or package builds on, whose version `repoplone deps` reports and upgrades.
   The defaults are `Products.CMFPlone` for Plone, `@plone/volto` for Volto, and `@plone/aurora` for Aurora.
-
-component
-  An app that packages are developed and installed in, such as a Plone backend, a Volto site, or an Aurora site.
-  Declared with a `[[component]]` table, or derived as `backend` and `frontend` when none is declared.
 
 family
   The group a package belongs to by the first part of its type: `python` or `node`.
@@ -35,7 +36,7 @@ news fragment
   towncrier writes the fragments into the changelog at release time and removes them.
 
 primary package
-  The package that stands for its family when a repository declares no components.
+  The package that stands for its family when a repository declares no apps.
   Marked with `primary = true`, or the first package of its family in `repository.toml`.
 
 release step
@@ -74,11 +75,11 @@ add-on
 
 backend
   The Python side of a Plone site: Plone and the packages that extend it.
-  Without `[[component]]` tables, repoplone names the component of the primary Python package `backend`.
+  Without `[[app]]` tables, repoplone names the app of the primary Python package `backend`.
 
 frontend
   The Node side of a Plone site: a Volto or Aurora app and its add-ons.
-  Without `[[component]]` tables, repoplone names the component of the primary Node package `frontend`.
+  Without `[[app]]` tables, repoplone names the app of the primary Node package `frontend`.
 
 towncrier
   The tool that builds changelogs from {term}`news fragments <news fragment>`.
@@ -90,7 +91,7 @@ release-it
 
 lockfile
   The file that pins every installed version of an app: `uv.lock` for a backend, `pnpm-lock.yaml` for a frontend.
-  `repoplone deps upgrade` refreshes it through `make <component>-install`.
+  `repoplone deps upgrade` refreshes it through `make <app>-install`.
 
 bump keyword
   A word that names the next version relative to the current one, such as `minor`, `patch`, `a`, or `rc`.

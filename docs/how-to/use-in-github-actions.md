@@ -1,8 +1,8 @@
 ---
 myst:
   html_meta:
-    "description": "Drive GitHub Actions jobs from repository.toml with repoplone settings github-outputs: versions, image names, component matrices, and path filters."
-    "property=og:description": "Drive GitHub Actions jobs from repository.toml with repoplone settings github-outputs: versions, image names, component matrices, and path filters."
+    "description": "Drive GitHub Actions jobs from repository.toml with repoplone settings github-outputs: versions, image names, app matrices, and path filters."
+    "property=og:description": "Drive GitHub Actions jobs from repository.toml with repoplone settings github-outputs: versions, image names, app matrices, and path filters."
     "property=og:title": "Use repoplone in GitHub Actions"
     "keywords": "Plone, repoplone, GitHub Actions, CI, matrix, paths-filter, container images"
 ---
@@ -13,7 +13,7 @@ myst:
 
 This guide shows you how to feed a GitHub Actions workflow from `repository.toml`.
 One job reads the settings.
-The jobs after it build only the components that changed.
+The jobs after it build only the apps that changed.
 
 ```{versionadded} 2.0.0a2
 `repoplone settings github-outputs`.
@@ -31,7 +31,7 @@ jobs:
   config:
     runs-on: ubuntu-latest
     outputs:
-      components: ${{ steps.settings.outputs.components }}
+      apps: ${{ steps.settings.outputs.apps }}
       image-name-prefix: ${{ steps.settings.outputs.image-name-prefix }}
       backend-version: ${{ steps.settings.outputs.backend-version }}
       paths-filter: ${{ steps.settings.outputs.paths-filter }}
@@ -47,8 +47,9 @@ jobs:
         run: uvx repoplone@{{ repoplone_version }} settings github-outputs >> "$GITHUB_OUTPUT"
 ```
 
-For a repository with a `backend`, a `volto`, and an `aurora` component, the command prints these lines after `components` and `packages`.
-Those two are JSON lists, one entry per component and per package, described in {doc}`/reference/github-outputs`.
+For a repository with a `backend`, a `volto`, and an `aurora` app, the command prints these lines after `apps`, `components`, and `packages`.
+Those three are JSON lists, one entry per app and per package, described in {doc}`/reference/github-outputs`.
+`components` repeats `apps` under its old name, until repoplone 2.0 is released.
 
 <!-- check: start -->
 <!-- check: run cd ~; source "$REPOSITORY/docs/_checks/fixtures.sh"; test_repo outputs fake-components; repoplone settings github-outputs -->
@@ -74,14 +75,14 @@ REPOPLONE_PATHS_FILTER
 ```
 <!-- check: stop -->
 
-A repository without `[[component]]` tables gets the same outputs for its implicit `backend` and `frontend` components.
+A repository without `[[app]]` tables gets the same outputs for its implicit `backend` and `frontend` apps.
 
 (how-to-use-in-github-actions-changes)=
 
-## Find the components that changed
+## Find the apps that changed
 
-The `paths-filter` output is a filter for [`dorny/paths-filter`](https://github.com/dorny/paths-filter), with one entry per component.
-Each entry lists the component's folder and the folders of its packages.
+The `paths-filter` output is a filter for [`dorny/paths-filter`](https://github.com/dorny/paths-filter), with one entry per app.
+Each entry lists the app's folder and the folders of its packages.
 A change to a package shared by two apps marks both apps as changed.
 
 ```yaml
@@ -89,57 +90,57 @@ A change to a package shared by two apps marks both apps as changed.
     needs: config
     runs-on: ubuntu-latest
     outputs:
-      components: ${{ steps.filter.outputs.changes }}
+      apps: ${{ steps.filter.outputs.changes }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Find changed components
+      - name: Find changed apps
         id: filter
         uses: dorny/paths-filter@v4
         with:
           filters: ${{ needs.config.outputs.paths-filter }}
 ```
 
-The `changes` output of the filter step is a JSON list of the names of the components that changed, such as `["volto","aurora"]`.
+The `changes` output of the filter step is a JSON list of the names of the apps that changed, such as `["volto","aurora"]`.
 
 (how-to-use-in-github-actions-matrix)=
 
-## Build one image per changed component
+## Build one image per changed app
 
 Turn that list into a matrix.
-Each component also has an image name in the `components` output, made of the image name prefix and the component name.
+Each app also has an image name in the `apps` output, made of the image name prefix and the app name.
 
 ```yaml
   images:
     needs: [config, changes]
-    if: ${{ needs.changes.outputs.components != '[]' }}
+    if: ${{ needs.changes.outputs.apps != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        component: ${{ fromJSON(needs.changes.outputs.components) }}
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Build the image of ${{ matrix.component }}
+      - name: Build the image of ${{ matrix.app }}
         env:
           PREFIX: ${{ needs.config.outputs.image-name-prefix }}
-          COMPONENT: ${{ matrix.component }}
+          APP: ${{ matrix.app }}
         run: |
-          docker build -t "${PREFIX}-${COMPONENT}" "${COMPONENT}"
+          docker build -t "${PREFIX}-${APP}" "${APP}"
 ```
 
 The build command is only an example.
 Use the one your project's images need.
-The component's folder, its `path` in the `components` output, is often the build context.
+The app's folder, its `path` in the `apps` output, is often the build context.
 
 (how-to-use-in-github-actions-versions)=
 
 ## Use the base package versions
 
-Each component gets a `<name>-version` output with the version of its base package.
-A Volto component also gets `<name>-volto-version`, the Volto core version, which differs from the base package version when the base package is a Volto distribution.
+Each app gets a `<name>-version` output with the version of its base package.
+A Volto app also gets `<name>-volto-version`, the Volto core version, which differs from the base package version when the base package is a Volto distribution.
 Pass them as build arguments.
 The image is then built against the Plone or Volto version the repository pins.
 
@@ -160,7 +161,7 @@ A package with `mode = "trusted"` is published by a workflow, and repoplone only
 With `--json`, it prints a compact list that `fromJSON()` reads.
 
 ```{versionadded} 2.0.0a3
-`repoplone packages` and `repoplone components`.
+`repoplone packages`, and `repoplone components`, now `repoplone apps`.
 ```
 
 ```yaml
@@ -188,13 +189,14 @@ Add the list to the `config` job, with one output per family:
 
 Each entry carries the package `name`, its `path`, its `index`, and a `slug`, which is the name without `@`, with `/` replaced by `-`.
 The `slug` is usable as an artifact name.
-The `workspace` of an entry names the component whose workspace packs the package, with its `path` and `type`, or is `null`.
+The `workspace` of an entry names the app whose workspace packs the package, with its `path` and `type`, or is `null`.
+`apps` lists every app that installs the package, and `components` repeats it under its old name until repoplone 2.0 is released.
 
 Filters combine: a package must match each filter given.
 Repeat a filter to keep any of its values, such as `--publishing local --publishing trusted`.
 
-Add `--type` or `--component` to narrow the list further.
-`repoplone components --json` lists the components in the same way.
+Add `--type` or `--app` to narrow the list further.
+`repoplone apps --json` lists the apps in the same way.
 
 (how-to-use-in-github-actions-whole)=
 
@@ -221,7 +223,7 @@ jobs:
   config:
     runs-on: ubuntu-latest
     outputs:
-      components: ${{ steps.settings.outputs.components }}
+      apps: ${{ steps.settings.outputs.apps }}
       image-name-prefix: ${{ steps.settings.outputs.image-name-prefix }}
       paths-filter: ${{ steps.settings.outputs.paths-filter }}
     steps:
@@ -239,12 +241,12 @@ jobs:
     needs: config
     runs-on: ubuntu-latest
     outputs:
-      components: ${{ steps.filter.outputs.changes }}
+      apps: ${{ steps.filter.outputs.changes }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Find changed components
+      - name: Find changed apps
         id: filter
         uses: dorny/paths-filter@v4
         with:
@@ -252,25 +254,25 @@ jobs:
 
   images:
     needs: [config, changes]
-    if: ${{ needs.changes.outputs.components != '[]' }}
+    if: ${{ needs.changes.outputs.apps != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        component: ${{ fromJSON(needs.changes.outputs.components) }}
+        app: ${{ fromJSON(needs.changes.outputs.apps) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Build the image of ${{ matrix.component }}
+      - name: Build the image of ${{ matrix.app }}
         env:
           PREFIX: ${{ needs.config.outputs.image-name-prefix }}
-          COMPONENT: ${{ matrix.component }}
+          APP: ${{ matrix.app }}
         run: |
-          docker build -t "${PREFIX}-${COMPONENT}" "${COMPONENT}"
+          docker build -t "${PREFIX}-${APP}" "${APP}"
 ```
 
 ```{seealso}
 - {doc}`/reference/github-outputs`, for every output and its format.
-- {doc}`/explanation/components`, for how components get their folders.
+- {doc}`/explanation/apps`, for how apps get their folders.
 - {doc}`check-news-in-ci`, for the news fragment check.
 ```

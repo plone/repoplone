@@ -18,7 +18,7 @@ They explain nothing: the {doc}`/explanation/index` pages do.
 : Every command, with its arguments, options, and defaults.
 
 {doc}`repository-toml`
-: Every key of a specification 2 `repository.toml`: the repository, its packages, its components, its news fragments, and its release pipeline.
+: Every key of a specification 2 `repository.toml`: the repository, its packages, its apps, its news fragments, and its release pipeline.
 
 {doc}`repository-toml-spec-1`
 : The keys of a specification 1 file, the format of repoplone 1, and the specification 2 form of each.

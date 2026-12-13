@@ -53,7 +53,7 @@ def test_deps_check(
     in_project_path,
     in_package_name,
     idx: int,
-    component: str,
+    app_name: str,
     package_name: str,
     current_version: str,
     latest_version: str,
@@ -62,7 +62,7 @@ def test_deps_check(
     assert result.exit_code == 0
     messages = result.stdout.splitlines()
     assert "Base packages versions" in messages[0]
-    assert component in messages[idx]
+    assert app_name in messages[idx]
     assert package_name in messages[idx]
     assert current_version in messages[idx]
     assert latest_version in messages[idx]
@@ -74,12 +74,12 @@ def test_deps_upgrade(
     in_project_path,
     in_package_name,
     in_patch_sync,
-    component,
+    app_name,
     package_name,
     version,
     expected,
 ):
-    result = runner.invoke(app, ["deps", "upgrade", component, version])
+    result = runner.invoke(app, ["deps", "upgrade", app_name, version])
     assert result.exit_code == 0
     messages = result.stdout.splitlines()
     assert expected in messages
@@ -161,10 +161,10 @@ def test_deps_upgrade_value_error(
     """A ValueError raised while upgrading is reported without a traceback."""
     from repoplone.commands import dependencies as deps_cmd
 
-    def check(settings, component=None):
+    def check(settings, app=None):
         return ("@kitconcept/volto-intranet", "1.0.0-alpha.17", "1.0.0-beta.1")
 
-    def upgrade(settings, component, version):
+    def upgrade(settings, app, version):
         raise ValueError(f"{version} is not valid SemVer string")
 
     monkeypatch.setitem(deps_cmd.UPGRADE_FUNC, "node", (check, upgrade))
@@ -218,7 +218,7 @@ def test_deps_upgrade_backend_branch_refused_for_plone(
     """A branch for Plone fails with a message and leaves the pyproject alone."""
     from repoplone.commands import dependencies as deps_cmd
 
-    def check(settings, component=None):
+    def check(settings, app=None):
         return ("Products.CMFPlone", "6.1.0", "6.2.0")
 
     monkeypatch.setitem(
