@@ -27,7 +27,7 @@ def preview(ctx: typer.Context):
     )
     dutils.print(f"{'=' * 50}\n{new_entries}\n{'=' * 50}")
     # A release would skip these copies: say so now.
-    chgutils.warn_missing_component_changelogs(settings)
+    chgutils.warn_missing_app_changelogs(settings)
 
 
 #: How the tables show an area: a fragment is required or added (yes), not

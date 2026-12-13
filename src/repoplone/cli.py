@@ -1,8 +1,8 @@
 from repoplone import __version__
 from repoplone import _types as t
 from repoplone.app import RepoPlone
-from repoplone.commands.changelog import app as app_changelog
 from repoplone.commands import listing as listing_commands
+from repoplone.commands.changelog import app as app_changelog
 from repoplone.commands.dependencies import app as app_deps
 from repoplone.commands.release import app as app_release
 from repoplone.commands.settings import app as app_settings
@@ -160,7 +160,10 @@ app.add_typer(
     help="Display version information about this repository",
 )
 app.command(name="packages")(listing_commands.packages)
-app.command(name="components")(listing_commands.components)
+app.command(name="apps")(listing_commands.apps)
+app.command(name="metadata")(listing_commands.metadata)
+# Deprecated name of ``apps``, kept until repoplone 2.x is released.
+app.command(name="components", hidden=True, deprecated=True)(listing_commands.apps)
 
 
 def cli():

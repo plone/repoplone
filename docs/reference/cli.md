@@ -25,7 +25,7 @@ Every command reads the `repository.toml` file of the repository it runs in.
 | Group | Purpose |
 |---|---|
 | {ref}`changelog <cli-changelog>` | Preview the next changelog, and check for missing news fragments. |
-| {ref}`deps <cli-deps>` | Report, check, and upgrade the base packages of the repository's components. |
+| {ref}`deps <cli-deps>` | Report, check, and upgrade the base packages of the repository's apps. |
 | {ref}`release <cli-release>` | Release the repository and its packages. |
 | {ref}`settings <cli-settings>` | Show, validate, and migrate `repository.toml`, and print CI outputs. |
 | {ref}`versions <cli-versions>` | Report current and next versions, and the versions of the base packages. |

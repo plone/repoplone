@@ -1,10 +1,10 @@
 ---
 myst:
   html_meta:
-    "description": "Every key of repository.toml specification 2: the repository, its packages, its components, its news fragments, and its release pipeline."
-    "property=og:description": "Every key of repository.toml specification 2: the repository, its packages, its components, its news fragments, and its release pipeline."
+    "description": "Every key of repository.toml specification 2: the repository, its packages, its apps, its news fragments, and its release pipeline."
+    "property=og:description": "Every key of repository.toml specification 2: the repository, its packages, its apps, its news fragments, and its release pipeline."
     "property=og:title": "repository.toml"
-    "keywords": "Plone, repoplone, repository.toml, configuration, specification 2, package, component"
+    "keywords": "Plone, repoplone, repository.toml, configuration, specification 2, package, app"
 ---
 
 (reference-settings-file)=
@@ -43,7 +43,7 @@ A file that is present but cannot be loaded prints `Error: <reason>` and exits w
 
 <!-- source: src/repoplone/settings/__init__.py, src/repoplone/settings/schema_check.py, src/repoplone/commands/settings.py -->
 
-repoplone checks every `[[package]]` and `[[component]]` table against the specification 2 schema when it loads the file.
+repoplone checks every `[[package]]` and `[[app]]` table against the specification 2 schema when it loads the file.
 It reports two kinds of problems:
 
 - An unknown key, with the closest known key when there is one.
@@ -124,7 +124,7 @@ mode = "none"
 | `spec_version` | string | yes | `"2"` or `"2.0"`. It must be a quoted string. Without it, the file follows specification 1. |
 | `[repository]` | table | yes | The repository. See {ref}`reference-settings-file-repository`. |
 | `[[package]]` | array of tables | no | One table per package. See {ref}`reference-settings-file-package`. |
-| `[[component]]` | array of tables | no | One table per app. Without any, repoplone derives the components. See {ref}`reference-settings-file-component`. |
+| `[[app]]` | array of tables | no | One table per app. Without any, repoplone derives the apps. See {ref}`reference-settings-file-app`. |
 
 A specification 2 file must not contain `[backend]` or `[frontend]` tables.
 repoplone refuses them and points to `repoplone settings migrate`.
@@ -141,9 +141,12 @@ repoplone refuses them and points to `repoplone settings migrate`.
 | `changelog` | path | no | `CHANGELOG.md` | The repository changelog. |
 | `version` | path | no | `version.txt` | The file that holds the repository version. |
 | `version_format` | string | no | `"semver"` | `"semver"` or `"calver"`. See {doc}`/explanation/versioning`. |
-| `container_images_prefix` | string | no | `""` | The prefix of the container image names. A component's image is `<prefix>-<component name>`. |
+| `container_images_prefix` | string | no | `""` | The prefix of the container image names. An app's image is `<prefix>-<app name>`. |
 | `compose` | list of paths | no | `[]` | Compose files. A release replaces the old version with the new one in the tags of the images that match `container_images_prefix`. |
 | `issues_url` | string | no | derived | The issue tracker. Defaults to `https://github.com/<owner>/<repository>/issues` when the `origin` remote is on GitHub. |
+| `description` | string | no | `""` | A short description of the repository, for add-on listings. See {ref}`reference-settings-file-listing`. |
+| `documentation_url` | string | no | `""` | The documentation site, for add-on listings. |
+| `keywords` | list of strings | no | `[]` | Keywords, for add-on listings. |
 | `[repository.towncrier]` | table | no | | News fragments for the repository as a whole. See {ref}`reference-settings-file-towncrier`. |
 | `[repository.release]` | table | no | | The release pipeline. See {ref}`reference-settings-file-release`. |
 
@@ -195,12 +198,17 @@ An `enabled` key, or any other key, is an error.
 | `publishing` | table | no | `mode = "local"` | How and where the package is published. See {ref}`reference-settings-file-publishing`. |
 | `publish` | boolean | no | | Deprecated. `true` reads as `mode = "local"`, and `false` as `mode = "none"`. See {ref}`reference-settings-file-publishing`. |
 | `primary` | boolean | no | `false` | Marks the primary package of its family. Without it, the first package of the family is primary. |
-| `components` | list of strings | no | | The components that install this package. Only with `[[component]]` tables. |
+| `apps` | list of strings | no | | The apps that install this package. Only with `[[app]]` tables. |
 | `base_package` | string | no | by type | The package this one builds on. Only on `python-plone`, `node-volto`, and `node-aurora`. |
 | `python_version` | string | no | from `pyproject.toml`, else `"3.13"` | The Python version used to build the package. Python types only. |
 | `python_versions` | list of strings | no | from `pyproject.toml` | The supported Python versions. Python types only. |
 | `plone_versions` | list of strings | no | from `pyproject.toml` | The supported Plone versions. `python-plone` only. |
 | `towncrier` | table | no | | See {ref}`reference-settings-file-towncrier`. |
+| `description` | string | no | from the manifest, else `[repository]` | A short description of the package, for add-on listings. See {ref}`reference-settings-file-listing`. |
+| `documentation_url` | string | no | from the manifest, else `[repository]` | The documentation of the package, for add-on listings. |
+| `issues_url` | string | no | from the manifest, else `[repository]` | The issue tracker of the package, for add-on listings. |
+| `keywords` | list of strings | no | from the manifest, else `[repository]` | Keywords, for add-on listings. They replace the repository keywords. |
+| `media` | array of tables | no | `[]` | Images and videos, for add-on listings. See {ref}`reference-settings-file-listing`. |
 
 Every package needs a `changelog`.
 A `[[package]]` has no default changelog.
@@ -212,7 +220,7 @@ A family has at most one package with `primary = true`.
 `base_package` only has an effect on the primary package of a family.
 Set on another package, it gives a warning.
 
-In a file with `[[component]]` tables, the components own the base packages.
+In a file with `[[app]]` tables, the apps own the base packages.
 There, `primary` and `base_package` on a package give a warning and have no effect.
 
 `towncrier_settings` and a flat `section` key belong to specification 1.
@@ -256,6 +264,56 @@ The key still works, and the load warns about it.
 `repoplone settings migrate` rewrites `publish` as a `publishing` table.
 For `publish = false`, it writes `mode = "none"`, and asks you to change it to `"trusted"` where a workflow publishes the package.
 
+(reference-settings-file-listing)=
+
+### Listing metadata
+
+```{versionadded} 2.0.0a4
+```
+
+<!-- source: src/repoplone/utils/_listing.py, src/repoplone/utils/__init__.py -->
+
+A service that builds add-on listings reads the description, links, keywords, and media of each package.
+`repoplone metadata` prints them as JSON, with every fallback resolved, so the service needs neither the rules below nor the manifests.
+
+A package's `description`, `documentation_url`, `issues_url`, and `keywords` come from its `[[package]]` table.
+A key the table leaves out comes from the package's manifest, then from `[repository]`.
+The values in `repository.toml` only override the manifest for the listing: PyPI and npm still read the manifest.
+
+| Key | `pyproject.toml` | `package.json` |
+|---|---|---|
+| `description` | `project.description` | `description` |
+| `documentation_url` | the `project.urls` entry labeled `Documentation`, `Docs`, or `Doc` | `homepage` |
+| `issues_url` | the `project.urls` entry labeled `Issues`, `Issue Tracker`, `Bug Tracker`, `Bugs`, `Bug Reports`, or `Tracker` | `bugs`, or its `url` |
+| `keywords` | `project.keywords` | `keywords` |
+
+`project.urls` labels match without regard to case, spaces, or punctuation: `bug-tracker` matches `Bug Tracker`.
+A package's `keywords` replace those of the repository: the two lists are not merged.
+The last fallback for `issues_url` is the repository's, which is derived from the `origin` remote when `[repository]` leaves it out.
+
+Each `[[package.media]]` table describes one image or video, as an absolute URL.
+`media` has no fallback.
+No app key is needed: the package type, such as `node-volto` or `node-aurora`, says which frontend the media shows.
+
+| Key | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `url` | string | yes | | An absolute `http` or `https` URL. |
+| `type` | string | no | `"image"` | `"image"` or `"video"`. |
+| `caption` | string | no | | The caption, also used as alternative text. |
+
+```toml
+[[package.media]]
+url = "https://example.com/block-editor.png"
+caption = "Editing the block in the sidebar"
+
+[[package.media]]
+url = "https://www.youtube.com/watch?v=..."
+type = "video"
+caption = "Two-minute walkthrough"
+```
+
+A `media` table with another key, without `url`, or with another `type` gives a warning, like any key the schema rejects.
+
 (reference-settings-file-types)=
 
 ### Package types
@@ -274,14 +332,19 @@ repoplone also reads two older names.
 `backend` stands for `python-plone`, and `frontend` stands for `node-volto`.
 `repoplone settings migrate` writes the current names.
 
-(reference-settings-file-component)=
+(reference-settings-file-app)=
 
-## `[[component]]`
+## `[[app]]`
 
 ```{versionadded} 2.0.0a2
+As `[[component]]`.
 ```
 
-<!-- source: src/repoplone/settings/spec.py, COMPONENT_KEYS; src/repoplone/utils/_components.py -->
+```{versionchanged} 2.0.0a4
+`[[component]]` became `[[app]]`, and the `components` key of a package became `apps`.
+```
+
+<!-- source: src/repoplone/settings/spec.py, APP_KEYS; src/repoplone/utils/_apps.py -->
 
 | Key | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -290,26 +353,33 @@ repoplone also reads two older names.
 | `path` | path | yes | | The folder of the app. |
 | `base_package` | string | no | by type | The package the app builds on. Only on `python-plone`, `node-volto`, and `node-aurora`. |
 | `base_package_version_file` | path | no | `"version.txt"` | A file with the base package version, relative to `path`. Read when `pyproject.toml` does not pin it. Python types only. |
-| `changelog_package` | string | no | | A package whose changelog a release copies to `<path>/CHANGELOG.md`. It must list this component. |
+| `changelog_package` | string | no | | A package whose changelog a release copies to `<path>/CHANGELOG.md`. It must list this app. |
 
 A name uses lowercase letters, digits, `.`, `-`, and `_`, and starts with a letter or a digit.
-Two components must not share a name or a path.
+Two apps must not share a name or a path.
 
-These rules link packages and components:
+These rules link packages and apps:
 
-- A package may list components only when the file declares `[[component]]` tables.
-- `components` is a non-empty list of declared component names.
-- A Python package cannot be part of a Node component.
+- A package may list apps only when the file declares `[[app]]` tables.
+- `apps` is a non-empty list of declared app names.
+- A Python package cannot be part of a Node app.
 
-A component's watch paths are its own folder plus the folder of each package that lists it.
+An app's watch paths are its own folder plus the folder of each package that lists it.
+
+```{deprecated} 2.0.0a4
+`[[component]]` and the `components` key of a package still work, and the load warns about each.
+They are removed when repoplone 2.0 is released.
+A file that sets `[[app]]` and `[[component]]`, or a package that sets `apps` and `components`, does not load.
+`repoplone settings migrate` renames them and keeps their comments.
+```
 
 (reference-settings-file-implicit)=
 
-### Implicit components
+### Implicit apps
 
-<!-- source: src/repoplone/utils/_components.py, implicit components -->
+<!-- source: src/repoplone/utils/_apps.py, implicit apps -->
 
-Without `[[component]]` tables, repoplone derives up to two components.
+Without `[[app]]` tables, repoplone derives up to two apps.
 
 | Name | From | Path |
 |---|---|---|
@@ -318,10 +388,10 @@ Without `[[component]]` tables, repoplone derives up to two components.
 
 Each takes the `base_package` of its package.
 
-A release copies the changelog of the primary Node package to `CHANGELOG.md` in the folder of the `frontend` component.
+A release copies the changelog of the primary Node package to `CHANGELOG.md` in the folder of the `frontend` app.
 It copies only when that file exists.
 Otherwise, it prints `Not copying the changelog of <package> to <path>: the file does not exist.` and goes on.
-With `[[component]]` tables, `changelog_package` sets which package a component copies.
+With `[[app]]` tables, `changelog_package` sets which package an app copies.
 
 (reference-settings-file-release)=
 
@@ -358,6 +428,6 @@ The built-in ids and the `local_step` contract are in {doc}`release-steps`.
 
 ```{seealso}
 - {doc}`/explanation/repository-model`, for what each table stands for.
-- {doc}`/explanation/components`, for when to declare components.
+- {doc}`/explanation/apps`, for when to declare apps.
 - {ref}`cli-settings-sanity-check`, to validate a file.
 ```

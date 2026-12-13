@@ -157,58 +157,50 @@ def test_package_version_without_mrs_developer(workspace: Path):
 # ----------------------------------------------------- update_base_package
 
 
-def test_update_base_package_of_a_volto_component(
-    test_components_project, bust_path_cache
-):
+def test_update_base_package_of_a_volto_app(test_apps_project, bust_path_cache):
     from repoplone import settings
 
     result = settings.get_settings()
-    volto = result.component("volto")
+    volto = result.app("volto")
     assert frontend.update_base_package(
-        result, "@plone/volto", "19.0.0-alpha.7", component=volto
+        result, "@plone/volto", "19.0.0-alpha.7", app=volto
     )
-    data = json.loads(
-        (test_components_project / "volto" / "mrs.developer.json").read_text()
-    )
+    data = json.loads((test_apps_project / "volto" / "mrs.developer.json").read_text())
     assert data["core"]["tag"] == "19.0.0-alpha.7"
 
 
-def test_update_base_package_of_an_aurora_component(
-    test_components_project, bust_path_cache
-):
+def test_update_base_package_of_an_aurora_app(test_apps_project, bust_path_cache):
     from repoplone import settings
 
     result = settings.get_settings()
-    aurora = result.component("aurora")
+    aurora = result.app("aurora")
     assert frontend.update_base_package(
-        result, "@plone/aurora", "1.0.0-alpha.31", component=aurora
+        result, "@plone/aurora", "1.0.0-alpha.31", app=aurora
     )
-    text = (test_components_project / "aurora" / "pnpm-workspace.yaml").read_text()
+    text = (test_apps_project / "aurora" / "pnpm-workspace.yaml").read_text()
     assert "'@plone/aurora': 1.0.0-alpha.31\n" in text
     assert "pnpm add --config" in text
 
 
-def test_update_base_package_in_member_package_json(
-    test_components_project, bust_path_cache
-):
+def test_update_base_package_in_member_package_json(test_apps_project, bust_path_cache):
     """A generic base package listed by a member package is pinned there."""
     from repoplone import settings
 
-    core = test_components_project / "packages" / "videos-core" / "package.json"
+    core = test_apps_project / "packages" / "videos-core" / "package.json"
     data = json.loads(core.read_text())
     data["dependencies"]["@acme/base"] = "1.0.0"
     core.write_text(json.dumps(data))
     result = settings.get_settings()
-    volto = result.component("volto")
-    assert frontend.update_base_package(result, "@acme/base", "2.0.0", component=volto)
+    volto = result.app("volto")
+    assert frontend.update_base_package(result, "@acme/base", "2.0.0", app=volto)
     assert json.loads(core.read_text())["dependencies"]["@acme/base"] == "2.0.0"
 
 
-def test_update_base_package_nowhere_to_pin(test_components_project, bust_path_cache):
+def test_update_base_package_nowhere_to_pin(test_apps_project, bust_path_cache):
     from repoplone import settings
 
     result = settings.get_settings()
     with pytest.raises(ValueError, match="No '@acme/base' entry"):
         frontend.update_base_package(
-            result, "@acme/base", "2.0.0", component=result.component("volto")
+            result, "@acme/base", "2.0.0", app=result.app("volto")
         )

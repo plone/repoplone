@@ -248,16 +248,16 @@ Release hooks
 : `settings.backend` and `settings.frontend` still return the primary package of each family.
   Existing `local_step` hooks keep working.
 
-(how-to-migrate-from-1x-components)=
+(how-to-migrate-from-1x-apps)=
 
-## Declare components
+## Declare apps
 
-To develop the packages in more than one app, add components after the migration.
-`--components` writes the derived `backend` and `frontend` components as tables.
+To develop the packages in more than one app, add `[[app]]` tables after the migration.
+`--apps` writes the derived `backend` and `frontend` apps as tables.
 It works on a file that is already in specification 2.
 
 ```shell
-uvx repoplone@{{ repoplone_version }} settings migrate --components
+uvx repoplone@{{ repoplone_version }} settings migrate --apps
 ```
 
 ```{seealso}

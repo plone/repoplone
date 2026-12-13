@@ -29,42 +29,36 @@ DISTRIBUTION_FILENAME = "distribution.json"
 NPM_REGISTRY = "https://registry.npmjs.org"
 
 
-def _frontend_root(
-    settings: t.RepositorySettings, component: t.Component | None = None
-) -> Path:
-    """Return the workspace root of a node component.
+def _frontend_root(settings: t.RepositorySettings, app: t.App | None = None) -> Path:
+    """Return the workspace root of a node app.
 
     :param settings: Repository settings.
-    :param component: The component; the primary frontend package's workspace
+    :param app: The app; the primary frontend package's workspace
         when unset.
     :returns: The workspace root.
     """
-    if component is not None:
-        return component.path
+    if app is not None:
+        return app.path
     return _resolve_frontend_root(settings.root_path, settings.frontend.path)
 
 
 def _package_workspace(settings: t.RepositorySettings, package: t.Package) -> Path:
     """Return the workspace a node package is developed in.
 
-    A package listed by declared components uses the first ``node-volto`` one,
-    which is where ``mrs.developer.json`` lives, or else its first component.
+    A package listed by declared apps uses the first ``node-volto`` one,
+    which is where ``mrs.developer.json`` lives, or else its first app.
     Otherwise the workspace is derived from the package path.
 
     :param settings: Repository settings.
     :param package: A node package.
     :returns: The workspace root.
     """
-    components = [
-        component
-        for component in settings.components_of(package.name)
-        if not component.implicit
-    ]
-    for component in components:
-        if component.type == "node-volto":
-            return component.path
-    if components:
-        return components[0].path
+    apps = [app for app in settings.apps_of(package.name) if not app.implicit]
+    for app in apps:
+        if app.type == "node-volto":
+            return app.path
+    if apps:
+        return apps[0].path
     return _resolve_frontend_root(settings.root_path, package.path)
 
 
@@ -132,7 +126,7 @@ def write_distribution_file(frontend_root: Path, data: dict) -> Path:
 def sync_distribution(
     settings: t.RepositorySettings,
     version: str,
-    component: t.Component | None = None,
+    app: t.App | None = None,
 ) -> bool:
     """Refresh the distribution enforcement data for ``version``.
 
@@ -147,17 +141,17 @@ def sync_distribution(
 
     :param settings: Repository settings.
     :param version: Version of the base package.
-    :param component: The node component; the primary frontend when unset.
+    :param app: The node app; the primary frontend when unset.
     :returns: Whether the distribution data was synced.
     """
     from repoplone.utils.dependencies import frontend as frontend_utils
 
-    package_name = (component or settings.frontend).base_package
+    package_name = (app or settings.frontend).base_package
     dependencies, volto_version = fetch_distribution_metadata(package_name, version)
     if not volto_version:
         # Not a Volto distribution: nothing to enforce.
         return False
-    frontend_root = _frontend_root(settings, component)
+    frontend_root = _frontend_root(settings, app)
     data = {
         "name": package_name,
         "version": version,

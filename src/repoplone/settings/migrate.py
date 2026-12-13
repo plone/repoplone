@@ -12,6 +12,10 @@ from pathlib import Path
 from repoplone import _types as t
 from repoplone.exceptions import RepoPloneException
 from repoplone.release.steps import RENAMED_STEPS
+from repoplone.settings.spec import APP_TABLE
+from repoplone.settings.spec import LEGACY_APP_TABLE
+from repoplone.settings.spec import LEGACY_PACKAGE_APPS_KEY
+from repoplone.settings.spec import PACKAGE_APPS_KEY
 from typing import Any
 
 import tomlkit
@@ -19,8 +23,8 @@ import tomlkit
 
 SETTINGS_FILE = "repository.toml"
 
-#: Spec 1 component tables, mapped to the type their package becomes.
-COMPONENT_TYPES: dict[str, str] = {
+#: Spec 1 app tables, mapped to the type their package becomes.
+APP_TYPES: dict[str, str] = {
     "backend": "python-plone",
     "frontend": "node-volto",
 }
@@ -50,11 +54,11 @@ def _package_entries(document: tomlkit.TOMLDocument) -> list[tomlkit.items.Table
     """Return the ``[[package]]`` entries a spec 1 document becomes.
 
     :param document: Parsed ``repository.toml``.
-    :returns: One table per component that declares a named package.
+    :returns: One table per app that declares a named package.
     """
     entries = []
-    for component, package_type in COMPONENT_TYPES.items():
-        section = document.get(component, None)
+    for app, package_type in APP_TYPES.items():
+        section = document.get(app, None)
         if section is None:
             continue
         package = section.get("package", None)
@@ -231,20 +235,20 @@ def _trailing_comments(table: tomlkit.items.Table) -> list[str]:
     ]
 
 
-def _remove_components(document: tomlkit.TOMLDocument) -> list[str]:
-    """Drop the spec 1 component tables.
+def _remove_apps(document: tomlkit.TOMLDocument) -> list[str]:
+    """Drop the spec 1 app tables.
 
     :param document: Parsed ``repository.toml``.
     :returns: A note for each comment the removal takes with it.
     """
     notes = []
-    for component in COMPONENT_TYPES:
-        table = document.get(component, None)
+    for app in APP_TYPES:
+        table = document.get(app, None)
         if table is None:
             continue
         for comment in _trailing_comments(table):
-            notes.append(f"Dropped a comment that followed [{component}]: {comment}")
-        del document[component]
+            notes.append(f"Dropped a comment that followed [{app}]: {comment}")
+        del document[app]
     return notes
 
 
@@ -352,6 +356,42 @@ def migrate_publishing(document: tomlkit.TOMLDocument) -> list[str]:
     return notes
 
 
+def migrate_app_names(document: tomlkit.TOMLDocument) -> list[str]:
+    """Rename ``[[component]]`` to ``[[app]]``, and ``components`` to ``apps``.
+
+    The keys are renamed where they stand, so their comments, position and
+    formatting are kept. tomlkit has no public way to rename a key, so this
+    goes through ``Container._replace``.
+
+    :param document: Parsed spec 2 ``repository.toml``, changed in place.
+    :returns: One note per rename, empty when the file uses neither old name.
+    :raises MigrationError: If the file sets a name and its deprecated name.
+    """
+    notes: list[str] = []
+    if LEGACY_APP_TABLE in document:
+        if APP_TABLE in document:
+            raise MigrationError(
+                f"{SETTINGS_FILE} sets both [[app]] and [[component]]: "
+                "move the [[component]] tables to [[app]] by hand."
+            )
+        document._replace(LEGACY_APP_TABLE, APP_TABLE, document[LEGACY_APP_TABLE])
+        notes.append("Renamed [[component]] to [[app]]")
+    for entry in document.get("package", None) or []:
+        if LEGACY_PACKAGE_APPS_KEY not in entry:
+            continue
+        name = str(entry.get("name", ""))
+        if PACKAGE_APPS_KEY in entry:
+            raise MigrationError(
+                f"{SETTINGS_FILE}: package {name} sets both apps and components: "
+                "remove components by hand."
+            )
+        entry.value._replace(
+            LEGACY_PACKAGE_APPS_KEY, PACKAGE_APPS_KEY, entry[LEGACY_PACKAGE_APPS_KEY]
+        )
+        notes.append(f"Renamed components of {name} to apps")
+    return notes
+
+
 def migrate_document(document: tomlkit.TOMLDocument) -> list[str]:
     """Rewrite a parsed spec 1 document into spec 2, in place.
 
@@ -372,7 +412,7 @@ def migrate_document(document: tomlkit.TOMLDocument) -> list[str]:
     notes.extend(_rename_steps(document))
     notes.extend(_migrate_repository_towncrier(document))
 
-    notes.extend(_remove_components(document))
+    notes.extend(_remove_apps(document))
 
     packages = tomlkit.aot()
     for entry in entries:
@@ -425,13 +465,13 @@ def changelog_heading_note(document: tomlkit.TOMLDocument) -> str:
     )
 
 
-#: Package keys that belong to the component once a file declares them.
-COMPONENT_OWNED_PACKAGE_KEYS: tuple[str, ...] = ("primary", "base_package")
+#: Package keys that belong to the app once a file declares them.
+APP_OWNED_PACKAGE_KEYS: tuple[str, ...] = ("primary", "base_package")
 
 
 @dataclass
-class ComponentSpec:
-    """A component to write out as a ``[[component]]`` table."""
+class AppSpec:
+    """An app to write out as a ``[[app]]`` table."""
 
     name: str
     type: str
@@ -441,42 +481,38 @@ class ComponentSpec:
     packages: list[str] = field(default_factory=list)
 
 
-def component_specs(
-    components: list[t.Component], root_path: Path
-) -> list[ComponentSpec]:
-    """Return the tables that declare a repository's implicit components.
+def app_specs(apps: list[t.App], root_path: Path) -> list[AppSpec]:
+    """Return the tables that declare a repository's implicit apps.
 
-    :param components: The components repoplone derived for the file.
-    :param root_path: Root the component paths are written relative to.
-    :returns: One spec per component, in order.
+    :param apps: The apps repoplone derived for the file.
+    :param root_path: Root the app paths are written relative to.
+    :returns: One spec per app, in order.
     """
     specs = []
-    for component in components:
+    for app in apps:
         try:
-            path = component.path.relative_to(root_path).as_posix() or "."
+            path = app.path.relative_to(root_path).as_posix() or "."
         except ValueError:
-            path = component.path.as_posix()
-        default = t.DEFAULT_BASE_PACKAGES.get(component.type, "")
-        base_package = (
-            component.base_package if component.base_package != default else ""
-        )
+            path = app.path.as_posix()
+        default = t.DEFAULT_BASE_PACKAGES.get(app.type, "")
+        base_package = app.base_package if app.base_package != default else ""
         specs.append(
-            ComponentSpec(
-                name=component.name,
-                type=component.type,
+            AppSpec(
+                name=app.name,
+                type=app.type,
                 path=path,
                 base_package=base_package,
-                changelog_package=component.changelog_package,
-                packages=list(component.packages),
+                changelog_package=app.changelog_package,
+                packages=list(app.packages),
             )
         )
     return specs
 
 
-def _component_table(spec: ComponentSpec) -> tomlkit.items.Table:
-    """Return the ``[[component]]`` table of one component.
+def _app_table(spec: AppSpec) -> tomlkit.items.Table:
+    """Return the ``[[app]]`` table of one app.
 
-    :param spec: The component.
+    :param spec: The app.
     :returns: The table, with only the keys that differ from the defaults.
     """
     table = tomlkit.table()
@@ -491,53 +527,51 @@ def _component_table(spec: ComponentSpec) -> tomlkit.items.Table:
 
 
 def _link_packages(packages: Any, membership: dict[str, list[str]]) -> list[str]:
-    """List each package's components, and drop the keys components own.
+    """List each package's apps, and drop the keys apps own.
 
     :param packages: The ``[[package]]`` array.
-    :param membership: Component names, by package name.
+    :param membership: App names, by package name.
     :returns: Notes describing what changed.
     """
     notes = []
     for entry in packages:
-        for key in COMPONENT_OWNED_PACKAGE_KEYS:
+        for key in APP_OWNED_PACKAGE_KEYS:
             if key in entry:
                 del entry[key]
                 notes.append(f"Removed {key} from {entry['name']}")
         names = membership.get(str(entry["name"]), [])
         if names:
-            entry["components"] = names
+            entry[PACKAGE_APPS_KEY] = names
     return notes
 
 
-def declare_components(
-    document: tomlkit.TOMLDocument, specs: list[ComponentSpec]
-) -> list[str]:
-    """Write components out as ``[[component]]`` tables, in place.
+def declare_apps(document: tomlkit.TOMLDocument, specs: list[AppSpec]) -> list[str]:
+    """Write apps out as ``[[app]]`` tables, in place.
 
-    Each package gets the ``components`` it belongs to, and loses ``primary``
-    and ``base_package``: both belong to the component now. The package
-    array is moved after the component array, so the file reads from the
+    Each package gets the ``apps`` it belongs to, and loses ``primary``
+    and ``base_package``: both belong to the app now. The package
+    array is moved after the app array, so the file reads from the
     apps to what they install.
 
     :param document: A spec 2 document, or one :func:`migrate_document` rewrote.
-    :param specs: The components to declare.
+    :param specs: The apps to declare.
     :returns: Notes describing what changed.
-    :raises MigrationError: If the document already declares components.
+    :raises MigrationError: If the document already declares apps.
     """
-    if "component" in document:
-        raise MigrationError(f"{SETTINGS_FILE} already declares [[component]] tables.")
+    if APP_TABLE in document or LEGACY_APP_TABLE in document:
+        raise MigrationError(f"{SETTINGS_FILE} already declares [[app]] tables.")
     notes: list[str] = []
     tables = tomlkit.aot()
     membership: dict[str, list[str]] = {}
     for spec in specs:
-        tables.append(_component_table(spec))
+        tables.append(_app_table(spec))
         for name in spec.packages:
             membership.setdefault(name, []).append(spec.name)
-        notes.append(f'Declared the component {spec.name} at "{spec.path}"')
+        notes.append(f'Declared the app {spec.name} at "{spec.path}"')
     packages = document.get("package", None)
     if packages is not None:
         del document["package"]
-    document["component"] = tables
+    document[APP_TABLE] = tables
     if packages is not None:
         notes.extend(_link_packages(packages, membership))
         document["package"] = packages
@@ -545,24 +579,25 @@ def declare_components(
 
 
 def migrate_file(
-    path: Path, components: list[ComponentSpec] | None = None
+    path: Path, apps: list[AppSpec] | None = None
 ) -> tuple[str, list[str]]:
     """Return the spec 2 rewrite of a ``repository.toml``, without writing it.
 
     :param path: File to migrate.
-    :param components: Components to write out as ``[[component]]`` tables.
-        With them, a spec 2 file without components is accepted too.
+    :param apps: Apps to write out as ``[[app]]`` tables.
+        With them, a spec 2 file without apps is accepted too.
     :returns: The migrated text, and notes describing what changed.
     :raises MigrationError: If the file is missing, already spec 2 (and no
-        components were asked for), or already declares components.
+        apps were asked for), or already declares apps.
     """
     if not path.exists():
         raise MigrationError(f"No {SETTINGS_FILE} found at {path}.")
     document = tomlkit.parse(path.read_text())
     if "spec_version" in document:
-        notes = migrate_publishing(document)
-        if components is not None:
-            notes.extend(declare_components(document, components))
+        notes = migrate_app_names(document)
+        notes.extend(migrate_publishing(document))
+        if apps is not None:
+            notes.extend(declare_apps(document, apps))
         elif not notes:
             raise MigrationError(
                 f"{SETTINGS_FILE} already declares "
@@ -573,8 +608,8 @@ def migrate_file(
     note = changelog_heading_note(document)
     if note:
         notes.append(note)
-    if components is not None:
-        notes.extend(declare_components(document, components))
+    if apps is not None:
+        notes.extend(declare_apps(document, apps))
     return dump_migrated(document), notes
 
 

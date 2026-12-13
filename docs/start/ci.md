@@ -12,7 +12,7 @@ myst:
 # I am wiring CI
 
 At the end of this path, every pull request checks its news fragments.
-Your workflows build only the components that changed, and a workflow publishes the packages of each release.
+Your workflows build only the apps that changed, and a workflow publishes the packages of each release.
 
 (start-ci-need)=
 
@@ -29,7 +29,7 @@ CI checks pull requests, and can publish what a release tagged.
 ## Follow these steps
 
 1. {doc}`/how-to/check-news-in-ci` fails a pull request when a changed package has no news fragment.
-2. {doc}`/how-to/use-in-github-actions` reads the settings in a first job, and builds only the components that changed.
+2. {doc}`/how-to/use-in-github-actions` reads the settings in a first job, and builds only the apps that changed.
 3. {ref}`how-to-authenticate-trusted` lets a workflow publish the packages to PyPI and npm, without a stored token.
 4. {ref}`reference-settings-file-checks` explains why `repoplone settings sanity-check` belongs in the checks of a pull request.
 

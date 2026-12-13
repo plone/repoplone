@@ -70,8 +70,8 @@ def test_addon_settings_python_versions(bust_path_cache, test_addon, get_setting
     assert result["backend"]["plone_versions"] == ["6.1"]
 
 
-def test_components_settings_dump_packages_without_derived_keys(
-    bust_path_cache, test_components_project, get_settings
+def test_apps_settings_dump_packages_without_derived_keys(
+    bust_path_cache, test_apps_project, get_settings
 ):
     """With components, primary and base_package have no effect: not dumped."""
     settings = get_settings()
@@ -82,12 +82,16 @@ def test_components_settings_dump_packages_without_derived_keys(
         assert "base_package" not in package
 
 
-def test_components_settings_dump_lists_components_of_each_package(
-    bust_path_cache, test_components_project, get_settings
+def test_apps_settings_dump_lists_apps_of_each_package(
+    bust_path_cache, test_apps_project, get_settings
 ):
     settings = get_settings()
     result = utils.settings_to_dict(settings)
-    membership = {p["name"]: p["components"] for p in result["packages"]}
+    membership = {p["name"]: p["apps"] for p in result["packages"]}
     assert membership["acme.videos"] == ["backend"]
     assert membership["@acme/videos-core"] == ["volto", "aurora"]
     assert membership["@acme/aurora-videos"] == ["aurora"]
+    # The deprecated name repeats the same value until repoplone 2.0.
+    assert all(p["components"] == p["apps"] for p in result["packages"])
+    assert result["components"] == result["apps"]
+    assert [app["name"] for app in result["apps"]] == ["backend", "volto", "aurora"]

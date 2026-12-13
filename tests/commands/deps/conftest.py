@@ -140,7 +140,7 @@ TEST_DATA = {
         },
     },
     "test_deps_check": {
-        "argnames": "in_project_path,in_package_name,idx,component,package_name,current_version,latest_version",  # noQA: E501
+        "argnames": "in_project_path,in_package_name,idx,app_name,package_name,current_version,latest_version",  # noQA: E501
         "packages": {
             "plone": (
                 (4, "Backend", "Products.CMFPlone", "6.1.0", "6.1.3"),
@@ -159,7 +159,7 @@ TEST_DATA = {
         },
     },
     "test_deps_upgrade": {
-        "argnames": "in_project_path,in_package_name,in_patch_sync,component,package_name,version,expected",  # noQA: E501
+        "argnames": "in_project_path,in_package_name,in_patch_sync,app_name,package_name,version,expected",  # noQA: E501
         "packages": {
             "plone": (
                 (

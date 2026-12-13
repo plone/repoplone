@@ -41,9 +41,9 @@ Package
 : A Python or Node package of the repository, declared in a `[[package]]` table.
   It has a version, a changelog, and may be published to PyPI or npm.
 
-{term}`Component`
-: An app that packages run in, such as the backend or a Volto frontend.
-  It has a base package, such as Plone or Volto, and a `make <component>-install` target.
+{term}`App`
+: Where packages run, such as the backend or a Volto frontend.
+  It has a base package, such as Plone or Volto, and a `make <app>-install` target.
 
 {term}`News fragment`
 : A small file that describes one change.

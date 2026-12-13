@@ -10,16 +10,20 @@ from .repository import DEFAULT_BASE_PACKAGES
 from .repository import DEFAULT_PUBLISH_INDEXES
 from .repository import FAMILY_NODE
 from .repository import FAMILY_PYTHON
+from .repository import MEDIA_IMAGE
+from .repository import MEDIA_TYPES
+from .repository import MEDIA_VIDEO
 from .repository import PACKAGE_FAMILIES
 from .repository import PACKAGE_TYPE_ALIASES
 from .repository import PUBLISH_LOCAL
 from .repository import PUBLISH_MODES
 from .repository import PUBLISH_NONE
 from .repository import PUBLISH_TRUSTED
+from .repository import App
 from .repository import BackendPackage
 from .repository import Changelogs
-from .repository import Component
 from .repository import FrontendPackage
+from .repository import Media
 from .repository import Package
 from .repository import RepositorySettings
 from .repository import TowncrierSection
@@ -40,17 +44,21 @@ __all__ = [
     "DEFAULT_PUBLISH_INDEXES",
     "FAMILY_NODE",
     "FAMILY_PYTHON",
+    "MEDIA_IMAGE",
+    "MEDIA_TYPES",
+    "MEDIA_VIDEO",
     "PACKAGE_FAMILIES",
     "PACKAGE_TYPE_ALIASES",
     "PUBLISH_LOCAL",
     "PUBLISH_MODES",
     "PUBLISH_NONE",
     "PUBLISH_TRUSTED",
+    "App",
     "BackendPackage",
     "CTLContextObject",
     "Changelogs",
-    "Component",
     "FrontendPackage",
+    "Media",
     "MrsDeveloperEntry",
     "Package",
     "PackageConstraintInfo",

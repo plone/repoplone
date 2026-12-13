@@ -18,13 +18,11 @@ class _FailingMake:
 def test_sync_error_message_closes_the_target_quote(monkeypatch, capsys):
     """The error names the make target inside quotes, and closes them."""
     monkeypatch.setattr(deps_command, "Make", _FailingMake)
-    monkeypatch.setattr(
-        deps_command, "_news_path", lambda settings, component: Path("news")
-    )
-    component = type("Component", (), {"name": "frontend"})()
+    monkeypatch.setattr(deps_command, "_news_path", lambda settings, app: Path("news"))
+    app = type("Component", (), {"name": "frontend"})()
     with pytest.raises(typer.Exit):
         deps_command._sync_dependencies(
-            type("Settings", (), {"root_path": Path(".")})(), component
+            type("Settings", (), {"root_path": Path(".")})(), app
         )
     output = capsys.readouterr().out
     assert " - Error running 'make frontend-install': boom" in output

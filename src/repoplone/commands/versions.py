@@ -11,7 +11,7 @@ app = RepoPlone()
 
 @app.command()
 def current(ctx: typer.Context):
-    """Report versions of all components of this repository."""
+    """Report versions of all apps of this repository."""
     settings: t.RepositorySettings = ctx.obj.settings
     cur_versions = vutils.report_cur_versions(settings)
     title = "Current versions"
@@ -41,7 +41,7 @@ def dependencies(ctx: typer.Context):
 
 @app.command(name="next")
 def next_version(ctx: typer.Context):
-    """Report next version of all components of this repository."""
+    """Report next version of all apps of this repository."""
     settings: t.RepositorySettings = ctx.obj.settings
     versions = vutils.report_next_versions(settings)
     title = "Possible next version"

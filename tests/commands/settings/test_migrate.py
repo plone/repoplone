@@ -74,7 +74,7 @@ def test_spec_version_comes_first(migrated: str):
     assert migrated.startswith('spec_version = "2"')
 
 
-def test_component_tables_are_gone(migrated_data: dict):
+def test_app_tables_are_gone(migrated_data: dict):
     assert "backend" not in migrated_data
     assert "frontend" not in migrated_data
 

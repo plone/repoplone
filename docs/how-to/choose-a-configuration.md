@@ -231,7 +231,7 @@ mode = "local"
 ```
 
 Every package gets the version of the repository.
-The {term}`primary package` names the backend component and carries its base package.
+The {term}`primary package` names the backend app and carries its base package.
 Without `primary = true`, the first package of the side is the primary one.
 
 (how-to-choose-a-configuration-distribution)=
@@ -281,12 +281,12 @@ mode = "none"
 
 ## Several frontend apps
 
-A repository that develops its frontend packages in a Volto app and an Aurora app needs `[[component]]` tables.
+A repository that develops its frontend packages in a Volto app and an Aurora app needs `[[app]]` tables.
 {doc}`declare-several-frontends` builds that file.
 
 ```{seealso}
 - {doc}`create-a-repository-toml`, to have repoplone write the file for the packages it finds.
 - {doc}`/reference/repository-toml`, for every key.
 - {doc}`/explanation/repository-model`, for packages, families, and the primary package.
-- {doc}`/explanation/components`, for when to declare components.
+- {doc}`/explanation/apps`, for when to declare apps.
 ```

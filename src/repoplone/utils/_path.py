@@ -35,7 +35,7 @@ def frontend_root(root_path: Path, package_path: Path) -> Path:
     package that is the repository itself (``path = "."``) is its own
     workspace root.
 
-    Only implicit components use this: a ``[[component]]`` names its path.
+    Only implicit apps use this: a ``[[app]]`` names its path.
 
     :param root_path: Repository root.
     :param package_path: Absolute path of the frontend package.

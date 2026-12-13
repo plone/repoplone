@@ -115,7 +115,7 @@ One description of the repository
 : A `repository.toml` file at the root of the repository declares the repository, its packages, and the apps they are developed in.
   Each package says its type, its path, its changelog, and whether it gets published.
   Every command reads this file.
-  See {doc}`repository-model` and {doc}`components`.
+  See {doc}`repository-model` and {doc}`apps`.
 
 One version for everything
 : The repository has one version.
@@ -139,7 +139,7 @@ One view of the dependencies
   See {doc}`/how-to/upgrade-plone-or-volto`.
 
 One source for CI
-: `repoplone settings github-outputs` gives a workflow the components, packages, versions, and path filters it needs.
+: `repoplone settings github-outputs` gives a workflow the apps, packages, versions, and path filters it needs.
   `repoplone changelog check` tells a pull request which packages still need a news fragment.
   The workflow reads them instead of repeating them.
   See {doc}`/how-to/use-in-github-actions`.
@@ -164,7 +164,7 @@ Those stay in the project's CI, which can read what repoplone reports.
 {doc}`repository-model`
 : How repoplone sees a repository: the repository itself, its packages and their families, and the primary package.
 
-{doc}`components`
+{doc}`apps`
 : The apps a repository's packages run in, and when to declare them.
 
 {doc}`versioning`
@@ -184,7 +184,7 @@ Those stay in the project's CI, which can read what repoplone reports.
 :hidden:
 
 repository-model
-components
+apps
 versioning
 news-fragments
 release-pipeline

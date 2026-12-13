@@ -9,6 +9,9 @@
       "source.organizeImports": "explicit"
     }
   },
+  "python-envs.workspaceSearchPaths": [
+    ".venv"
+  ],
   "python.terminal.activateEnvironment": true,
   "python.testing.pytestArgs": [
     "tests"

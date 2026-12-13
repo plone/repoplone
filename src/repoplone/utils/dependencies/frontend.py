@@ -174,7 +174,7 @@ def update_config_dependency(workspace: Path, package_name: str, version: str) -
     """Pin a pnpm config dependency in ``pnpm-workspace.yaml``.
 
     Does what ``pnpm add --config <package>@<version>`` does to the file,
-    without running pnpm: the ``make <component>-install`` that follows an
+    without running pnpm: the ``make <app>-install`` that follows an
     upgrade installs it. The line is edited in place, so the comments a
     workspace file carries survive. An integrity suffix is dropped, as pnpm
     accepts a plain version and recomputes it.
@@ -329,35 +329,35 @@ def update_base_package(
     settings: t.RepositorySettings,
     package_name: str,
     version: str,
-    component: t.Component | None = None,
+    app: t.App | None = None,
 ) -> bool:
-    """Pin a node component's base package to a version.
+    """Pin a node app's base package to a version.
 
     The pin lives in one of three places, tried in order: a pnpm config
     dependency in ``pnpm-workspace.yaml`` (Aurora), the checkout tag in
     ``mrs.developer.json`` (Volto), or the ``dependencies`` of ``package.json``.
 
-    For an implicit component, the ``package.json`` is the primary package's,
-    as it always was. A declared component looks in its own ``package.json``
+    For an implicit app, the ``package.json`` is the primary package's,
+    as it always was. A declared app looks in its own ``package.json``
     and in those of its packages.
 
     :param settings: Repository settings.
     :param package_name: The base package.
     :param version: Version to pin.
-    :param component: The component; the implicit frontend when unset.
+    :param app: The app; the implicit frontend when unset.
     :returns: Whether a file changed.
     :raises ValueError: If no file pins the base package.
     """
-    if component is None or component.implicit:
+    if app is None or app.implicit:
         workspace = (
-            component.path
-            if component is not None
+            app.path
+            if app is not None
             else frontend_root(settings.root_path, settings.frontend.path)
         )
         package_jsons = [settings.frontend.path / "package.json"]
     else:
-        workspace = component.path
-        members = [settings.package(name) for name in component.packages]
+        workspace = app.path
+        members = [settings.package(name) for name in app.packages]
         package_jsons = [
             workspace / "package.json",
             *(member.path / "package.json" for member in members if member),

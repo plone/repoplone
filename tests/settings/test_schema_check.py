@@ -74,13 +74,57 @@ def test_base_package_on_a_generic_package_is_reported():
     assert "does not apply" in message
 
 
-def test_unknown_component_key_is_named_with_its_table():
+def test_unknown_app_key_is_named_with_its_table():
     [message] = schema_check.problems(
         _fixture("spec2_invalid_component_unknown_key.toml")
     )
     assert message.startswith("[[component]] #1 (volto)")
     assert "unknown key 'base_pakage'" in message
     assert "Did you mean 'base_package'" in message
+
+
+def _renamed_fixture(tmp_path: Path, name: str, *pairs: tuple[str, str]) -> Path:
+    """Copy a fixture with some text replaced, each replacement found once."""
+    text = _fixture(name).read_text()
+    for old, new in pairs:
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    path = tmp_path / "repository.toml"
+    path.write_text(text)
+    return path
+
+
+def test_unknown_key_of_an_app_table_is_named_with_its_table(tmp_path: Path):
+    path = _renamed_fixture(
+        tmp_path,
+        "spec2_invalid_component_unknown_key.toml",
+        ("[[component]]", "[[app]]"),
+        ("components = ", "apps = "),
+    )
+    [message] = schema_check.problems(path)
+    assert message.startswith("[[app]] #1 (volto)")
+
+
+def test_a_package_setting_apps_and_components_is_reported(tmp_path: Path):
+    path = _renamed_fixture(
+        tmp_path,
+        "spec2_invalid_component_unknown_key.toml",
+        ('components = ["volto"]', 'apps = ["volto"]\ncomponents = ["volto"]'),
+    )
+    messages = schema_check.problems(path)
+    assert any(
+        m.endswith("sets both components and apps. Remove components.")
+        for m in messages
+    )
+
+
+def test_deprecated_app_names_are_reported(tmp_path: Path):
+    path = _fixture("spec2_components.toml")
+    messages = schema_check.deprecations(path)
+    assert messages[0].startswith("[[component]] is deprecated: rename it to [[app]]")
+    renamed = [m for m in messages if "components is deprecated" in m]
+    assert len(renamed) == 4
+    assert renamed[0].startswith("[[package]] #1 (acme.core)")
 
 
 def test_unknown_towncrier_key_is_named_with_its_table():

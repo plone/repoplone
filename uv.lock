@@ -1720,16 +1720,16 @@ wheels = [
 
 [[package]]
 name = "pytest-jsonschema"
-version = "1.3.1"
+version = "1.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jsonschema" },
     { name = "pytest" },
     { name = "ruamel-yaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/dd/f5/956fef14e2ad48ad002fd9af1a7f4ce01c2e6b2820b16e1f1972ec21f79d/pytest_jsonschema-1.3.1.tar.gz", hash = "sha256:bcd0eaa6b095402fb7e36050258773500754dcb1b886163e14d126604f20f6bc", size = 245190, upload-time = "2026-12-04T15:56:10.738Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/41/bd/eeae6c544fd763eee9cea2b747e1fa26ecbcc0b75f2b283d791824710aa3/pytest_jsonschema-1.4.0.tar.gz", hash = "sha256:27903d4d23ac3d443217578667f28ccc9e011fe268e65df510704cef30b9b8d3", size = 252308, upload-time = "2026-12-13T15:04:52.325Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/50/ab/05b8bf8ffcd3d6ce1c573e9db002022cf5e262ddc3892282da826a2aadc8/pytest_jsonschema-1.3.1-py3-none-any.whl", hash = "sha256:1e991b30a5e80323b5c196286821f81b1224fc61f25b89aa72533e4a9164db62", size = 119278, upload-time = "2026-12-04T15:56:09.407Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/01/00f08e0a81683b9ab4e299fb72fafa6b2556a34eb382489b181445ca9e92/pytest_jsonschema-1.4.0-py3-none-any.whl", hash = "sha256:191aeaf67ce10355d18da4fe14bcf2fdbdf0eb48594a568c130b4daf6a1994d4", size = 119720, upload-time = "2026-12-13T15:04:50.849Z" },
 ]
 
 [[package]]
@@ -1950,7 +1950,7 @@ test = [
     { name = "mypy", specifier = ">=2.1.0" },
     { name = "pytest", specifier = ">9.0.2" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
-    { name = "pytest-jsonschema", specifier = ">=1.3.1" },
+    { name = "pytest-jsonschema", specifier = ">=1.4.0" },
     { name = "pytest-recording", specifier = ">=0.13.4" },
     { name = "ruff", specifier = ">=0.15.16" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20250402" },
