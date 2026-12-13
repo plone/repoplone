@@ -1,1 +1,0 @@
-Added the listing metadata to repoplone's own `repository.toml`: `description`, `documentation_url` and `keywords` in the `[repository]` table. @ericof

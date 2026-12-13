@@ -2,6 +2,24 @@
 
 <!-- towncrier release notes start -->
 
+## 2.0.0a4 (2026-12-13)
+
+
+### Feature
+
+- Components are now called apps. A `repository.toml` declares them with `[[app]]` tables, and each package lists its apps with `apps`. `repoplone components` becomes `repoplone apps`, `--component` becomes `--app`, and `settings migrate --components` becomes `--apps`. The old names keep working until repoplone 2.0 is released: `[[component]]` and `components` load with a deprecation warning, the old command and options stay as aliases, and every output that says `apps` also says `components`, with the same value: the `components` output of `settings github-outputs`, and the `components` key of `settings dump` and of each package in `repoplone packages --json`, `settings dump` and the `packages` output. `repoplone settings migrate` renames the old keys in place and keeps their comments. A file that uses both an old and a new name does not load. @ericof [#174](https://github.com/plone/repoplone/issues/174)
+- `repository.toml` takes listing metadata for a service that builds add-on listings: `description`, `documentation_url` and `keywords` in `[repository]`, and `description`, `documentation_url`, `issues_url`, `keywords` and `[[package.media]]` images and videos in each `[[package]]`. All keys are optional. The new `repoplone metadata` command prints the metadata of the repository and of each package as JSON, with the fallbacks resolved: a key the package leaves out comes from its `pyproject.toml` or `package.json`, then from `[repository]`. @ericof [#175](https://github.com/plone/repoplone/issues/175)
+
+
+### Internal
+
+- Added the listing metadata to repoplone's own `repository.toml`: `description`, `documentation_url` and `keywords` in the `[repository]` table. @ericof 
+
+
+### Tests
+
+- Require `pytest-jsonschema` 1.4.0, whose specification 2 schema describes `[[app]]` tables and the listing metadata, and ship the same schema with repoplone. @ericof 
+
 ## 2.0.0a3 (2026-12-04)
 
 

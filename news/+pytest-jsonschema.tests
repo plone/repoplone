@@ -1,1 +1,0 @@
-Require `pytest-jsonschema` 1.4.0, whose specification 2 schema describes `[[app]]` tables and the listing metadata, and ship the same schema with repoplone. @ericof
