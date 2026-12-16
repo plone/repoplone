@@ -131,7 +131,7 @@ Print the listing metadata of the repository and its packages as JSON.
 
 ### `repoplone packages`
 
-List the packages of the repository, in document order.
+List the packages of the repository, in document or dependency order.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -139,6 +139,7 @@ List the packages of the repository, in document order.
 | `--family` | str | no | - | Keep packages of this family: python or node. Repeat to keep several. |
 | `--component`, `--app` | str | no | - | Keep packages installed in this app. Repeat to keep several. --component is a deprecated alias. |
 | `--publishing` | str | no | - | Keep packages with this publishing mode: local, trusted or none. Repeat to keep several. |
+| `--order` | str | no | `document` | document keeps the order of repository.toml; dependencies puts each package after the repository packages it depends on, the order to publish them in. |
 | `--json` | flag | no | - | Print a compact JSON list, for a workflow, instead of a table. |
 
 (cli-release)=
