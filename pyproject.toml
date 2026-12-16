@@ -160,6 +160,8 @@ lint.select = [
     "C90",
     # pycodestyle
     "E", "W",
+    # isort
+    "I",
     # pyflakes
     "F",
     # pygrep-hooks

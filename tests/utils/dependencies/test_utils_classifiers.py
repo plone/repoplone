@@ -1,8 +1,8 @@
+from packaging.version import Version
 from pathlib import Path
 from repoplone.utils import dependencies
 from repoplone.utils.dependencies import constraints as const_utils
 from repoplone.utils.dependencies import pyproject as pyproject_utils
-from packaging.version import Version
 from types import SimpleNamespace
 
 import pytest
