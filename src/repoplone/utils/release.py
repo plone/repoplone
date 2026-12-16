@@ -1,4 +1,7 @@
 from . import changelog as chgutils
+from ._git import ahead_behind
+from ._git import branch_upstream
+from ._git import fetch_remote
 from ._git import latest_version_tag
 from ._git import repo_for_project
 from ._git import repo_has_version
@@ -16,6 +19,7 @@ from .versions import update_backend_version
 from .versions import update_frontend_version
 from collections.abc import Iterable
 from dataclasses import dataclass
+from git import GitCommandError
 from git import InvalidGitRepositoryError
 from git import NoSuchPathError
 from pathlib import Path
@@ -169,6 +173,68 @@ def _uncommitted_files(settings: t.RepositorySettings) -> list[str]:
     return [line[3:] for line in status.splitlines() if line.strip()]
 
 
+def _upstream_findings(
+    settings: t.RepositorySettings, dry_run: bool = False, restart: bool = False
+) -> tuple[list[str], list[str]]:
+    """Compare the current branch with its upstream, after fetching it.
+
+    A branch behind or diverged from its upstream would tag an old commit, or
+    fail at push time after the release wrote its files: that is an error. A
+    branch ahead of its upstream would push commits nobody reviewed, and a
+    branch without an upstream has nothing to compare with: both are warnings,
+    and the confirmation prompt decides. A dry run and a restart only warn,
+    as for uncommitted files. A folder that is not a git repository answers
+    nothing: the ``git`` step reports that on its own.
+
+    :param settings: Repository settings.
+    :param dry_run: Whether the release is a dry run.
+    :param restart: Whether the release restarts with ``--start-step``.
+    :returns: The errors and the warnings found.
+    """
+    try:
+        repo = repo_for_project(settings.root_path)
+    except (InvalidGitRepositoryError, NoSuchPathError):
+        return [], []
+    if repo.head.is_detached:
+        return [], [
+            "HEAD is detached: there is no upstream branch to compare with the remote."
+        ]
+    upstream = branch_upstream(repo)
+    if upstream is None:
+        branch = repo.active_branch.name
+        return [], [
+            f"Branch {branch} has no upstream branch: there is nothing to compare"
+            " with the remote."
+        ]
+    try:
+        fetch_remote(repo, upstream.remote_name)
+    except GitCommandError:
+        return [], [
+            f"Could not fetch {upstream.remote_name}, so the branch was not compared"
+            f" with {upstream.name}. Check the network and your credentials."
+        ]
+    try:
+        ahead, behind = ahead_behind(repo, upstream.name)
+    except GitCommandError:
+        return [], [
+            f"Could not compare the branch with {upstream.name}: the comparison was"
+            " skipped."
+        ]
+    if behind:
+        diverged = f" and {ahead} ahead" if ahead else ""
+        message = (
+            f"The branch is {behind} commit(s) behind {upstream.name}{diverged}."
+            " Pull or rebase it before releasing."
+        )
+        return ([], [message]) if dry_run or restart else ([message], [])
+    if ahead:
+        return [], [
+            f"The branch is {ahead} commit(s) ahead of {upstream.name}: the release"
+            " would push them along."
+        ]
+    return [], []
+
+
 def readiness_check(
     settings: t.RepositorySettings, dry_run: bool = False, restart: bool = False
 ) -> ReleaseSanityCheckResult:
@@ -184,6 +250,11 @@ def readiness_check(
     warnings: list[str] = []
     if error := _changelog_marker_error(settings):
         errors.append(error)
+    upstream_errors, upstream_warnings = _upstream_findings(
+        settings, dry_run=dry_run, restart=restart
+    )
+    errors.extend(upstream_errors)
+    warnings.extend(upstream_warnings)
     if changed := _uncommitted_files(settings):
         files = ", ".join(changed)
         if dry_run:

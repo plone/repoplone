@@ -307,7 +307,7 @@ Notice that the entry gathers both packages, each under its own name.
 
 Run the release with `--dry-run`, and answer `y` to each question.
 
-<!-- check: stdin y y y -->
+<!-- check: stdin y y y y -->
 ```shell
 uvx repoplone@{{ repoplone_version }} release --dry-run minor
 ```
@@ -315,6 +315,9 @@ uvx repoplone@{{ repoplone_version }} release --dry-run minor
 ```console
 Release my-site
 
+Warnings:
+- Branch main has no upstream branch: there is nothing to compare with the remote.
+   Do you want to continue the release? [y/n] (y):
 01/07 Display Changelog
    ==================================================
    ## 1.1.0 (2026-12-04)
