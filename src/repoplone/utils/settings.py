@@ -280,10 +280,15 @@ def github_outputs(settings: t.RepositorySettings) -> list[str]:
     :returns: ``key=value`` lines, and the multi-line ``paths-filter``.
     """
     compact = (",", ":")
-    apps = json.dumps(apps_summary(settings), separators=compact)
+    summary = apps_summary(settings)
+    apps = json.dumps(summary, separators=compact)
+    # The same entries keyed by name, so a workflow reads one app without
+    # knowing its position: ``fromJSON(...).backend.base_package_version``.
+    by_name = json.dumps({row["name"]: row for row in summary}, separators=compact)
     packages = json.dumps(packages_summary(settings), separators=compact)
     lines = [
         f"apps={apps}",
+        f"apps-by-name={by_name}",
         # Deprecated name of ``apps``, kept until repoplone 2.x is released.
         f"components={apps}",
         f"packages={packages}",

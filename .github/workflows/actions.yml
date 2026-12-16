@@ -1,0 +1,87 @@
+name: Composite actions
+
+# Runs the actions in actions/ from this checkout, against a copy of a test
+# fixture, so that a broken action fails CI before a release tags it.
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  actions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # A copy outside the checkout, with one dependency between two Node
+      # packages, so dependency order differs from document order.
+      - name: Prepare the fixture
+        id: fixture
+        shell: bash
+        run: |
+          fixture="${RUNNER_TEMP}/fixture"
+          cp -r tests/_resources/fake-components "${fixture}"
+          manifest="${fixture}/packages/volto-videos/package.json"
+          jq '.dependencies["@acme/videos-core"] = "workspace:*"' "${manifest}" > "${manifest}.new"
+          mv "${manifest}.new" "${manifest}"
+          echo "path=${fixture}" >> "${GITHUB_OUTPUT}"
+
+      - name: Run the settings action
+        id: settings
+        uses: ./actions/settings
+        with:
+          repoplone-version: ${{ github.workspace }}
+          working-directory: ${{ steps.fixture.outputs.path }}
+          paths-filter: "true"
+          extra-filters: |
+            actions:
+              - 'actions/**'
+
+      - name: Run the packages action
+        id: packages
+        uses: ./actions/packages
+        with:
+          repoplone-version: ${{ github.workspace }}
+          working-directory: ${{ steps.fixture.outputs.path }}
+
+      - name: Run the packages action in document order
+        id: document
+        uses: ./actions/packages
+        with:
+          repoplone-version: ${{ github.workspace }}
+          working-directory: ${{ steps.fixture.outputs.path }}
+          order: document
+          publishing: "none local"
+
+      - name: Check the outputs
+        shell: bash
+        env:
+          APPS: ${{ steps.settings.outputs.apps }}
+          APPS_BY_NAME: ${{ steps.settings.outputs.apps-by-name }}
+          PREFIX: ${{ steps.settings.outputs.image-name-prefix }}
+          PATHS_FILTER: ${{ steps.settings.outputs.paths-filter }}
+          CHANGES: ${{ steps.settings.outputs.changes }}
+          NODE: ${{ steps.packages.outputs.node }}
+          PYTHON: ${{ steps.packages.outputs.python }}
+          PACKAGES: ${{ steps.packages.outputs.packages }}
+          DOCUMENT: ${{ steps.document.outputs.node }}
+          VOLTO_VERSION: ${{ fromJSON(steps.settings.outputs.apps-by-name).volto.volto_version }}
+        run: |
+          set -x
+          check() { if [ "$1" != "$2" ]; then echo "::error::expected '$2', got '$1'"; exit 1; fi; }
+          check "$(jq -c '[.[].name]' <<< "${APPS}")" '["backend","volto","aurora"]'
+          check "$(jq -c 'keys_unsorted' <<< "${APPS_BY_NAME}")" '["backend","volto","aurora"]'
+          check "${VOLTO_VERSION}" "19.0.0-alpha.6"
+          check "${PREFIX}" "ghcr.io/organization/fake-components"
+          grep -qx "backend:" <<< "${PATHS_FILTER}"
+          jq -e 'type == "array"' <<< "${CHANGES}"
+          check "$(jq -c '[.[].name]' <<< "${PYTHON}")" '["acme.videos"]'
+          check "$(jq -c '[.[].name]' <<< "${NODE}")" \
+            '["@acme/aurora-videos","@acme/videos-core","@acme/volto-videos"]'
+          check "$(jq -c '[.[].name]' <<< "${DOCUMENT}")" \
+            '["@acme/volto-videos","@acme/aurora-videos","@acme/videos-core"]'
+          check "$(jq 'length' <<< "${PACKAGES}")" "4"

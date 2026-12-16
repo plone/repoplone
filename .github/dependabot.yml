@@ -2,7 +2,12 @@ version: 2
 updates:
 
   - package-ecosystem: "github-actions"
-    directory: "/"
+    # "/" covers .github/workflows; each composite action is listed by its
+    # folder, where Dependabot reads its action.yml.
+    directories:
+      - "/"
+      - "/actions/settings"
+      - "/actions/packages"
     schedule:
       # Check for updates to GitHub Actions every week
       interval: "weekly"
