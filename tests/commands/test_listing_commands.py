@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 import json
 import pytest
 import shutil
+import tomlkit
 
 
 runner = CliRunner()
@@ -108,6 +109,77 @@ def test_an_unknown_publishing_mode_exits_with_one(project):
     result = runner.invoke(app, ["packages", "--publishing", "sometimes"])
     assert result.exit_code == 1
     assert "'sometimes' is not one of: local, trusted, none" in result.output
+
+
+def _depend(project, package: str, *names: str, key: str = "dependencies"):
+    """Make a fixture package depend on other packages of the repository.
+
+    :param project: The project folder.
+    :param package: Folder of the package, relative to the project.
+    :param names: Packages it depends on.
+    :param key: ``dependencies`` or ``peerDependencies`` for a Node package.
+    """
+    folder = project / package
+    if (folder / "package.json").is_file():
+        manifest = folder / "package.json"
+        data = json.loads(manifest.read_text())
+        data[key] = {**(data.get(key) or {}), **dict.fromkeys(names, "*")}
+        manifest.write_text(json.dumps(data, indent=2) + "\n")
+        return
+    pyproject = folder / "pyproject.toml"
+    document = tomlkit.parse(pyproject.read_text())
+    document["project"]["dependencies"] = [f"{name}>=1.0" for name in names]
+    pyproject.write_text(tomlkit.dumps(document))
+
+
+def test_order_document_is_the_default(project):
+    _depend(project, "frontend/packages/volto-core", "@acme/volto-theme")
+    assert _names(_packages("--order", "document")) == _names(_packages())
+
+
+def test_order_dependencies_publishes_a_dependency_first(project):
+    _depend(project, "frontend/packages/volto-core", "@acme/volto-theme")
+    _depend(project, "backend", "Acme_Theme")
+    assert _names(_packages("--order", "dependencies")) == [
+        "acme.theme",
+        "acme.core",
+        "@acme/volto-theme",
+        "@acme/volto-core",
+    ]
+
+
+def test_order_dependencies_reads_peer_dependencies(project):
+    _depend(
+        project,
+        "frontend/packages/volto-core",
+        "@acme/volto-theme",
+        key="peerDependencies",
+    )
+    assert _names(_packages("--order", "dependencies", "--family", "node")) == [
+        "@acme/volto-theme",
+        "@acme/volto-core",
+    ]
+
+
+def test_order_dependencies_keeps_document_order_without_dependencies(project):
+    assert _names(_packages("--order", "dependencies")) == _names(_packages())
+
+
+def test_order_dependencies_refuses_a_cycle(project):
+    _depend(project, "frontend/packages/volto-core", "@acme/volto-theme")
+    _depend(project, "frontend/packages/volto-theme", "@acme/volto-core")
+    result = runner.invoke(app, ["packages", "--order", "dependencies"])
+    assert result.exit_code == 1
+    assert (
+        "Error: These packages depend on each other in a cycle: "
+        "@acme/volto-core -> @acme/volto-theme -> @acme/volto-core."
+    ) in result.output
+
+
+def test_an_unknown_order_exits_with_one(project):
+    result = runner.invoke(app, ["packages", "--order", "alphabetical"])
+    assert result.exit_code == 1
+    assert "'alphabetical' is not one of: document, dependencies" in result.output
 
 
 def test_packages_table_is_printed_without_json(project):

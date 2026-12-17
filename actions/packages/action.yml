@@ -1,0 +1,95 @@
+name: "repoplone packages"
+description: "List a repository's packages from repository.toml as JSON lists, in the order to publish them."
+author: "Plone Foundation"
+branding:
+  icon: "package"
+  color: "blue"
+
+# The caller checks out the commit to read, such as a release tag.
+
+inputs:
+  repoplone-version:
+    description: >-
+      The repoplone to run: a version such as 2.0.0a5, or a path, URL or
+      requirement for `uvx --from`. Defaults to the version tag the action was
+      called at.
+    required: false
+    default: ""
+  working-directory:
+    description: "Folder that holds repository.toml, relative to the workspace."
+    required: false
+    default: "."
+  publishing:
+    description: >-
+      Keep the packages with these publishing modes, separated by spaces:
+      local, trusted, none. Empty keeps every package.
+    required: false
+    default: ""
+  order:
+    description: >-
+      'dependencies' puts each package after the repository packages it
+      depends on; 'document' keeps the order of repository.toml.
+    required: false
+    default: "dependencies"
+
+outputs:
+  packages:
+    description: "The packages that match, as a compact JSON list."
+    value: ${{ steps.packages.outputs.packages }}
+  python:
+    description: "The Python packages that match, as a compact JSON list."
+    value: ${{ steps.packages.outputs.python }}
+  node:
+    description: "The Node packages that match, as a compact JSON list."
+    value: ${{ steps.packages.outputs.node }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+    - name: Choose the repoplone version
+      id: repoplone
+      shell: bash
+      env:
+        REPOPLONE_VERSION: ${{ inputs.repoplone-version }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        from=$(bash "${GITHUB_ACTION_PATH}/../scripts/repoplone-from.sh")
+        echo "Running repoplone from: ${from}"
+        echo "from=${from}" >> "${GITHUB_OUTPUT}"
+
+    - name: List the packages
+      id: packages
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        REPOPLONE_FROM: ${{ steps.repoplone.outputs.from }}
+        PUBLISHING: ${{ inputs.publishing }}
+        ORDER: ${{ inputs.order }}
+      run: |
+        args=(--order "${ORDER}" --json)
+        for mode in ${PUBLISHING}; do
+          args+=(--publishing "${mode}")
+        done
+        # repoplone prints its errors on stdout: show them in the log, since
+        # the command substitution would otherwise swallow them.
+        list() {
+          local out
+          if ! out=$(uvx --from "${REPOPLONE_FROM}" repoplone packages "${args[@]}" "$@"); then
+            echo "${out}" >&2
+            return 1
+          fi
+          echo "${out}"
+        }
+        packages=$(list)
+        python=$(list --family python)
+        node=$(list --family node)
+        {
+          echo "packages=${packages}"
+          echo "python=${python}"
+          echo "node=${node}"
+        } >> "${GITHUB_OUTPUT}"
+        echo "Packages: ${packages}"

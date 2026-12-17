@@ -1,0 +1,90 @@
+name: "repoplone settings"
+description: "Read a repository's apps, packages and image names from repository.toml, and filter the changed paths per app."
+author: "Plone Foundation"
+branding:
+  icon: "settings"
+  color: "blue"
+
+# The caller checks out the repository first. On pull_request events the paths
+# filter calls the GitHub API, which needs `pull-requests: read` from the
+# caller's workflow or job: an action cannot grant permissions.
+
+inputs:
+  repoplone-version:
+    description: >-
+      The repoplone to run: a version such as 2.0.0a5, or a path, URL or
+      requirement for `uvx --from`. Defaults to the version tag the action was
+      called at.
+    required: false
+    default: ""
+  working-directory:
+    description: "Folder that holds repository.toml, relative to the workspace."
+    required: false
+    default: "."
+  paths-filter:
+    description: "Set to 'true' to run dorny/paths-filter with one filter per app."
+    required: false
+    default: "false"
+  extra-filters:
+    description: >-
+      More dorny/paths-filter filters, as YAML, added after the filters of the
+      apps. Used only with paths-filter: 'true'.
+    required: false
+    default: ""
+
+outputs:
+  apps:
+    description: "The apps, as a compact JSON list."
+    value: ${{ steps.settings.outputs.apps }}
+  apps-by-name:
+    description: "The apps, as a compact JSON object keyed by app name."
+    value: ${{ steps.settings.outputs.apps-by-name }}
+  packages:
+    description: "The packages, as a compact JSON list."
+    value: ${{ steps.settings.outputs.packages }}
+  image-name-prefix:
+    description: "The prefix of the container image names."
+    value: ${{ steps.settings.outputs.image-name-prefix }}
+  paths-filter:
+    description: "The dorny/paths-filter filters of the apps, as YAML."
+    value: ${{ steps.settings.outputs.paths-filter }}
+  changes:
+    description: >-
+      The filters that matched a changed file, as a JSON list: the app names and
+      the extra filters. Empty without paths-filter: 'true'.
+    value: ${{ steps.filter.outputs.changes }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+    - name: Choose the repoplone version
+      id: repoplone
+      shell: bash
+      env:
+        REPOPLONE_VERSION: ${{ inputs.repoplone-version }}
+        ACTION_REF: ${{ github.action_ref }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        from=$(bash "${GITHUB_ACTION_PATH}/../scripts/repoplone-from.sh")
+        echo "Running repoplone from: ${from}"
+        echo "from=${from}" >> "${GITHUB_OUTPUT}"
+
+    - name: Read the repository settings
+      id: settings
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        REPOPLONE_FROM: ${{ steps.repoplone.outputs.from }}
+      run: uvx --from "${REPOPLONE_FROM}" repoplone settings github-outputs >> "${GITHUB_OUTPUT}"
+
+    - name: Filter the changed paths
+      id: filter
+      if: ${{ inputs.paths-filter == 'true' }}
+      uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+      with:
+        filters: |
+          ${{ steps.settings.outputs.paths-filter }}
+          ${{ inputs.extra-filters }}

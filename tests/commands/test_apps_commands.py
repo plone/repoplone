@@ -360,6 +360,18 @@ def test_github_outputs_explicit(apps):
     assert "aurora:" in paths_filter
 
 
+def test_github_outputs_apps_by_name(apps):
+    """``apps-by-name`` carries the entries of ``apps``, keyed by app name."""
+    result = runner.invoke(app, ["settings", "github-outputs"])
+    assert result.exit_code == 0
+    outputs, _ = _outputs(result.stdout)
+    by_name = json.loads(outputs["apps-by-name"])
+    listed = json.loads(outputs["apps"])
+    assert list(by_name) == ["backend", "volto", "aurora"]
+    assert list(by_name.values()) == listed
+    assert by_name["volto"]["volto_version"] == "19.0.0-alpha.6"
+
+
 def test_github_outputs_implicit(test_public_project, bust_path_cache):
     result = runner.invoke(app, ["settings", "github-outputs"])
     assert result.exit_code == 0

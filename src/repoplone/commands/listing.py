@@ -2,6 +2,7 @@
 
 from repoplone import _types as t
 from repoplone.utils import _listing as listing_utils
+from repoplone.utils import _order as order_utils
 from repoplone.utils import display as dutils
 from repoplone.utils import settings as utils
 from typing import Annotated
@@ -102,6 +103,17 @@ def packages(
             ),
         ),
     ] = None,
+    order: Annotated[
+        str,
+        typer.Option(
+            "--order",
+            help=(
+                "document keeps the order of repository.toml; dependencies puts "
+                "each package after the repository packages it depends on, "
+                "the order to publish them in."
+            ),
+        ),
+    ] = order_utils.ORDER_DOCUMENT,
     as_json: Annotated[
         bool,
         typer.Option(
@@ -110,27 +122,38 @@ def packages(
         ),
     ] = False,
 ) -> None:
-    """List the packages of the repository, in document order.
+    """List the packages of the repository, in document or dependency order.
 
     A package must match every filter given. Repeating a filter keeps any of
     its values. Each entry carries the publishing mode and index, the workspace
     app (name, path and type, or null) and a slug usable as an artifact
     name.
+
+    With --order dependencies, each package comes after the packages of the
+    repository it depends on (Python dependencies; Node dependencies and
+    peerDependencies), and packages with no dependency between them keep their
+    document order. A cycle is an error.
     """
     settings: t.RepositorySettings = ctx.obj.settings
-    rows = utils.package_listing(
-        settings,
-        types=_canonical_types(
-            _checked(
-                package_type,
-                tuple(t.PACKAGE_FAMILIES) + tuple(t.PACKAGE_TYPE_ALIASES),
-                "--type",
-            )
-        ),
-        families=_checked(family, FAMILIES, "--family"),
-        apps=list(app or []),
-        publishing=_checked(publishing, t.PUBLISH_MODES, "--publishing"),
-    )
+    _checked([order], order_utils.ORDERS, "--order")
+    try:
+        rows = utils.package_listing(
+            settings,
+            types=_canonical_types(
+                _checked(
+                    package_type,
+                    tuple(t.PACKAGE_FAMILIES) + tuple(t.PACKAGE_TYPE_ALIASES),
+                    "--type",
+                )
+            ),
+            families=_checked(family, FAMILIES, "--family"),
+            apps=list(app or []),
+            publishing=_checked(publishing, t.PUBLISH_MODES, "--publishing"),
+            order=order,
+        )
+    except order_utils.DependencyCycleError as exc:
+        typer.echo(f"Error: {exc.message}")
+        raise typer.Exit(code=1) from exc
     if as_json:
         _print_json(rows)
         return

@@ -3,6 +3,7 @@ from dataclasses import is_dataclass
 from pathlib import Path
 from pathlib import PosixPath
 from repoplone import _types as t
+from repoplone.utils import _order as order_utils
 from typing import Any
 
 import json
@@ -181,23 +182,32 @@ def package_listing(
     families: list[str] | None = None,
     apps: list[str] | None = None,
     publishing: list[str] | None = None,
+    order: str = order_utils.ORDER_DOCUMENT,
 ) -> list[dict[str, Any]]:
     """Return the enabled packages that match every filter given.
 
     A filter given values keeps any package matching one of them. Filters
     combine: a package must match each filter that is set.
 
+    The order applies to every enabled package before the filters, so a
+    package still comes after one it depends on through a package the filters
+    leave out.
+
     :param settings: Repository settings.
     :param types: Canonical package types to keep.
     :param families: Families to keep.
     :param apps: App names to keep.
     :param publishing: Publishing modes to keep.
-    :returns: One entry per package, in document order.
+    :param order: ``document``, or ``dependencies`` to put each package after
+        the repository packages it depends on.
+    :returns: One entry per package, in the order asked for.
+    :raises DependencyCycleError: If ``dependencies`` order meets a cycle.
     """
+    packages = [package for package in settings.packages if package.enabled]
+    if order == order_utils.ORDER_DEPENDENCIES:
+        packages = order_utils.dependency_order(packages)
     rows = []
-    for package in settings.packages:
-        if not package.enabled:
-            continue
+    for package in packages:
         memberships = package_apps(settings, package)
         names = memberships["apps"]
         if types and package.type not in types:
@@ -270,10 +280,15 @@ def github_outputs(settings: t.RepositorySettings) -> list[str]:
     :returns: ``key=value`` lines, and the multi-line ``paths-filter``.
     """
     compact = (",", ":")
-    apps = json.dumps(apps_summary(settings), separators=compact)
+    summary = apps_summary(settings)
+    apps = json.dumps(summary, separators=compact)
+    # The same entries keyed by name, so a workflow reads one app without
+    # knowing its position: ``fromJSON(...).backend.base_package_version``.
+    by_name = json.dumps({row["name"]: row for row in summary}, separators=compact)
     packages = json.dumps(packages_summary(settings), separators=compact)
     lines = [
         f"apps={apps}",
+        f"apps-by-name={by_name}",
         # Deprecated name of ``apps``, kept until repoplone 2.x is released.
         f"components={apps}",
         f"packages={packages}",

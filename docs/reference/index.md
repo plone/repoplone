@@ -29,6 +29,9 @@ They explain nothing: the {doc}`/explanation/index` pages do.
 {doc}`github-outputs`
 : The outputs of `settings github-outputs` and `changelog check` for GitHub Actions, and the JSON report of `changelog check`.
 
+{doc}`github-actions`
+: The inputs and outputs of the `settings` and `packages` composite actions, and the repoplone version they run.
+
 {doc}`requirements`
 : Platforms, Python, the tools each command needs, the `Makefile` targets, and the setup of a Node package release.
 
@@ -47,6 +50,7 @@ repository-toml
 repository-toml-spec-1
 release-steps
 github-outputs
+github-actions
 requirements
 environment-variables
 exit-codes

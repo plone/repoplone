@@ -39,7 +39,7 @@ In CI, check that the file exists before you rely on the exit code.
 
 ## Exit code 1
 
-<!-- source: src/repoplone/commands/release.py, src/repoplone/commands/settings.py, src/repoplone/commands/changelog.py, src/repoplone/commands/dependencies/__init__.py -->
+<!-- source: src/repoplone/commands/release.py, src/repoplone/commands/settings.py, src/repoplone/commands/changelog.py, src/repoplone/commands/listing.py, src/repoplone/commands/dependencies/__init__.py -->
 
 | Command | Situation |
 |---|---|
@@ -63,6 +63,8 @@ In CI, check that the file exists before you rely on the exit code.
 | `settings init` | One folder holds both a `pyproject.toml` and a `package.json`. |
 | `changelog check` | An area has changes and no news fragment. |
 | `changelog check` | The branch cannot be compared with the base, or both `--json` and `--github` were given. |
+| `packages` | A filter or `--order` has a value it does not accept. |
+| `packages --order dependencies` | Packages of the repository depend on each other in a cycle. The message names them. |
 | `deps` | The app is unknown, has no base package, or the version is not valid for it. |
 | `deps upgrade` | The base package is Plone and the version is a branch (`@<branch>`). Plone publishes no constraints for a branch. |
 | `deps upgrade`, `deps sync` | The upgrade or `make <app>-install` failed. |
