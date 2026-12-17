@@ -35,6 +35,10 @@ The release commit includes every tracked file with changes.
 repoplone refuses to start a release while a tracked file has uncommitted changes.
 Commit or stash them first.
 
+repoplone also compares the branch with its upstream branch, after fetching it.
+A branch behind its upstream stops the release: pull or rebase first.
+A branch ahead of it gives a warning, because the release pushes those commits along.
+
 (how-to-release-preview)=
 
 ## Preview the changelog and the version

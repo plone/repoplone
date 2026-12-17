@@ -49,6 +49,9 @@ These checks run before the first step, in a dry run too.
 | npm authentication: `npm whoami --registry <index>` succeeds | a Node package has `mode = "local"` | error, exit code 1 |
 | The repository changelog exists and has the line `<!-- towncrier release notes start -->` | repoplone writes the repository changelog itself, not a package at the root | error, exit code 1 |
 | No tracked file has uncommitted changes | always | error, exit code 1; a warning in a dry run or with `--start-step` |
+| The current branch is not behind or diverged from its upstream | the branch has an upstream branch | error, exit code 1; a warning in a dry run or with `--start-step` |
+| The current branch is not ahead of its upstream | the branch has an upstream branch | warning |
+| The current branch tracks an upstream branch, and HEAD is not detached | always | warning |
 | The `origin` remote points to GitHub | the `gh_release` step runs | warning |
 | `GITHUB_TOKEN` is set and can read the repository's releases | the `gh_release` step runs | warning |
 
@@ -59,6 +62,16 @@ The `git` step commits every tracked change.
 A restart with `--start-step` follows steps that already changed files.
 There, uncommitted changes only give a warning.
 Check that the warning lists only files the release wrote.
+
+```{versionchanged} 2.0.0a5
+The check compares the current branch with its upstream branch.
+A branch behind or diverged from it stops the release, and a branch ahead of it, or without an upstream, gives a warning.
+```
+
+The comparison starts with a fetch of the upstream remote, which updates its remote-tracking branches, also in a dry run.
+If the fetch fails, for example offline, repoplone warns that the comparison was skipped and goes on.
+A release that restarts with `--start-step` may already hold a release commit of its own, which is ahead of the upstream branch.
+Such a restart therefore never fails on being ahead.
 
 (reference-release-steps-each)=
 

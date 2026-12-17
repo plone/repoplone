@@ -201,7 +201,7 @@ A new feature calls for a minor release.
 
 Run the release with `--dry-run`.
 
-<!-- check: stdin y y y -->
+<!-- check: stdin y y y y -->
 ```shell
 uvx repoplone@{{ repoplone_version }} release --dry-run minor
 ```
@@ -216,6 +216,9 @@ Answer `y` to each question.
 ```console
 Release hello-plone
 
+Warnings:
+- Branch main has no upstream branch: there is nothing to compare with the remote.
+   Do you want to continue the release? [y/n] (y):
 01/06 Display Changelog
    ==================================================
    ## 1.1.0 (2026-12-04)
@@ -260,7 +263,7 @@ The dry run changed no file.
 
 Run the same command without `--dry-run`, and answer `y` to each question.
 
-<!-- check: stdin y y y -->
+<!-- check: stdin y y y y -->
 ```shell
 uvx repoplone@{{ repoplone_version }} release minor
 ```
@@ -271,6 +274,9 @@ The `Old:` and `New:` lines come from hatch, which sets the version of the packa
 ```console
 Release hello-plone
 
+Warnings:
+- Branch main has no upstream branch: there is nothing to compare with the remote.
+   Do you want to continue the release? [y/n] (y):
 01/06 Display Changelog
    ==================================================
    ## 1.1.0 (2026-12-04)

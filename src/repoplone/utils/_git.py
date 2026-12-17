@@ -1,6 +1,7 @@
 from git import InvalidGitRepositoryError
 from git import PushInfo
 from git import Remote
+from git import RemoteReference
 from git import Repo
 from git import Tag
 from packaging.version import InvalidVersion
@@ -91,6 +92,41 @@ def latest_version_tag(repo: Repo, exclude: str = "") -> str:
         if canonical == name:
             return name
     return ""
+
+
+def branch_upstream(repo: Repo) -> RemoteReference | None:
+    """Return the upstream branch of the current branch.
+
+    :param repo: Repository to read the branch of.
+    :returns: The remote branch the current branch tracks, or None when HEAD is
+        detached or the branch has no upstream.
+    """
+    if repo.head.is_detached:
+        return None
+    return repo.active_branch.tracking_branch()
+
+
+def fetch_remote(repo: Repo, remote_name: str):
+    """Fetch a remote, which updates its remote-tracking branches.
+
+    :param repo: Repository to fetch into.
+    :param remote_name: Name of the remote, such as ``origin``.
+    :raises GitCommandError: if the fetch fails, for example offline.
+    """
+    repo.git.fetch(remote_name)
+
+
+def ahead_behind(repo: Repo, upstream: str) -> tuple[int, int]:
+    """Count the commits HEAD has and lacks compared with another ref.
+
+    :param repo: Repository to compare in.
+    :param upstream: The ref to compare with, such as ``origin/main``.
+    :returns: The number of commits HEAD has that the ref lacks (ahead), and
+        the number the ref has that HEAD lacks (behind).
+    """
+    counts = repo.git.rev_list("--left-right", "--count", f"HEAD...{upstream}")
+    ahead, behind = counts.split()
+    return int(ahead), int(behind)
 
 
 def commit_pending_changes(repo: Repo, message: str):

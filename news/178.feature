@@ -1,0 +1,1 @@
+`repoplone release` fetches the upstream of the current branch and compares it with the branch before it starts. A branch behind or diverged from its upstream stops the release, and a branch ahead of it, or without an upstream, gives a warning that the confirmation prompt follows. @ericof
