@@ -1,9 +1,8 @@
 from repoplone.utils import _github as ghutils
 
+import pytest
 import subprocess
 import sys
-
-import pytest
 
 
 @pytest.fixture(autouse=True)

@@ -24,9 +24,9 @@ def test_package_version(frontend_path, package_name: str, expected: str):
 
 def test_update_version_mrs_developer_keeps_final_newline(tmp_path):
     """The rewritten mrs.developer.json ends with a newline, as package.json does."""
-    import json
-
     from repoplone.utils.dependencies import frontend as frontend_utils
+
+    import json
 
     path = tmp_path / "mrs.developer.json"
     path.write_text(
