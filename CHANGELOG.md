@@ -2,6 +2,19 @@
 
 <!-- towncrier release notes start -->
 
+## 2.0.0a5 (2026-12-16)
+
+
+### Feature
+
+- Two composite GitHub Actions replace the steps that workflows copied to read repoplone's settings: `plone/repoplone/actions/settings` gives the apps, packages and image name prefix as step outputs and can run `dorny/paths-filter` with one filter per app, and `plone/repoplone/actions/packages` lists the packages to publish as JSON lists, all of them, the Python ones and the Node ones. Each runs the repoplone version of the tag it is called at, such as `@2.0.0a5`. `repoplone packages --order dependencies` lists each package after the packages of the repository it depends on: the dependencies of a `pyproject.toml`, and the `dependencies` and `peerDependencies` of a `package.json`. That is the order to publish them in. Packages with no dependency between them keep their document order, and a dependency cycle is an error that names the packages in it. The default, `--order document`, keeps the order of `repository.toml`. `repoplone settings github-outputs` adds `apps-by-name`, the apps keyed by name, so a workflow reads one app's versions without knowing its position. @ericof [#173](https://github.com/plone/repoplone/issues/173)
+- `repoplone release` fetches the upstream of the current branch and compares it with the branch before it starts. A branch behind or diverged from its upstream stops the release, and a branch ahead of it, or without an upstream, gives a warning that the confirmation prompt follows. @ericof [#178](https://github.com/plone/repoplone/issues/178)
+
+
+### Internal
+
+- Enforce import order in lint and CI, and sort the imports of three test files. @ericof [#179](https://github.com/plone/repoplone/issues/179)
+
 ## 2.0.0a4 (2026-12-13)
 
 
