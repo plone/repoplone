@@ -27,6 +27,7 @@ The outputs come in this order.
 | Output | Format | Value |
 |---|---|---|
 | `apps` | JSON list | One object per app. See {ref}`reference-github-outputs-app`. |
+| `apps-by-name` | JSON object | The same app objects, keyed by app name, in the same order. A workflow reads one app with `fromJSON(...).backend`. |
 | `components` | JSON list | Deprecated: the same value as `apps`, under its old name. Removed when repoplone 2.0 is released. |
 | `packages` | JSON list | One object per enabled package. See {ref}`reference-github-outputs-package`. |
 | `image-name-prefix` | text | `[repository] container_images_prefix`, or empty. |
@@ -35,6 +36,12 @@ The outputs come in this order.
 | `paths-filter` | multi-line, delimiter `REPOPLONE_PATHS_FILTER` | A `dorny/paths-filter` filter: one key per app, listing its watch paths. |
 
 A repository without `[[app]]` tables reports its implicit `backend` and `frontend` apps.
+
+```{versionadded} 2.0.0a5
+`apps-by-name`.
+```
+
+The {doc}`github-actions` give these outputs as step outputs, except the `<app>-version` and `<app>-volto-version` lines: read them from `apps-by-name` instead.
 
 (reference-github-outputs-app)=
 

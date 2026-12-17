@@ -74,10 +74,19 @@ runs:
         for mode in ${PUBLISHING}; do
           args+=(--publishing "${mode}")
         done
-        repoplone() { uvx --from "${REPOPLONE_FROM}" repoplone "$@"; }
-        packages=$(repoplone packages "${args[@]}")
-        python=$(repoplone packages "${args[@]}" --family python)
-        node=$(repoplone packages "${args[@]}" --family node)
+        # repoplone prints its errors on stdout: show them in the log, since
+        # the command substitution would otherwise swallow them.
+        list() {
+          local out
+          if ! out=$(uvx --from "${REPOPLONE_FROM}" repoplone packages "${args[@]}" "$@"); then
+            echo "${out}" >&2
+            return 1
+          fi
+          echo "${out}"
+        }
+        packages=$(list)
+        python=$(list --family python)
+        node=$(list --family node)
         {
           echo "packages=${packages}"
           echo "python=${python}"
