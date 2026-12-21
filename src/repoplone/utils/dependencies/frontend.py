@@ -50,10 +50,25 @@ def _parse_dependencies(data: dict) -> dict[str, str]:
     return dependencies
 
 
+def _load_lockfile(lock_path: Path) -> list[dict]:
+    """Return every YAML document of a ``pnpm-lock.yaml``.
+
+    When a workspace has ``configDependencies``, pnpm writes the lockfile as
+    two documents: the first records the config dependencies, the second is
+    the usual lockfile. A single-document lockfile is a list of one.
+
+    :param lock_path: Path to ``pnpm-lock.yaml``.
+    :returns: The documents, skipping empty ones.
+    """
+    documents = yaml.safe_load_all(lock_path.read_text())
+    return [document for document in documents if isinstance(document, dict)]
+
+
 @cache
 def __get_project_dependencies(lock_path: Path) -> dict[str, str]:
-    data = yaml.safe_load(lock_path.read_text())
-    deps = _parse_dependencies(data)
+    deps: dict[str, str] = {}
+    for document in _load_lockfile(lock_path):
+        deps.update(_parse_dependencies(document))
     return deps
 
 
