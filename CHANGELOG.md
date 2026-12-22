@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## 1.1.6 (2026-12-22)
+
+
+### Bugfix
+
+- Read the two-document `pnpm-lock.yaml` that pnpm writes for a workspace with `configDependencies`, as Volto 19.9.0 projects with pnpm 12 and `@plone/pnpm-plugin-volto` have. @sneridagh 
+
 ## 1.1.5 (2026-12-05)
 
 

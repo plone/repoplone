@@ -1,1 +1,0 @@
-Read the two-document `pnpm-lock.yaml` that pnpm writes for a workspace with `configDependencies`, as Volto 19.9.0 projects with pnpm 12 and `@plone/pnpm-plugin-volto` have. @sneridagh
