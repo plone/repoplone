@@ -38,7 +38,7 @@ dependencies = [
     "semver>=3.2.0",
     "tomlkit>=0.15.3",
     "towncrier>=26.9.0",
-    "typer==0.29.3",
+    "typer==0.29.5",
     "zest.pocompile>=2.0.0",
 ]
 
