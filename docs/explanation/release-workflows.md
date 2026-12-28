@@ -75,8 +75,12 @@ A workflow that listens for published releases starts from it.
 GitHub starts no workflow for a release created with the `GITHUB_TOKEN` of another workflow.
 That is one more reason to run `repoplone release` from a computer.
 
+A repository with several trusted packages publishes them all from one workflow.
+Only that workflow's publish job asks for the approval, as {ref}`how-to-publish-several-packages` explains.
+
 ```{seealso}
 - {doc}`/how-to/authenticate`, to set up either way of publishing.
+- {doc}`/how-to/publish-several-packages`, to publish several packages from one workflow.
 - {doc}`release-pipeline`, for the steps of a release.
 - {doc}`/how-to/use-in-github-actions`, for the workflows around a release.
 ```

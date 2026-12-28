@@ -47,6 +47,9 @@ To learn repoplone by doing, follow {doc}`/tutorials/first-release`.
 {ref}`how-to-release-restart`
 : What to do after each kind of failed release, from a refused upload to a rejected push.
 
+{doc}`publish-several-packages`
+: Publish a Python package and its Node packages from one workflow, with one approval of the `release` environment.
+
 {doc}`customize-the-release`
 : Drop or reorder release steps, and add a step of your own.
 
@@ -94,6 +97,7 @@ authenticate
 migrate-from-1x
 stay-on-repoplone-1
 release
+publish-several-packages
 customize-the-release
 add-news-fragments
 upgrade-plone-or-volto

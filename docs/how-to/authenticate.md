@@ -84,6 +84,9 @@ With trusted publishing, `repoplone release` prepares the release, and a workflo
    For a Node package, run `npm publish` in the package folder from a job with the same permission.
    npm trusted publishing requires npm 11.5.1 or later, and Node 22.14.0 or later.
 
+A repository with several trusted packages needs one publish job, and one approval, for all of them.
+{ref}`how-to-publish-several-packages` shows that workflow.
+
 repoplone publishes itself this way.
 Its [release workflow](https://github.com/plone/repoplone/blob/main/.github/workflows/release.yml) also accepts a tag by hand, to retry a failed upload.
 
