@@ -5,6 +5,7 @@ repository step keeps only the heading of the entry in ``_tmp_changelog``. The
 release body must still carry the entries the package wrote into the file.
 """
 
+from pathlib import Path
 from repoplone import _types as rt
 from repoplone import settings as settings_utils
 from repoplone.release import _types as t
@@ -45,20 +46,39 @@ def session(monkeypatch):
     return session
 
 
-@pytest.fixture
-def root_settings(test_root_package_project, bust_path_cache):
-    return settings_utils.get_settings()
+def _drop_title_format(pyproject: Path) -> None:
+    """Drop ``title_format`` from the copy, so towncrier's default heading is used."""
+    lines = pyproject.read_text().splitlines(keepends=True)
+    kept = [line for line in lines if not line.startswith("title_format")]
+    assert len(kept) == len(lines) - 1, "title_format line not found in the copy"
+    pyproject.write_text("".join(kept))
 
 
+@pytest.mark.parametrize(
+    "keep_title_format, heading_prefix",
+    [
+        pytest.param(True, "## ", id="title_format"),
+        pytest.param(False, "# ", id="default_title"),
+    ],
+)
 def test_release_body_has_the_entries_of_a_root_package(
-    root_settings, session, monkeypatch
+    test_root_package_project,
+    bust_path_cache,
+    session,
+    monkeypatch,
+    keep_title_format,
+    heading_prefix,
 ):
     """The root package's towncrier build writes its news into CHANGELOG.md.
 
     The repository step writes nothing but the heading, then the Python release
     step builds the package's changelog, and the GitHub release reads the
-    entry back from the file.
+    entry back from the file. The default towncrier heading, without a
+    ``title_format``, must give the same body as the ``##`` heading.
     """
+    if not keep_title_format:
+        _drop_title_format(test_root_package_project / "pyproject.toml")
+    root_settings = settings_utils.get_settings()
     version = "1.0.0"
     package = root_settings.packages_for(rt.FAMILY_PYTHON)[0]
     # The repository step: the root package owns the changelog, so only the
@@ -78,4 +98,5 @@ def test_release_body_has_the_entries_of_a_root_package(
 
     body = session.payloads[0]["body"]
     assert "- Added the root thing." in body
-    assert body.startswith(f"## {version} (")
+    assert body.startswith(heading_prefix)
+    assert f" {version} (" in body.splitlines()[0]

@@ -95,7 +95,7 @@ Such a restart therefore never fails on being ahead.
   Deletes the repository's news fragments when `[repository.towncrier]` exists.
   Writes the new version to the `version` file.
   A rerun does not write the entry again when the changelog already has it for the new version.
-  It finds the entry by a heading that starts with `## ` and the new version.
+  It finds the entry when the first heading below the changelog's start marker, at any level, carries the new version as a whole token.
   A towncrier `title_format` that leaves the version out of that heading gets the entry a second time.
   In each `compose` file, replaces the old version with the new one in image tags.
   It only changes `image:` lines that contain `container_images_prefix`, or every `image:` line when the prefix is empty.
