@@ -14,3 +14,4 @@ classifiers = [
 package = "acme-tool"
 filename = "CHANGELOG.md"
 directory = "news"
+title_format = "## {version} ({project_date})"

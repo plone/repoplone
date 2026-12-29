@@ -5,6 +5,24 @@ from repoplone.utils import display as dutils
 from typing import Any
 
 
+def _release_body(settings: t.RepositorySettings, version: str) -> str:
+    """Return the body of the GitHub release of ``version``.
+
+    When a section owns the repository changelog, the package's towncrier build
+    has written its entry into the changelog file before this step runs, while
+    the stored entry is only the heading. Otherwise the stored entry is the
+    body, and a restart from this step, which skipped the steps that write it,
+    reads it back from the changelog.
+
+    :param settings: Repository settings.
+    :param version: Version of the release.
+    :returns: The Markdown body of the release.
+    """
+    if chgutils.sections_owning_root(settings) or not settings._tmp_changelog:
+        return chgutils.repository_entry(settings, version) or settings._tmp_changelog
+    return settings._tmp_changelog
+
+
 def step_gh_release(
     step_id: str,
     title: str,
@@ -26,11 +44,7 @@ def step_gh_release(
         )
         return True
     if check_token:
-        if not settings._tmp_changelog:
-            # A restart from this step skipped the steps that write the entry.
-            settings._tmp_changelog = chgutils.repository_entry(
-                settings, state.next_version
-            )
+        settings._tmp_changelog = _release_body(settings, state.next_version)
         msg = ghutils.create_release(
             settings, state.original_version, state.next_version
         )

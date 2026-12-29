@@ -1,0 +1,1 @@
+The GitHub release of a repository whose changelog is owned by a package at the root has the changelog entry as its notes, not only the version heading. @ericof
