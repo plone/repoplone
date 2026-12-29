@@ -65,10 +65,10 @@ def test_explicit_version_draft_uses_that_version(settings, draft_versions):
 
 def test_calver_draft_uses_the_computed_version(settings, draft_versions):
     state = t.PipelineState(
-        version_format="calver", original_version="20260213.0", next_version=""
+        version_format="calver", original_version="20260213.1", next_version=""
     )
     _run(settings, state)
-    assert draft_versions == [vutils.next_version("calver", "20260213.0")]
+    assert draft_versions == [vutils.next_version("calver", "20260213.1")]
 
 
 def test_semver_draft_without_argument_does_not_name_a_version(

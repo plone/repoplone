@@ -47,6 +47,10 @@ def _get_next_version(
     error = ""
     try:
         next_version = vutils.next_version(desired_version, original_version)
+    except vutils.calver.InvalidCalverVersion as exc:
+        # Raised, not returned: the error names the version file and reaches
+        # the command line as the cause, instead of a generic step failure.
+        raise vutils.named_version_error(settings, exc) from exc
     except ValueError:
         next_version = ""
         error = "Invalid version."

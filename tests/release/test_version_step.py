@@ -7,6 +7,7 @@ confirmation prompt instead of the version returned by
 contains the resolved version.
 """
 
+from repoplone.exceptions import RepoPloneException
 from repoplone.release import _types as t
 from repoplone.release.steps.version import resolve_skipped_version
 from repoplone.release.steps.version import step_next_version
@@ -140,3 +141,25 @@ def test_resolve_skipped_version_rejects_existing_tag(fake_settings, monkeypatch
     )
     with pytest.raises(ValueError, match="already exists as a tag"):
         resolve_skipped_version(fake_settings, "1.0.0b11", "1.0.0")
+
+
+@pytest.mark.parametrize("current", ["0.0.0", "1.0"])
+def test_calver_step_names_the_version_file_when_current_is_not_calver(
+    tmp_path, captured_output, current
+):
+    """A malformed calver version stops the step with the file and the form."""
+    settings = SimpleNamespace(
+        version=current,
+        version_path=tmp_path / "version.txt",
+        root_path=tmp_path,
+    )
+    state = t.PipelineState(
+        version_format="calver",
+        original_version=current,
+        next_version="",
+    )
+    with pytest.raises(RepoPloneException) as exc:
+        step_next_version("version", "Next version", settings, state)
+    assert exc.value.message == (
+        f"version.txt: {current} is not a calver version (YYYYMMDD.N)"
+    )
