@@ -89,24 +89,84 @@ def sections_owning_root(settings: t.RepositorySettings) -> set[str]:
     }
 
 
-def _existing_entry(changelog_text: str, version: str) -> str:
+HEADING_PATTERN = re.compile(r"^(#{1,6}) (.+)$", flags=re.MULTILINE)
+
+
+def _first_heading_after_marker(changelog_text: str) -> re.Match | None:
+    """Return the first heading below the towncrier start marker.
+
+    The repository step writes each new entry right below the marker, so this
+    heading is the newest entry when the changelog has one.
+
+    :param changelog_text: Contents of the repository changelog.
+    :returns: The match of that heading, or ``None``.
+    """
+    marker = changelog_text.find(CHANGELOG_PLACEHOLDER)
+    start = marker + len(CHANGELOG_PLACEHOLDER) if marker != -1 else 0
+    return HEADING_PATTERN.search(changelog_text, start)
+
+
+def _entry_heading(changelog_text: str, version: str) -> re.Match | None:
+    """Return the first heading, at any level, that carries ``version``.
+
+    The version must be one whole token of the heading text, so ``1.0`` does
+    not match ``1.0.1`` and ``1.1.0`` does not match ``1.1.0.post1``.
+
+    :param changelog_text: Contents of the repository changelog.
+    :param version: Version whose entry heading to look for.
+    :returns: The match of the heading, or ``None``.
+    """
+    for match in HEADING_PATTERN.finditer(changelog_text):
+        if version in match.group(2).split():
+            return match
+    return None
+
+
+def _entry_end(changelog_text: str, heading: re.Match) -> int:
+    """Return the position where the entry of ``heading`` ends.
+
+    An entry ends before the next heading of the same or a higher level, so
+    the deeper sub-headings of the entry stay in it.
+
+    :param changelog_text: Contents of the repository changelog.
+    :param heading: Match of the heading that starts the entry.
+    :returns: The index where the entry ends.
+    """
+    level = len(heading.group(1))
+    following = re.search(
+        rf"^#{{1,{level}}} ", changelog_text[heading.end() :], flags=re.MULTILINE
+    )
+    return heading.end() + following.start() if following else len(changelog_text)
+
+
+def _existing_entry(
+    changelog_text: str, version: str, newest_only: bool = False
+) -> str:
     """Return the entry of ``version`` already in the changelog.
 
-    The entry starts with a line ``## <version> (<date>)`` and ends before the
-    next ``## `` heading. The space or the end of the line after the version
-    keeps ``1.1.0`` from matching ``1.1.0.post1``.
+    The entry starts with the first heading, at any level, that carries the
+    version as a whole token, and ends before the next heading of the same or
+    a higher level.
+
+    With ``newest_only``, the heading must also be the first heading below the
+    towncrier start marker. A restart checks for an entry it may have written
+    itself, which is always the newest one. A heading that merely mentions the
+    version, such as one in an older entry, is then not taken for an entry.
 
     :param changelog_text: Contents of the repository changelog.
     :param version: Version whose entry to look for.
+    :param newest_only: Accept only the newest entry, below the marker.
     :returns: The entry, without its trailing blank lines, or an empty string.
     """
-    pattern = rf"^## {re.escape(version)}(\s|$)"
-    start = re.search(pattern, changelog_text, flags=re.MULTILINE)
-    if not start:
+    heading = _entry_heading(changelog_text, version)
+    if heading is None:
         return ""
-    following = re.search(r"^## ", changelog_text[start.end() :], flags=re.MULTILINE)
-    end = start.end() + following.start() if following else len(changelog_text)
-    return changelog_text[start.start() : end].rstrip()
+    if newest_only:
+        newest = _first_heading_after_marker(changelog_text)
+        if newest is None or newest.start() != heading.start():
+            return ""
+    end = _entry_end(changelog_text, heading)
+    return changelog_text[heading.start() : end].rstrip()
 
 
 def repository_entry(settings: t.RepositorySettings, version: str) -> str:
@@ -134,7 +194,11 @@ def _update_project_changelog(
 ) -> tuple[str, str]:
     root_changelog = settings.changelogs.root
     changelog_text = root_changelog.read_text()
-    if not draft and version and (entry := _existing_entry(changelog_text, version)):
+    if (
+        not draft
+        and version
+        and (entry := _existing_entry(changelog_text, version, newest_only=True))
+    ):
         # The entry was written by an earlier run, such as the one this
         # repository step restarts. Writing it again would duplicate it, and
         # the news fragments it came from are gone already.

@@ -107,3 +107,53 @@ def test_a_rerun_returns_the_entry_it_found(repository_changelog):
 def test_existing_entry_matches_the_whole_version(version, expected):
     text = "## 1.1.0 (2026-12-04)\n\n- Entry.\n\n## 1.0.0 (2026-11-01)\n"
     assert bool(changelog._existing_entry(text, version)) is expected
+
+
+@pytest.mark.parametrize("heading", ["#", "##", "###"])
+def test_existing_entry_finds_a_heading_at_any_level(heading):
+    text = f"{heading} acme-tool 1.0.0 (2026-11-01)\n\n- Entry.\n"
+    assert changelog._existing_entry(text, "1.0.0") == text.rstrip()
+
+
+@pytest.mark.parametrize(
+    "version, expected",
+    [
+        ("1.0", False),
+        ("1.0.1", True),
+        ("1.1.0", False),
+        ("1.1.0.post1", True),
+    ],
+)
+def test_existing_entry_needs_the_version_as_a_whole_token(version, expected):
+    text = "# acme-tool 1.0.1 (2026-11-01)\n\n- Entry.\n\n# acme-tool 1.1.0.post1\n"
+    assert bool(changelog._existing_entry(text, version)) is expected
+
+
+def test_existing_entry_ends_before_the_next_heading_of_the_same_level():
+    text = (
+        "## 1.1.0 (2026-12-04)\n\n### Backend\n\n#### Features\n\n- Add one.\n\n"
+        "## 1.0.0 (2026-11-01)\n\n- Older entry.\n"
+    )
+    entry = changelog._existing_entry(text, "1.1.0")
+    assert entry.endswith("- Add one.")
+    assert "#### Features" in entry
+    assert "Older entry" not in entry
+
+
+def test_existing_entry_ends_before_a_higher_level_heading():
+    text = "### 1.0.0\n\n#### Features\n\n- Entry.\n\n## Other\n\n- Not in it.\n"
+    entry = changelog._existing_entry(text, "1.0.0")
+    assert "#### Features" in entry
+    assert "Not in it" not in entry
+
+
+def test_newest_only_rejects_a_heading_that_mentions_the_version_below_the_marker():
+    """A restart must not take an older entry's heading for its own entry."""
+    text = (
+        f"# Changelog\n\n{changelog.CHANGELOG_PLACEHOLDER}\n\n"
+        "## 1.0.0 (2026-11-01)\n\n- Older entry.\n\n"
+        "### Upgrading to 1.1.0\n\n- Read this first.\n"
+    )
+    assert changelog._existing_entry(text, "1.1.0") != ""
+    assert changelog._existing_entry(text, "1.1.0", newest_only=True) == ""
+    assert changelog._existing_entry(text, "1.0.0", newest_only=True) != ""

@@ -1,0 +1,1 @@
+The GitHub release of a repository whose changelog is owned by a package at the root gets the changelog entry as its notes whatever heading the package's towncrier configuration writes, not only `## {version}`. @ericof
