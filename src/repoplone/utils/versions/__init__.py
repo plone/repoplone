@@ -3,6 +3,7 @@ from . import semver
 from packaging.version import Version as PyPIVersion
 from pathlib import Path
 from repoplone import _types as t
+from repoplone.exceptions import RepoPloneException
 from repoplone.utils._hatch import get_hatch
 from repoplone.utils._path import change_cwd
 
@@ -139,6 +140,19 @@ def update_frontend_version(frontend_package_path: Path, version: str) -> str:
     return get_frontend_version(frontend_package_path)
 
 
+def named_version_error(
+    settings: t.RepositorySettings, exc: calver.InvalidCalverVersion
+) -> RepoPloneException:
+    """Return the error for a current version that is not calver, naming its file.
+
+    :param settings: repository settings, which know the version file.
+    :param exc: the calver error, whose message names the version found.
+    :returns: an error such as ``version.txt: 0.0.0 is not a calver version``.
+    """
+    relative = settings.version_path.relative_to(settings.root_path).as_posix()
+    return RepoPloneException(f"{relative}: {exc.message}")
+
+
 def next_version(desired_version: str, original_version: str) -> str:
     """Return the next version for this project."""
     if desired_version == "calver":
@@ -217,19 +231,24 @@ def report_next_versions(settings: t.RepositorySettings):
         bumps = semver.bumps()
     else:
         raise ValueError(f"Unknown version format {version_format}")
-    for bump in bumps:
-        nv = next_version(bump, cur_version)
-        # A post release has no semantic version form: show it as unavailable
-        # rather than the base version, which convert_python_node_version drops.
-        nv_semver = (
-            "not available" if is_post_release(nv) else convert_python_node_version(nv)
-        )
-        versions.append({
-            "bump": bump,
-            "repository": nv,
-            "backend": nv,
-            "frontend": nv_semver,
-        })
+    try:
+        for bump in bumps:
+            nv = next_version(bump, cur_version)
+            # A post release has no semantic version form: show it as unavailable
+            # rather than the base version, which convert_python_node_version drops.
+            nv_semver = (
+                "not available"
+                if is_post_release(nv)
+                else convert_python_node_version(nv)
+            )
+            versions.append({
+                "bump": bump,
+                "repository": nv,
+                "backend": nv,
+                "frontend": nv_semver,
+            })
+    except calver.InvalidCalverVersion as exc:
+        raise named_version_error(settings, exc) from exc
     return versions
 
 

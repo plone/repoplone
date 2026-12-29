@@ -45,7 +45,7 @@ After a release, they match.
 `calver`
 : Versions are `YYYYMMDD.N`, such as `20261203.1`.
   The date is the day of the release, and `N` counts the releases of that day.
-  repoplone computes the next version without asking.
+  repoplone computes the next version without asking, and it refuses a current version in any other form, such as `0.0.0`, with an error that names the version file.
   This suits sites that deploy often, where the date says more than a feature number.
 
 (versioning-bumps)=
