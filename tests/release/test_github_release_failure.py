@@ -32,6 +32,8 @@ class _Session:
 def settings():
     return SimpleNamespace(
         remote_origin="git@github.com:plone/repoplone.git",
+        changelogs=SimpleNamespace(root=None),
+        towncrier=SimpleNamespace(sections=[]),
         _tmp_changelog="- Fix a thing.",
     )
 

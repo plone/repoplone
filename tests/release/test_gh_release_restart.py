@@ -72,6 +72,7 @@ def settings(tmp_path: Path, changelog_root: Path, monkeypatch):
         remote_origin="git@github.com:plone/repoplone.git",
         root_path=tmp_path,
         changelogs=SimpleNamespace(root=changelog_root),
+        towncrier=SimpleNamespace(sections=[]),
         _tmp_changelog="",
     )
 
