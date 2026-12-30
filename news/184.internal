@@ -1,1 +1,1 @@
-The CI lint job now fails on every ruff violation, including the ones ruff cannot fix, by running `ruff check --no-fix` instead of `ruff check --diff`. @ericof [#184](https://github.com/plone/repoplone/issues/184)
+The CI lint job now fails on every ruff violation, including the ones ruff cannot fix, by running `ruff check --no-fix` instead of `ruff check --diff`. @ericof
