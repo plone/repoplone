@@ -1,11 +1,13 @@
 """The ``repoplone publishing latest`` command: its options and its exit code."""
 
 from repoplone.cli import app
+from repoplone.commands.publishing import app as publishing_app
 from repoplone.publishing import latest
 from typer.testing import CliRunner
 
 import pytest
 import shutil
+import typer
 
 
 runner = CliRunner()
@@ -24,11 +26,20 @@ def project(test_resources_dir, tmp_path, monkeypatch, bust_path_cache):
 
 
 def test_the_command_is_listed_and_documents_its_options():
+    """The command has its options, read from its parameters.
+
+    The rendered ``--help`` text is not compared: with colours on (as on CI),
+    the escape codes split the option names in the output.
+    """
     result = runner.invoke(app, ["publishing", "latest", "--help"])
     assert result.exit_code == 0, result.output
-    assert "--package" in result.output
-    assert "--dry-run" in result.output
-    assert "--yes" in result.output
+    group = typer.main.get_command(publishing_app)
+    flags = {
+        opt
+        for param in group.commands["latest"].params
+        for opt in getattr(param, "opts", [])
+    }
+    assert {"--package", "--dry-run", "--yes"} <= flags
 
 
 @pytest.mark.parametrize(("failed", "exit_code"), [(False, 0), (True, 1)])
