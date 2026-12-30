@@ -27,6 +27,9 @@ class _Session:
     def post(self, url, json=None):
         return self.response
 
+    def close(self):
+        pass
+
 
 @pytest.fixture
 def settings():

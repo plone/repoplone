@@ -2,9 +2,9 @@ from repoplone import _types as t
 from repoplone.utils import display as dutils
 from repoplone.utils._git import repo_for_project
 
+import httpx
 import os
 import re
-import requests
 import shutil
 import subprocess
 import sys
@@ -65,16 +65,27 @@ def get_token() -> str | None:
     return os.getenv("GITHUB_TOKEN") or _token_from_gh_cli()
 
 
-def gh_session() -> requests.Session | None:
-    """Return a Session with correct headers for a GitHub REST API call."""
+def gh_session() -> httpx.Client | None:
+    """Return a client with correct headers for a GitHub REST API call.
+
+    The client follows redirects and waits up to 60 seconds for each request,
+    so a slow answer does not fail a release that is already published. httpx
+    drops the ``Authorization`` header when a redirect leaves the origin, so the
+    token is not sent to another host. The caller closes the client.
+
+    :returns: The client, or ``None`` when there is no GitHub token.
+    """
     session = None
     if token := get_token():
-        session = requests.Session()
-        session.headers = {
-            "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {token}",
-            "X-GitHub-Api-Version": "2022-11-28",
-        }
+        session = httpx.Client(
+            headers={
+                "Accept": "application/vnd.github+json",
+                "Authorization": f"Bearer {token}",
+                "X-GitHub-Api-Version": "2022-11-28",
+            },
+            follow_redirects=True,
+            timeout=httpx.Timeout(60.0),
+        )
     return session
 
 
@@ -112,7 +123,12 @@ def check_token(settings: t.RepositorySettings) -> bool:
     status = False
     if token and (session := gh_session()):
         remote_path = _get_owner_repo(settings.remote_origin)
-        response = session.get(f"https://api.github.com/repos/{remote_path}/releases")
+        try:
+            response = session.get(
+                f"https://api.github.com/repos/{remote_path}/releases"
+            )
+        finally:
+            session.close()
         status = response.status_code == 200
     return status
 
@@ -163,9 +179,17 @@ def create_release(
             "prerelease": False,
             "generate_release_notes": False,
         }
-        response = session.post(
-            f"https://api.github.com/repos/{remote_path}/releases", json=payload
-        )
+        try:
+            response = session.post(
+                f"https://api.github.com/repos/{remote_path}/releases", json=payload
+            )
+        except httpx.HTTPError as exc:
+            # Same outcome as a refused release: the tag is already pushed.
+            raise RuntimeError(
+                f"Release {next_version} failed to be created ({exc})"
+            ) from exc
+        finally:
+            session.close()
         if response.status_code != 201:
             # The tag is already pushed: the release fails, and says why.
             data = response.json()

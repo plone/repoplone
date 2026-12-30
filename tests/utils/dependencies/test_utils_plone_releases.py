@@ -8,8 +8,8 @@ from repoplone import exceptions
 from repoplone.utils.dependencies import constraints as const_utils
 from repoplone.utils.dependencies import versions as versions_utils
 
+import httpx
 import pytest
-import requests
 
 
 DIST_URL = "https://dist.plone.org/release/"
@@ -55,7 +55,7 @@ def fake_http(monkeypatch) -> FakeHTTP:
         if func := getattr(versions_utils, name, None):
             func.cache_clear()
     http = FakeHTTP()
-    monkeypatch.setattr(requests, "get", http)
+    monkeypatch.setattr(httpx, "get", http)
     return http
 
 
@@ -90,7 +90,7 @@ def test_dev_pre_and_unparsable_folders_are_ignored():
 
 
 def test_unreachable_dist_plone_org_falls_back_to_pypi(fake_http):
-    fake_http.routes[DIST_URL] = requests.ConnectTimeout("timed out")
+    fake_http.routes[DIST_URL] = httpx.ConnectTimeout("timed out")
     fake_http.routes[PYPI_CMFPLONE] = pypi_answer("6.1.0", "6.2.0")
 
     assert versions_utils.python_latest_package_version("Products.CMFPlone") == "6.2.0"
@@ -145,7 +145,7 @@ def test_upgrade_takes_a_dist_only_version_from_its_constraints_url(
 
 
 def test_version_on_neither_source_is_refused(fake_http):
-    fake_http.routes[DIST_URL] = requests.ConnectTimeout("timed out")
+    fake_http.routes[DIST_URL] = httpx.ConnectTimeout("timed out")
     fake_http.routes[PYPI_CMFPLONE] = pypi_answer("6.2.0")
 
     with pytest.raises(RuntimeError, match=r"6\.2\.2\.1 not available"):

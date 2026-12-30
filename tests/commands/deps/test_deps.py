@@ -194,7 +194,7 @@ def test_deps_stamp_volto_version(
 def test_deps_timeout(
     bust_path_cache,
     bust_package_versions_cache,
-    requests_timeout,
+    http_timeout,
     test_public_project,
     monkeypatch,
 ):

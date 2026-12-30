@@ -1,5 +1,7 @@
 from repoplone.utils import _github as ghutils
+from types import SimpleNamespace
 
+import httpx
 import pytest
 import subprocess
 import sys
@@ -125,3 +127,92 @@ def test__get_owner_repo(remote_origin: str, expected: str):
 )
 def test_derive_issues_url(remote_origin: str, expected: str):
     assert ghutils.derive_issues_url(remote_origin) == expected
+
+
+GITHUB_RELEASES = "https://api.github.com/repos/plone/x/releases"
+
+
+@pytest.fixture
+def github(monkeypatch):
+    """Route the GitHub client to a mock transport; ``answers`` holds the replies.
+
+    Each request is recorded in ``seen``.
+    """
+    answers: dict = {}
+    seen: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        answer = answers[str(request.url)]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    real_client = httpx.Client
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kwargs: real_client(transport=transport, **kwargs)
+    )
+    monkeypatch.setattr(ghutils, "get_token", lambda: "secret-token")
+    return answers, seen
+
+
+def test_gh_session_has_the_github_headers(github):
+    session = ghutils.gh_session()
+    assert session.headers["Authorization"] == "Bearer secret-token"
+    assert session.headers["Accept"] == "application/vnd.github+json"
+    session.close()
+
+
+def test_gh_session_waits_60_seconds(github):
+    session = ghutils.gh_session()
+    assert session.timeout.connect == 60
+    assert session.timeout.read == 60
+    session.close()
+
+
+def test_gh_session_follows_a_redirect(github):
+    answers, seen = github
+    answers[GITHUB_RELEASES] = _redirect(
+        "https://api.github.com/repos/plone/y/releases"
+    )
+    answers["https://api.github.com/repos/plone/y/releases"] = _ok()
+
+    session = ghutils.gh_session()
+    response = session.get(GITHUB_RELEASES)
+    session.close()
+
+    assert response.status_code == 200
+    assert len(seen) == 2
+
+
+def test_gh_session_does_not_send_the_token_to_another_host(github):
+    answers, seen = github
+    answers[GITHUB_RELEASES] = _redirect("https://objects.example.org/file")
+    answers["https://objects.example.org/file"] = _ok()
+
+    session = ghutils.gh_session()
+    session.get(GITHUB_RELEASES)
+    session.close()
+
+    assert seen[0].headers["Authorization"] == "Bearer secret-token"
+    assert "authorization" not in seen[1].headers
+
+
+def test_a_transport_error_on_the_release_post_is_a_runtime_error(github, monkeypatch):
+    answers, _ = github
+    answers[GITHUB_RELEASES] = httpx.ConnectTimeout("timed out")
+    monkeypatch.setattr(ghutils, "check_token", lambda settings: True)
+    monkeypatch.setattr(ghutils, "release_target", lambda settings: "main")
+    settings = SimpleNamespace(remote_origin="git@github.com:plone/x.git")
+
+    with pytest.raises(RuntimeError, match="failed to be created"):
+        ghutils.create_release(settings, "1.0.0", "1.1.0", "- Notes")
+
+
+def _redirect(location: str) -> httpx.Response:
+    return httpx.Response(301, headers={"Location": location})
+
+
+def _ok() -> httpx.Response:
+    return httpx.Response(200, json={})

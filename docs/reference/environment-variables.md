@@ -61,6 +61,7 @@ repoplone also uses git, through GitPython, and hatch, to read and set the versi
 <!-- source: src/repoplone/utils/_requests.py, src/repoplone/utils/dependencies/distributions.py -->
 
 These commands read from the network, with a timeout of 5 seconds per request.
+The GitHub API calls of `release` wait up to 60 seconds per request, so a slow answer does not fail a release that is already published.
 
 | Endpoint | Read by |
 |---|---|

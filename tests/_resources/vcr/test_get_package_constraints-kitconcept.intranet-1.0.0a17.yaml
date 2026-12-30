@@ -74,8 +74,6 @@ interactions:
       - '86400'
       cache-control:
       - max-age=900, public
-      content-encoding:
-      - gzip
       content-security-policy:
       - base-uri 'self'; connect-src 'self' https://api.github.com/repos/ https://api.github.com/search/issues
         https://gitlab.com/api/ https://*.google-analytics.com https://*.analytics.google.com
@@ -334,8 +332,6 @@ interactions:
       - max-age=300
       Connection:
       - keep-alive
-      Content-Encoding:
-      - gzip
       Content-Length:
       - '5510'
       Content-Security-Policy:

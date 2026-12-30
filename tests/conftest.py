@@ -301,13 +301,13 @@ def initialize_repo():
 
 
 @pytest.fixture
-def requests_timeout(monkeypatch):
-    import requests
+def http_timeout(monkeypatch):
+    import httpx
 
     def mock_get(*args, **kwargs):
-        raise requests.ConnectTimeout("Connection timed out")
+        raise httpx.ConnectTimeout("Connection timed out")
 
-    monkeypatch.setattr(requests, "get", mock_get)
+    monkeypatch.setattr(httpx, "get", mock_get)
 
 
 @pytest.fixture
