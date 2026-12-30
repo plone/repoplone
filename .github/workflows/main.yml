@@ -33,7 +33,7 @@ jobs:
         - name: Check lint
           if: ${{ success() || failure() }}
           id: ruff-lint
-          run: uvx ruff@latest check --diff
+          run: uvx ruff@latest check --no-fix
 
         - name: Check Package Metadata
           if: ${{ success() || failure() }}
