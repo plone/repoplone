@@ -150,7 +150,7 @@ One source for CI
 
 repoplone drives the tools a Plone codebase already uses.
 uv builds and publishes Python packages.
-release-it publishes Node packages.
+release-it builds Node packages, and repoplone publishes them with npm.
 towncrier writes the changelogs.
 The project's own `Makefile` installs each app.
 

@@ -252,6 +252,9 @@ For any other Python index, repoplone cannot read the versions reliably.
 It does not check.
 A restart uploads the package again, and the index rejects the duplicate.
 For npm, it reads the package document of the registry.
+For a Node package, `index` is always set, because it defaults to the npm registry.
+repoplone passes it to `npm publish` as `--registry`, so it overrides the `publishConfig` registry of the package.
+For a scoped package, repoplone also passes it as `--@<scope>:registry`, which overrides the registry that the npm configuration sets for the scope.
 
 Set `publish` and `publishing` together and loading the file fails.
 

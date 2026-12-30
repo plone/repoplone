@@ -1,4 +1,106 @@
 from .base import ExternalCommand
+from pathlib import Path
+
+import json
+import shlex
+import tempfile
+
+
+# The extensions release-it accepts for its configuration file, in the order it
+# tries them. ``release-it`` also reads a ``release-it`` key of ``package.json``,
+# which it merges by itself and which needs no ``extends``.
+CONFIG_EXTENSIONS: tuple[str, ...] = (
+    ".js",
+    ".ts",
+    ".mjs",
+    ".cjs",
+    ".mts",
+    ".cts",
+    ".json",
+    ".jsonc",
+    ".json5",
+    ".yaml",
+    ".yml",
+    ".toml",
+)
+
+
+def dist_tag(version: str) -> str:
+    """Return the npm dist-tag of a version.
+
+    A prerelease uses its prerelease id, so ``1.0.0-alpha.1`` gives ``alpha``.
+    Any other version gives ``latest``.
+
+    :param version: Node version of the package.
+    :returns: The dist-tag to publish under.
+    """
+    core = version.split("+", 1)[0]
+    if "-" not in core:
+        return "latest"
+    return core.split("-", 1)[1].split(".", 1)[0]
+
+
+def release_it_config_file(folder: Path) -> Path | None:
+    """Find the configuration file release-it loads for a package.
+
+    release-it reads the first ``.release-it`` file that exists, in ``folder``
+    or in its ``.config`` folder, with any of :data:`CONFIG_EXTENSIONS`.
+
+    :param folder: Package folder.
+    :returns: The file, or ``None`` when the package has none.
+    """
+    names = [".release-it", *(f".release-it{ext}" for ext in CONFIG_EXTENSIONS)]
+    for directory in (folder, folder / ".config"):
+        for name in names:
+            candidate = directory / name
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def _overrides(extends: Path | None, pack_folder: Path | None) -> dict:
+    """Build the configuration that overrides the package's own release-it setup.
+
+    :param extends: The package's configuration file, or ``None`` when its
+        settings are in ``package.json``.
+    :param pack_folder: Folder for the tarball, when the package is published.
+    :returns: The configuration, as release-it reads it from a JSON file.
+    """
+    config: dict = {}
+    if extends is not None:
+        config["extends"] = str(extends)
+    config["npm"] = {"publish": False}
+    config["plonePrePublish"] = {"publish": False}
+    if pack_folder is not None:
+        pack = f"pnpm pack --pack-destination {shlex.quote(str(pack_folder))}"
+        config["hooks"] = {"before:version:release": pack}
+    return config
+
+
+def _single_tarball(folder: Path) -> Path:
+    """Return the one tarball packed into ``folder``.
+
+    :param folder: Folder that ``pnpm pack`` wrote into.
+    :raises RuntimeError: When there is not exactly one tarball.
+    :returns: The tarball.
+    """
+    tarballs = sorted(folder.glob("*.tgz"))
+    if len(tarballs) != 1:
+        raise RuntimeError(
+            f"Expected one tarball from pnpm pack, found {len(tarballs)}"
+        )
+    return tarballs[0]
+
+
+def _scope(package_name: str) -> str:
+    """Return the scope of a package name, or an empty string when unscoped.
+
+    :param package_name: Name from ``package.json``, such as ``@scope/name``.
+    :returns: The scope, such as ``@scope``.
+    """
+    if package_name.startswith("@") and "/" in package_name:
+        return package_name.split("/", 1)[0]
+    return ""
 
 
 class ReleaseIt(ExternalCommand):
@@ -11,7 +113,6 @@ class ReleaseIt(ExternalCommand):
         "--npm.skipChecks",
         "--release-version",
     )
-    publish_args: tuple[str, ...] = ("--plonePrePublish.publish",)
 
     def _sanity_authenticated(self, index: str = "") -> str:
         """Check if we have an authentication on the npm registry.
@@ -37,6 +138,60 @@ class ReleaseIt(ExternalCommand):
         error = self._sanity_authenticated(index)
         return not bool(error)
 
+    def _package_name(self) -> str:
+        """Return the name of the package in this folder."""
+        data = json.loads((self.cwd / "package.json").read_text())
+        return data.get("name", "")
+
+    def _config(self, pack_folder: Path | None) -> dict:
+        """Return the override configuration for this package.
+
+        :param pack_folder: Folder for the tarball, when the package is published.
+        :returns: The configuration, extending the package's own file if it has one.
+        """
+        return _overrides(release_it_config_file(self.cwd), pack_folder)
+
+    def _release(self, config: Path, dry_run: bool, bump: bool, version: str) -> None:
+        """Run release-it with the override configuration. It never publishes.
+
+        :param config: Override configuration file.
+        :param dry_run: Whether to run release-it without writing anything.
+        :param bump: Whether release-it sets ``version``.
+        :param version: Version to set, when ``bump`` is true.
+        :raises RuntimeError: When release-it fails.
+        """
+        args = list(self.base_args)
+        if dry_run:
+            args.extend(list(self.dry_run))
+        args.extend(["--config", shlex.quote(str(config))])
+        if bump:
+            args.extend([f"-i {version}"])
+        else:
+            args.extend(["--no-increment"])
+        result = self._run(self.command, args)
+        if result.returncode:
+            raise RuntimeError(f"NPM publish failed {result.stderr}")
+
+    def _publish(self, folder: Path, version: str, index: str) -> None:
+        """Publish the packed tarball with npm, attached to the terminal.
+
+        :param folder: Folder that holds the tarball.
+        :param version: Node version of the package, which gives the dist-tag.
+        :param index: Registry URL to publish to. Empty leaves npm's configuration
+            in charge.
+        :raises RuntimeError: When npm fails, with its exit code.
+        """
+        tarball = _single_tarball(folder)
+        args = ["publish", shlex.quote(str(tarball)), "--tag", dist_tag(version)]
+        if index:
+            args.extend(["--registry", shlex.quote(index)])
+            scope = _scope(self._package_name())
+            if scope:
+                args.append(f"--{scope}:registry={shlex.quote(index)}")
+        code = self._run_attached("npm", args)
+        if code:
+            raise RuntimeError(f"npm publish failed with exit code {code}")
+
     def run(
         self,
         dry_run: bool,
@@ -45,31 +200,31 @@ class ReleaseIt(ExternalCommand):
         bump: bool = True,
         index: str = "",
     ) -> bool:
-        """Build the package.
+        """Build the package, and publish it when asked.
+
+        release-it sets the version, builds the changelog and runs the hooks; it
+        never publishes. A published package is packed in a ``before:version:release``
+        hook, and its tarball is then published with ``npm publish``. The
+        temporary folder is removed in every case.
 
         :param dry_run: Whether to run release-it without writing anything.
-        :param publish: Whether release-it publishes the package.
+        :param publish: Whether to publish the package to ``index``.
         :param version: Version to set, when ``bump`` is true.
         :param bump: Whether release-it sets ``version``. A restart resumes a
             package already at that version, so it passes ``False``.
-        :param index: Registry URL to publish to. It reaches npm through
-            ``npm_config_registry``, which the package's own ``publishConfig``
-            registry, when it sets one, still overrides.
-        :returns: Whether release-it succeeded.
+        :param index: Registry URL to publish to, passed to npm as ``--registry``.
+            An explicit index overrides the ``publishConfig`` registry of the
+            package. For a scoped package, ``--@scope:registry`` overrides the
+            registry that the npm configuration sets for its scope. Without an
+            index, npm's own configuration decides.
+        :returns: Whether the release succeeded.
         """
-        args = list(self.base_args)
-        if dry_run:
-            args.extend(list(self.dry_run))
-        if publish:
-            args.extend(list(self.publish_args))
-
-        if bump:
-            args.extend([f"-i {version}"])
-        else:
-            args.extend(["--no-increment"])
-
-        env = {"npm_config_registry": index} if index else None
-        result = self._run(self.command, args, env=env)
-        if result.returncode:
-            raise RuntimeError(f"NPM publish failed {result.stderr}")
+        pack = publish and not dry_run
+        with tempfile.TemporaryDirectory(prefix="repoplone-") as name:
+            folder = Path(name)
+            config = folder / "release-it.json"
+            config.write_text(json.dumps(self._config(folder if pack else None)))
+            self._release(config, dry_run, bump, version)
+            if pack:
+                self._publish(folder, version, index)
         return True

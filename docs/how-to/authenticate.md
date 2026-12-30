@@ -135,7 +135,8 @@ npm login
 ```
 
 repoplone runs `npm whoami` to check the login.
-release-it then publishes with the same credentials.
+It then publishes the package tarball with `npm publish`, with the same credentials.
+npm runs in the terminal, so a login with a web browser or a passkey works as it does by hand.
 
 (how-to-authenticate-github)=
 

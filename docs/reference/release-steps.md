@@ -118,7 +118,9 @@ Such a restart therefore never fails on being ahead.
 : For each enabled Node package, converts the version to semantic versioning syntax, such as `1.0.0-alpha.1`.
   With `mode = "trusted"` or `"none"`, it writes the version to `package.json`, builds the changelog with towncrier, and copies it to apps as above.
   It writes `package.json` back with an indentation of two spaces.
-  With `mode = "local"`, it runs `npx release-it --ci --no-git --no-github.release` in the package folder, with the index as the npm registry.
+  With `mode = "local"`, it runs `npx release-it --ci --no-git --no-github.release` in the package folder.
+  release-it sets the version and builds the changelog, and never publishes.
+  Then it runs `npm publish` on the tarball that release-it packed, with the index as the registry, attached to the terminal.
   It skips a package whose version is already on its registry.
 
 `git`
@@ -189,7 +191,7 @@ It builds the package and uploads it.
 
 A restart from `release_node` resumes a Node package that already has the new version in the same way.
 It does not set the version or build the changelog again.
-It publishes the package with release-it, which runs with `--no-increment`.
+It runs release-it with `--no-increment`, then publishes the package with npm.
 
 A restart from `gh_release` builds the release body from the entry of the new version in the repository changelog.
 The steps that write that entry did not run.

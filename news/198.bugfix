@@ -1,0 +1,1 @@
+The `index` of a Node package reaches npm on the command line as `--registry`, so the release uploads to that index instead of the npm registry. @ericof

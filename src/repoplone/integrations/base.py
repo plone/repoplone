@@ -33,6 +33,24 @@ class ExternalCommand:
         )
         return result
 
+    def _run_attached(self, command: str, args: list[str]) -> int:
+        """Run a command attached to the terminal, so it can prompt or open a browser.
+
+        Standard input, output and error are inherited, not captured, so the
+        output is not returned: only the exit code.
+
+        :param command: Executable to run.
+        :param args: Its arguments.
+        :returns: The exit code of the command.
+        """
+        cmd = [command, *args]
+        result = subprocess.run(  # noQA: S602
+            " ".join(cmd),
+            shell=True,
+            cwd=self.cwd,
+        )
+        return result.returncode
+
     def _check_exists(self) -> str:
         """Check if command exists."""
         result = self._run(self.command, ["--version"])

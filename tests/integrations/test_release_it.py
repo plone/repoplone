@@ -1,0 +1,234 @@
+"""Cover how a Node package is released: release-it builds it and never publishes.
+
+release-it runs with a temporary configuration file that extends the package's
+own file and turns publishing off. A published package is packed in a
+``before:version:release`` hook, and repoplone publishes the tarball with
+``npm publish``, attached to the terminal. Nothing here runs npm or the network:
+the commands are faked.
+"""
+
+from pathlib import Path
+from repoplone.integrations import base
+from repoplone.integrations.release_it import ReleaseIt
+from repoplone.integrations.release_it import dist_tag
+from repoplone.integrations.release_it import release_it_config_file
+
+import json
+import pytest
+import shlex
+
+
+INDEX = "https://npm.example.com/"
+
+
+class _Result:
+    def __init__(self, returncode: int = 0, stdout: str = "", stderr: str = ""):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+
+
+@pytest.fixture
+def package(tmp_path) -> Path:
+    folder = tmp_path / "addon"
+    folder.mkdir()
+    (folder / "package.json").write_text(
+        json.dumps({"name": "@acme/addon", "version": "0.9.0"})
+    )
+    return folder
+
+
+class Fake:
+    """Stand in for release-it and npm, and record what repoplone asks of them.
+
+    A fake release-it writes ``tarballs`` into the folder of its
+    ``before:version:release`` hook, as ``pnpm pack`` would.
+    """
+
+    def __init__(self, tarballs: list[str] | None = None, npm_code: int = 0):
+        self.tarballs = ["addon-1.0.0-alpha.1.tgz"] if tarballs is None else tarballs
+        self.npm_code = npm_code
+        self.release_args: list[list[str]] = []
+        self.config: dict = {}
+        self.npm_calls: list[list[str]] = []
+        self.pack_folder: Path | None = None
+        self.tarball_paths: list[Path] = []
+
+    def release_it(self, runner, command, args, env=None):
+        self.release_args.append(list(args))
+        config_path = Path(args[args.index("--config") + 1])
+        self.config = json.loads(config_path.read_text())
+        hook = self.config.get("hooks", {}).get("before:version:release", "")
+        if hook:
+            self.pack_folder = Path(shlex.split(hook)[-1])
+            for name in self.tarballs:
+                (self.pack_folder / name).write_text("tarball")
+                self.tarball_paths.append(self.pack_folder / name)
+        return _Result(0)
+
+    def npm(self, runner, command, args):
+        self.npm_calls.append([command, *args])
+        return self.npm_code
+
+
+@pytest.fixture
+def fake(monkeypatch) -> Fake:
+    recorder = Fake()
+    monkeypatch.setattr(
+        ReleaseIt,
+        "_run",
+        lambda self, c, a, env=None: recorder.release_it(self, c, a, env),
+    )
+    monkeypatch.setattr(
+        ReleaseIt, "_run_attached", lambda self, c, a: recorder.npm(self, c, a)
+    )
+    return recorder
+
+
+def test_release_it_never_publishes(package, fake):
+    (package / ".release-it.json").write_text("{}")
+    ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0-alpha.1")
+    assert fake.config["npm"] == {"publish": False}
+    assert fake.config["plonePrePublish"] == {"publish": False}
+    assert "--plonePrePublish.publish" not in fake.release_args[0]
+
+
+def test_release_it_extends_the_package_configuration_file(package, fake):
+    (package / ".release-it.json").write_text("{}")
+    ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0-alpha.1")
+    assert fake.config["extends"] == str(package / ".release-it.json")
+
+
+def test_package_json_key_needs_no_extends(package, fake):
+    """release-it merges a package.json key itself; extending would run hooks twice."""
+    ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0-alpha.1")
+    assert "extends" not in fake.config
+
+
+def test_the_pack_hook_packs_into_a_folder_that_is_removed(package, fake):
+    ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0-alpha.1")
+    assert fake.config["hooks"]["before:version:release"].startswith(
+        "pnpm pack --pack-destination "
+    )
+    assert fake.pack_folder is not None
+    assert not fake.pack_folder.exists()
+
+
+def test_the_tarball_is_published_once_with_the_index(package, fake):
+    ReleaseIt(package).run(
+        dry_run=False, publish=True, version="1.0.0-alpha.1", index=INDEX
+    )
+    assert fake.npm_calls == [
+        [
+            "npm",
+            "publish",
+            str(fake.tarball_paths[0]),
+            "--tag",
+            "alpha",
+            "--registry",
+            INDEX,
+            f"--@acme:registry={INDEX}",
+        ]
+    ]
+
+
+def test_without_an_index_npm_gets_no_registry(package, fake):
+    ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0")
+    assert fake.npm_calls == [
+        ["npm", "publish", str(fake.tarball_paths[0]), "--tag", "latest"]
+    ]
+
+
+def test_an_unscoped_package_gets_no_scope_flag(package, fake):
+    (package / "package.json").write_text(json.dumps({"name": "addon"}))
+    ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0", index=INDEX)
+    assert fake.npm_calls[0][-2:] == ["--registry", INDEX]
+
+
+@pytest.mark.parametrize(
+    ("version", "tag"),
+    [
+        ("1.0.0-alpha.1", "alpha"),
+        ("1.0.0-rc.2", "rc"),
+        ("1.0.0", "latest"),
+        ("1.0.0+build.3", "latest"),
+    ],
+)
+def test_dist_tag_is_the_prerelease_id(version, tag):
+    assert dist_tag(version) == tag
+
+
+def test_no_tarball_is_an_error_and_the_folder_is_removed(package, fake):
+    fake.tarballs = []
+    with pytest.raises(RuntimeError, match="found 0"):
+        ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0")
+    assert fake.npm_calls == []
+    assert fake.pack_folder is not None
+    assert not fake.pack_folder.exists()
+
+
+def test_two_tarballs_are_an_error(package, fake):
+    fake.tarballs = ["a-1.tgz", "b-1.tgz"]
+    with pytest.raises(RuntimeError, match="found 2"):
+        ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0")
+    assert fake.npm_calls == []
+
+
+def test_a_failed_npm_publish_names_its_exit_code(package, fake):
+    fake.npm_code = 1
+    with pytest.raises(RuntimeError) as error:
+        ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0")
+    assert str(error.value) == "npm publish failed with exit code 1"
+    assert fake.pack_folder is not None
+    assert not fake.pack_folder.exists()
+
+
+def test_a_dry_run_neither_packs_nor_publishes(package, fake):
+    ReleaseIt(package).run(dry_run=True, publish=True, version="1.0.0")
+    assert "hooks" not in fake.config
+    assert fake.npm_calls == []
+    assert "--dry-run" in fake.release_args[0]
+
+
+def test_a_restart_does_not_bump_and_still_publishes(package, fake):
+    ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0", bump=False)
+    assert "--no-increment" in fake.release_args[0]
+    assert len(fake.npm_calls) == 1
+
+
+def test_an_unpublished_package_is_not_packed(package, fake):
+    ReleaseIt(package).run(dry_run=False, publish=False, version="1.0.0")
+    assert "hooks" not in fake.config
+    assert fake.npm_calls == []
+
+
+def test_the_configuration_file_of_the_working_folder_wins_over_config(package):
+    (package / ".config").mkdir()
+    (package / ".config" / ".release-it.yaml").write_text("{}")
+    (package / ".release-it.toml").write_text("")
+    assert release_it_config_file(package) == package / ".release-it.toml"
+
+
+def test_a_configuration_in_config_folder_is_found(package):
+    (package / ".config").mkdir()
+    (package / ".config" / ".release-it.yml").write_text("{}")
+    assert release_it_config_file(package) == package / ".config" / ".release-it.yml"
+
+
+def test_no_configuration_file_is_none(package):
+    assert release_it_config_file(package) is None
+
+
+def test_run_attached_leaves_the_streams_to_the_terminal(package, monkeypatch):
+    seen: list[dict] = []
+
+    def fake_run(cmd, **kwargs):
+        seen.append({"cmd": cmd, **kwargs})
+        return _Result(3)
+
+    monkeypatch.setattr(base.subprocess, "run", fake_run)
+    code = base.ExternalCommand(package)._run_attached("npm", ["whoami"])
+    assert code == 3
+    assert seen[0]["cmd"] == "npm whoami"
+    for key in ("capture_output", "stdout", "stderr", "stdin"):
+        assert key not in seen[0]

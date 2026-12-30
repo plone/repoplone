@@ -45,6 +45,7 @@ It does not check the versions of the other tools.
 | make | `deps upgrade`, `deps sync` | |
 | Node.js and npm | `release`, for each Node package with `mode = "local"` | |
 | release-it | `release`, for each Node package with `mode = "local"`, run as `npx release-it` | |
+| pnpm | `release`, for each Node package with `mode = "local"`, to pack its tarball | |
 | GitHub CLI, `gh` | `release`, only to read a token when `GITHUB_TOKEN` is not set | |
 
 {doc}`environment-variables` lists the exact commands repoplone runs.
@@ -79,20 +80,37 @@ The targets of the cookieplone templates fit this contract.
 
 <!-- source: src/repoplone/integrations/release_it.py; src/repoplone/utils/release.py release_frontend; the cookieplone templates' .release-it.json -->
 
-For a Node package with `mode = "local"`, the `release_node` step runs this command in the package folder.
+For a Node package with `mode = "local"`, the `release_node` step runs release-it in the package folder, then publishes the package with npm.
+release-it never publishes: repoplone gives it a temporary configuration file, which extends the package's own file when it has one, and turns publishing off.
 
 ```shell
-npx release-it --ci --no-git --no-github.release --plonePrePublish.publish -i <version>
+npx release-it --ci --no-git --no-github.release --config <temporary file> -i <version>
 ```
+
+A `before:version:release` hook packs the tarball with `pnpm pack`, before the `after:release` hook of the package removes the `README.md` it copied.
+When release-it finishes, repoplone publishes that one tarball, as a person would with:
+
+```shell
+npm publish <tarball> --tag <tag> --registry <index>
+```
+
+The tag is the prerelease id of the version: `alpha` for `1.0.0-alpha.1`.
+Any other version gets `latest`.
+Without an `index`, npm's own configuration decides the registry.
+npm runs attached to the terminal, so it can ask for a one-time code or open a browser for a web login.
 
 The package needs these.
 
-- `release-it` as a development dependency.
-- A `.release-it.json` file that loads the `plonePrePublish` plugin and builds the changelog with towncrier in an `after:bump` hook.
-  The cookieplone templates create this file.
-  Their plugin is `../../core/packages/scripts/prepublish.js`, in the Volto core checkout that `mrs.developer.json` brings in.
+- `release-it` as a development dependency, and `pnpm` to pack the tarball.
+- A release-it configuration file that builds the changelog with towncrier in an `after:bump` hook.
+  release-it reads a `.release-it` file with any extension it supports, such as `.json`, `.yaml`, `.toml`, or `.js`, from the package folder or its `.config` folder.
+  Its `release-it` key in `package.json` also works, and release-it merges it without help.
+  The cookieplone templates create a `.release-it.json` that loads the `plonePrePublish` plugin of `@plone/scripts`.
+  The plugin does not publish, because repoplone turns its publishing off.
   Install the frontend before a release.
   The install creates the checkout.
+- A `before:version:release` hook of the package is replaced by the hook that packs the tarball.
+  Its command does not run.
 - An npm login.
   Before the release, repoplone runs `npm whoami` and stops when it fails.
 

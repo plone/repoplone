@@ -12,7 +12,9 @@ from repoplone.integrations.release_it import ReleaseIt
 from repoplone.integrations.uv import UV
 from repoplone.utils import release as release_utils
 
+import json
 import pytest
+import shlex
 import shutil
 
 
@@ -209,21 +211,36 @@ def test_release_it_receives_the_index(settings, monkeypatch):
     ]
 
 
-def test_release_it_passes_the_index_to_npm_through_the_environment(monkeypatch):
-    seen: list[dict] = []
+def test_npm_gets_the_index_as_registry_flag(tmp_path, monkeypatch):
+    """The index goes on the command line: pnpm 11 ignores npm_config_registry."""
+    seen: list[list[str]] = []
+    packed: list[Path] = []
 
-    def fake_run(self, command, args, env=None):
-        seen.append({"command": command, "env": env})
+    def fake_release_it(self, command, args, env=None):
+        config = json.loads(Path(args[args.index("--config") + 1]).read_text())
+        pack_folder = Path(shlex.split(config["hooks"]["before:version:release"])[-1])
+        (pack_folder / "theme-1.1.0.tgz").write_text("tarball")
+        packed.append(pack_folder)
+        assert env is None
         return _Result(0)
 
-    monkeypatch.setattr(ReleaseIt, "_run", fake_run)
-    ReleaseIt(Path(".")).run(
+    def fake_npm(self, command, args):
+        seen.append([command, *args])
+        return 0
+
+    monkeypatch.setattr(ReleaseIt, "_run", fake_release_it)
+    monkeypatch.setattr(ReleaseIt, "_run_attached", fake_npm)
+    (tmp_path / "package.json").write_text(json.dumps({"name": "@acme/theme"}))
+    ReleaseIt(tmp_path).run(
         dry_run=False, publish=True, version="1.1.0", index="https://npm.example.com/"
     )
-    assert seen[0]["env"] == {"npm_config_registry": "https://npm.example.com/"}
+    assert len(seen) == 1
+    assert seen[0][seen[0].index("--registry") + 1] == "https://npm.example.com/"
+    assert not packed[0].exists()
 
 
-def test_release_it_without_an_index_leaves_the_environment_alone(monkeypatch):
+def test_release_it_runs_without_an_environment_override(monkeypatch):
+    """Nothing reaches npm through the environment any more."""
     seen: list[dict] = []
 
     def fake_run(self, command, args, env=None):
@@ -231,5 +248,5 @@ def test_release_it_without_an_index_leaves_the_environment_alone(monkeypatch):
         return _Result(0)
 
     monkeypatch.setattr(ReleaseIt, "_run", fake_run)
-    ReleaseIt(Path(".")).run(dry_run=False, publish=True, version="1.1.0")
+    ReleaseIt(Path(".")).run(dry_run=False, publish=False, version="1.1.0")
     assert seen == [{"env": None}]
