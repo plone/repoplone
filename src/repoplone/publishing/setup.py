@@ -8,6 +8,9 @@ such API, so its values and pages are printed.
 
 Credentials go to the npm registry only. The session token is kept in memory
 and revoked at the end of the run, also after Ctrl+C.
+
+The output is plain text: names, URLs, and registry messages are never read as
+rich markup.
 """
 
 from collections.abc import Callable
@@ -22,7 +25,6 @@ from repoplone.publishing import status
 from repoplone.publishing._provider import Provider
 from repoplone.publishing._types import State
 from repoplone.publishing._types import Target
-from repoplone.publishing.npm import auth
 from repoplone.publishing.npm import placeholder
 from repoplone.publishing.npm import registry as npm
 from repoplone.publishing.npm import writer as npm_writer
@@ -42,6 +44,8 @@ WAIT_EVERY = 5.0
 WRITE_INTERVAL = 2.0
 PERMISSIONS = ["createPackage"]
 ACCESS_PAGE_HINT = "your npm account settings, under Access Tokens"
+# Statuses of a refusal that cannot be the limit on publishers.
+NOT_A_LIMIT = (401, 403, 404, 408, 429)
 
 
 class Action(StrEnum):
@@ -63,7 +67,7 @@ TRUST_ACTIONS = (Action.PUBLISH, Action.WAIT, Action.ADD, Action.REPLACE)
 class Interaction:
     """How the run talks to the user. Tests pass fakes.
 
-    :param say: Prints a line of progress or a result.
+    :param say: Prints a line of progress or a result, as plain text.
     :param warn: Prints a warning.
     :param confirm: Asks a yes or no question.
     :param prompt_otp: Asks for a one-time password.
@@ -122,6 +126,7 @@ class Item:
     :param failed: Whether the package counts as failed (exit code 1).
     :param added: Whether a trusted publisher was added or replaced.
     :param ready: Whether npm serves the package, so a publisher can be added.
+    :param last_error: The last error of the wait, shown when the wait ends.
     """
 
     package: t.Package
@@ -133,6 +138,7 @@ class Item:
     failed: bool = False
     added: bool = False
     ready: bool = True
+    last_error: str = ""
 
     @property
     def registry(self) -> str:
@@ -192,22 +198,39 @@ class Interval:
 class Session:
     """The npm login session: opened on first use, revoked at the end.
 
-    :param login: Logs in and returns a token.
+    The token is stored as soon as the login gives it, so that the revocation
+    also happens when a later step fails or the run is interrupted.
+
+    :param login: Logs in; it calls the function it is given with the token.
     :param logout: Revokes a token.
     """
 
-    def __init__(self, login: Callable[[], str], logout: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        login: Callable[[Callable[[str], None]], None],
+        logout: Callable[[str], None],
+    ) -> None:
         self._login = login
         self._logout = logout
         self._token: str | None = None
+
+    def keep(self, token: str) -> None:
+        """Keep the token, so that the run revokes it at the end.
+
+        :param token: The session token.
+        """
+        self._token = token
 
     def token(self) -> str:
         """Return the session token, logging in on the first call.
 
         :returns: The token.
+        :raises RepoPloneException: When the login gave no token.
         """
         if self._token is None:
-            self._token = self._login()
+            self._login(self.keep)
+        if self._token is None:
+            raise RepoPloneException("The login gave no token.")
         return self._token
 
     def close(self) -> None:
@@ -291,20 +314,23 @@ def _action(family: str, state: State, replace: bool) -> Action:
     return Action.REPLACE if replace else Action.ADD
 
 
-def _npm_state(report: status.Report, client: Any) -> State:
+def _npm_state(report: status.Report, client: Any) -> tuple[State, str]:
     """Return the state of an npm package, noticing a held-back first version.
 
     :param report: The status report of the package.
     :param client: npm client.
-    :returns: The state; ``processing`` for a package npm holds back.
+    :returns: The state and its detail. ``processing`` for a package npm holds
+        back; ``error`` with the error when the second read fails.
     """
     if report.state != State.MISSING:
-        return report.state
+        return report.state, report.detail
     try:
         packument = npm.packument(client, report.package.name)
-    except (httpx.HTTPError, ValueError):
-        return State.ERROR
-    return State.PROCESSING if _held_back(packument) else State.MISSING
+    except (httpx.HTTPError, ValueError) as exc:
+        return State.ERROR, f"Could not read the package again: {exc}"
+    if _held_back(packument):
+        return State.PROCESSING, "npm holds back its first version"
+    return State.MISSING, report.detail
 
 
 def _target(
@@ -371,10 +397,10 @@ def inspect(
     items: list[Item] = []
     for package in _select(settings, options):
         report = status._check_one(package, target, provider, npm_client, pypi_client)
-        state = report.state
+        state, detail = report.state, report.detail
         if package.family == t.FAMILY_NODE:
-            state = _npm_state(report, npm_client)
-        item = Item(package, report.index, state, detail=report.detail)
+            state, detail = _npm_state(report, npm_client)
+        item = Item(package, report.index, state, detail=detail)
         item.action = _action(package.family, state, options.replace)
         item.failed = state == State.ERROR
         item.ready = state not in (State.MISSING, State.PROCESSING)
@@ -411,7 +437,7 @@ def _show_plan(ui: Interaction, items: list[Item]) -> None:
     :param ui: The interaction.
     :param items: One item per package.
     """
-    ui.say("[bold]Plan[/bold]")
+    ui.say("Plan")
     for item in items:
         ui.say(
             f"  {item.package.name} ({item.registry}): {item.state}, "
@@ -425,17 +451,22 @@ def _publish_one(
     target: Target,
     provider: Provider,
     token: str,
+    label: str,
     ui: Interaction,
 ) -> None:
     """Publish the placeholder of a package that npm does not know yet.
 
-    A version that npm refuses because it exists already counts as published.
+    A version that npm refuses because it exists already counts as published,
+    and so does a package whose stage is the only version listed. The package
+    then waits. Any other refusal fails the package, and says that nothing
+    was changed.
 
     :param item: The item.
     :param writer: npm writer.
     :param target: The workflow that will publish.
     :param provider: The publishing provider.
     :param token: Token allowed to publish.
+    :param label: What the token is, for the message: ``NPM_TOKEN`` or the login.
     :param ui: The interaction.
     """
     name = item.package.name
@@ -447,8 +478,21 @@ def _publish_one(
         writer.publish(name, document, token)
     except RepoPloneException as exc:
         listed = npm.packument(writer.client, name) or {}
-        if not _has_version(listed, PLACEHOLDER_VERSION):
-            item.fail(exc.message)
+        published = _has_version(listed, PLACEHOLDER_VERSION) or _has_version(
+            listed, npm.STAGE_VERSION
+        )
+        if not published:
+            if isinstance(exc, npm_writer.NpmRefusal):
+                item.fail(
+                    f"npm refused the placeholder with {label}: {exc.message} "
+                    "Nothing was changed for this package."
+                )
+            else:
+                item.fail(
+                    "It is not known whether npm accepted the placeholder with "
+                    f"{label}: {exc.message} Running the command again is safe: "
+                    "it waits when npm already has the placeholder."
+                )
             return
     item.ready = False
 
@@ -473,12 +517,28 @@ def _publish_phase(
     :param ui: The interaction.
     """
     todo = [i for i in items if i.action == Action.PUBLISH]
-    if not todo:
-        return
-    token = options.publish_token
     for item in todo:
         try:
-            _publish_one(item, writer, target, provider, token or session.token(), ui)
+            if options.publish_token:
+                _publish_one(
+                    item,
+                    writer,
+                    target,
+                    provider,
+                    options.publish_token,
+                    "NPM_TOKEN",
+                    ui,
+                )
+            else:
+                _publish_one(
+                    item,
+                    writer,
+                    target,
+                    provider,
+                    session.token(),
+                    "your npm login",
+                    ui,
+                )
         except (RepoPloneException, httpx.HTTPError, ValueError) as exc:
             item.fail(str(exc))
 
@@ -486,8 +546,9 @@ def _publish_phase(
 def _wait_phase(items: list[Item], writer: npm_writer.Writer, ui: Interaction) -> None:
     """Wait until npm serves the packages that are published or held back.
 
-    Nothing is published again while the wait runs. When the wait ends without
-    a version, the packages fail with a note that nothing is lost.
+    Nothing is published again while the wait runs. A transient error does not
+    end the wait: it is kept as the last error, and shown when the wait ends
+    without a version.
 
     :param items: One item per package.
     :param writer: npm writer.
@@ -515,7 +576,8 @@ def _wait_phase(items: list[Item], writer: npm_writer.Writer, ui: Interaction) -
                 item.fail(
                     "npm did not serve the first version in time. Nothing is lost: "
                     "run the command again later. If npm asks you to approve the "
-                    "package first, approve it on npmjs.com."
+                    "package first, approve it on npmjs.com. Last error: "
+                    f"{item.last_error or 'none'}."
                 )
             return
         time.sleep(WAIT_EVERY)
@@ -526,6 +588,8 @@ def _poll_item(
 ) -> None:
     """Check once whether npm serves an item, and move it out of the wait when so.
 
+    An error keeps the item waiting: it is recorded as the last error.
+
     :param item: The item.
     :param writer: npm writer.
     :param ui: The interaction.
@@ -533,9 +597,8 @@ def _poll_item(
     """
     try:
         ready = _served(npm.packument(writer.client, item.package.name))
-    except (httpx.HTTPError, ValueError) as exc:
-        item.fail(str(exc))
-        pending.remove(item)
+    except (RepoPloneException, httpx.HTTPError, ValueError) as exc:
+        item.last_error = str(exc)
         return
     if ready:
         item.ready = True
@@ -555,6 +618,23 @@ def _label(item: Item, text: str) -> str:
     return text
 
 
+def _check_ids(name: str, existing: list[dict[str, Any]]) -> None:
+    """Refuse a listing with a publisher that has no id, before any write.
+
+    A revocation of an empty id would address the wrong path.
+
+    :param name: Package name.
+    :param existing: The publishers listed for the package.
+    :raises RepoPloneException: When a publisher has no id.
+    """
+    for config in existing:
+        if not str(config.get("id") or "").strip():
+            raise RepoPloneException(
+                f"npm listed a trusted publisher of {name} without an id, so it "
+                "cannot be removed safely. Nothing was changed for this package."
+            )
+
+
 def _delete(
     writer: npm_writer.Writer,
     name: str,
@@ -567,15 +647,52 @@ def _delete(
 
     :param writer: npm writer.
     :param name: Package name.
-    :param config: The publisher, as listed.
+    :param config: The publisher, as listed; it has an id.
     :param token: Session token.
     :param interval: Spaces the writes.
     :param describe: Describes the publisher, for messages.
     :returns: The description of the removed publisher.
     """
     interval.wait()
-    writer.trust_delete(name, str(config.get("id", "")), token)
+    writer.trust_delete(name, str(config["id"]), token)
     return describe(config)
+
+
+def _remove_all(
+    writer: npm_writer.Writer,
+    name: str,
+    configs: list[dict[str, Any]],
+    token: str,
+    interval: Interval,
+    describe: Callable[[dict[str, Any]], str],
+) -> list[str]:
+    """Revoke each publisher of a list.
+
+    :param writer: npm writer.
+    :param name: Package name.
+    :param configs: The publishers to revoke.
+    :param token: Session token.
+    :param interval: Spaces the writes.
+    :param describe: Describes the publisher, for messages.
+    :returns: The descriptions of the removed publishers.
+    """
+    return [_delete(writer, name, c, token, interval, describe) for c in configs]
+
+
+def is_limit_refusal(exc: RepoPloneException) -> bool:
+    """Return whether npm refused a request in a way that can be the limit.
+
+    A 4xx answer other than an authentication, a missing package, a timeout or
+    a rate limit can be the limit on publishers. A transport error, a 5xx answer
+    or a redirect cannot, and nothing is removed because of them.
+
+    :param exc: The error of the request.
+    :returns: ``True`` for such a refusal.
+    """
+    status_code = getattr(exc, "status", None)
+    if not isinstance(status_code, int):
+        return False
+    return 400 <= status_code < 500 and status_code not in NOT_A_LIMIT
 
 
 def _add(
@@ -589,13 +706,16 @@ def _add(
 ) -> None:
     """Add the publisher of the workflow to a package.
 
+    The refusal names ``--replace`` only when it can be the limit, and the
+    command is not already replacing.
+
     :param item: The item.
     :param writer: npm writer.
     :param provider: The publishing provider.
     :param target: The workflow that will publish.
     :param token: Session token.
     :param interval: Spaces the writes.
-    :param replace: Whether the refusal should suggest ``--replace``.
+    :param replace: Whether ``--replace`` was given.
     :raises RepoPloneException: When npm refuses.
     """
     interval.wait()
@@ -603,7 +723,7 @@ def _add(
     try:
         writer.trust_create(item.package.name, config, token)
     except RepoPloneException as exc:
-        if replace:
+        if replace or not is_limit_refusal(exc):
             raise
         raise RepoPloneException(
             f"{exc.message} Run the command with --replace to replace the "
@@ -626,9 +746,13 @@ def _replace(
 ) -> str:
     """Replace the publishers of a package with the one of the workflow.
 
-    The new publisher is added first where npm accepts it, and the others are
-    removed after. When npm refuses it because of a limit, the others are
-    removed first; a refusal after that names the publishers removed.
+    A package that status reports as ``ok`` keeps its validated publisher of the
+    workflow: only the others are removed. Any other package has its matching
+    publisher recreated, since it may have expired.
+
+    Ours is added first where npm accepts it, and the others are removed after.
+    Others are removed before the add only for a refusal that can be the limit;
+    any other failure stops, and removes nothing more.
 
     :param item: The item.
     :param writer: npm writer.
@@ -637,7 +761,7 @@ def _replace(
     :param token: Session token.
     :param interval: Spaces the writes.
     :param existing: The publishers listed for the package.
-    :returns: The names of the removed publishers, for the detail.
+    :returns: The descriptions of the removed publishers, separated by ``; ``.
     :raises RepoPloneException: When the publisher cannot be added.
     """
     name = item.package.name
@@ -647,21 +771,20 @@ def _replace(
 
     matching = [c for c in existing if provider.npm_config_matches(c, target)]
     others = [c for c in existing if c not in matching]
-    removed: list[str] = []
-    for config in matching:
-        removed.append(_delete(writer, name, config, token, interval, describe))
+    if matching and item.state == State.OK:
+        return "; ".join(_remove_all(writer, name, others, token, interval, describe))
+    removed = _remove_all(writer, name, matching, token, interval, describe)
     try:
         _add(item, writer, provider, target, token, interval, replace=True)
     except RepoPloneException as exc:
-        if not others:
-            if removed:
-                raise RepoPloneException(
-                    f"Removed {'; '.join(removed)} and npm refused the new publisher: "
-                    f"{exc.message}"
-                ) from exc
-            raise
-        for config in others:
-            removed.append(_delete(writer, name, config, token, interval, describe))
+        if not (others and is_limit_refusal(exc)):
+            if not removed:
+                raise
+            raise RepoPloneException(
+                f"Removed {'; '.join(removed)}. The new publisher was not added: "
+                f"{exc.message}"
+            ) from exc
+        removed += _remove_all(writer, name, others, token, interval, describe)
         others = []
         try:
             _add(item, writer, provider, target, token, interval, replace=True)
@@ -670,8 +793,7 @@ def _replace(
                 f"Removed {'; '.join(removed)} before npm refused the new publisher, "
                 f"and npm refused it again: {again.message}"
             ) from again
-    for config in others:
-        removed.append(_delete(writer, name, config, token, interval, describe))
+    removed += _remove_all(writer, name, others, token, interval, describe)
     return "; ".join(removed)
 
 
@@ -688,7 +810,7 @@ def _trust_one(
 
     Without ``--replace`` the others are kept. A listed publisher of the
     workflow is left alone, unless npm says it expired: then it is created
-    again. ``--replace`` recreates it and removes the others.
+    again. ``--replace`` follows :func:`_replace`.
 
     :param item: The item.
     :param writer: npm writer.
@@ -700,10 +822,15 @@ def _trust_one(
     """
     name = item.package.name
     existing = writer.trust_list(name, token)
+    _check_ids(name, existing)
     if replace:
         removed = _replace(item, writer, provider, target, token, interval, existing)
-        item.outcome = _label(item, "publishers replaced")
-        item.detail = f"removed {removed}" if removed else "publisher added"
+        if item.added or removed:
+            item.outcome = _label(item, "publishers replaced")
+            item.detail = f"removed {removed}" if removed else item.detail
+        else:
+            item.outcome = _label(item, "already registered")
+            item.detail = "kept the publisher of this workflow; removed nothing"
         return
     matching = [c for c in existing if provider.npm_config_matches(c, target)]
     if not matching:
@@ -755,8 +882,8 @@ def _trust_phase(
     for item in todo:
         try:
             _trust_one(item, writer, provider, target, token, interval, options.replace)
-        except RepoPloneException as exc:
-            item.fail(exc.message)
+        except (RepoPloneException, httpx.HTTPError, ValueError) as exc:
+            item.fail(str(exc))
         ui.say(f"  {item.package.name}: {item.outcome}")
 
 
@@ -772,20 +899,30 @@ def _close(session: Session, ui: Interaction) -> None:
         ui.warn(f"Warning: {exc.message} Remove the token in {ACCESS_PAGE_HINT}.")
 
 
-def _login(writer: npm_writer.Writer, ui: Interaction) -> str:
-    """Log in to npm in the browser, and name the user.
+def _login(
+    writer: npm_writer.Writer, ui: Interaction, keep: Callable[[str], None]
+) -> None:
+    """Log in to npm in the browser, keep the token, and name the user.
+
+    The token is kept before the user is read: a failing read does not leave
+    the token unrevoked.
 
     :param writer: npm writer.
     :param ui: The interaction.
-    :returns: The session token.
+    :param keep: Keeps the token of the session.
     """
     ui.say(
         "Logging in to npm. The token is kept in memory and revoked at the end; "
         "~/.npmrc is not touched."
     )
     token = writer.login_web(ui.open_url)
-    ui.say(f"Logged in as {writer.whoami(token)}.")
-    return token
+    keep(token)
+    try:
+        user = writer.whoami(token)
+    except RepoPloneException as exc:
+        ui.warn(f"Warning: could not read the user of the login: {exc.message}")
+        return
+    ui.say(f"Logged in as {user}.")
 
 
 def _run_npm(
@@ -806,14 +943,17 @@ def _run_npm(
     :param ui: The interaction.
     """
     client = npm_writer.make_client()
-    two_factor = auth.TwoFactor(
+    writer = npm_writer.Writer(
         client,
         open_url=ui.open_url,
         prompt_otp=ui.prompt_otp,
         notify=ui.say,
     )
-    writer = npm_writer.Writer(client, two_factor)
-    session = Session(login=lambda: _login(writer, ui), logout=writer.logout)
+    writer.remember(options.publish_token or "")
+    session = Session(
+        login=lambda keep: _login(writer, ui, keep),
+        logout=writer.logout,
+    )
     try:
         _publish_phase(items, writer, session, target, provider, options, ui)
         _wait_phase(items, writer, ui)
@@ -842,16 +982,16 @@ def _guide_pypi(
     if not todo:
         return
     ui.say(
-        "\n[bold]PyPI[/bold] has no API for trusted publishers. Add them in the "
-        "browser with these values:"
+        "\nPyPI has no API for trusted publishers. Add them in the browser with "
+        "these values:"
     )
     for item in todo:
         url, fields = _pypi_guide(item, target, provider, options.organization)
         kind = "pending publisher" if item.state == State.MISSING else "publisher"
-        ui.say(f"\n[bold]{item.package.name}[/bold] ({kind})")
+        ui.say(f"\n{item.package.name} ({kind})")
         for label, value in fields:
-            ui.say(f"  {label}: [green]{value}[/green]")
-        ui.say(f"  Page: [link={url}]{url}[/link]")
+            ui.say(f"  {label}: {value}")
+        ui.say(f"  Page: {url}")
         if options.open_pages:
             ui.open_url(url, "  Page")
         item.outcome = "values printed"
@@ -868,7 +1008,7 @@ def _show_results(ui: Interaction, items: list[Item]) -> None:
     :param ui: The interaction.
     :param items: One item per package.
     """
-    ui.say("\n[bold]Result[/bold]")
+    ui.say("\nResult")
     for item in items:
         ui.say(
             f"  {item.package.name} ({item.registry}): {item.outcome or '-'}. "

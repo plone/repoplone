@@ -14,11 +14,14 @@ console = Console(highlight=False)
 
 
 def say(message: str) -> None:
-    """Print a line of the run, with rich markup, on standard output.
+    """Print a line of the run as plain text, on standard output.
 
-    :param message: The text, with rich markup.
+    Registry text and URLs may hold brackets that rich would read as markup,
+    so markup is off.
+
+    :param message: The text.
     """
-    console.print(message, soft_wrap=True)
+    console.print(message, soft_wrap=True, markup=False, highlight=False)
 
 
 def warn(message: str) -> None:
@@ -53,8 +56,8 @@ def open_url(url: str, label: str = "Open this URL") -> None:
     :param url: The URL.
     :param label: Text shown before the URL.
     """
-    errors.print(f"{label}:")
-    errors.print(f"  [link={url}]{url}[/link]", soft_wrap=True)
+    errors.print(f"{label}:", markup=False)
+    errors.print(f"  {url}", soft_wrap=True, markup=False, highlight=False)
     if urlsplit(url).scheme != "https":
         return
     with contextlib.suppress(webbrowser.Error):

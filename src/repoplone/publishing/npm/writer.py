@@ -33,6 +33,18 @@ PERMISSION_PUBLISH = "createPackage"
 REDACTED = "[redacted]"
 
 
+class NpmRefusal(RepoPloneException):
+    """npm answered a request with an error status.
+
+    :param message: What failed, for people.
+    :param status: The HTTP status npm answered with.
+    """
+
+    def __init__(self, message: str, status: int) -> None:
+        super().__init__(message)
+        self.status = status
+
+
 def make_client(registry: str = DEFAULT_REGISTRY) -> httpx.Client:
     """Create the HTTP client that writes to the registry.
 
@@ -50,59 +62,125 @@ def make_client(registry: str = DEFAULT_REGISTRY) -> httpx.Client:
     )
 
 
-def _json_list(response: httpx.Response) -> list[Any]:
-    """Return the body of a response as a list.
+def _unexpected(what: str) -> RepoPloneException:
+    """Return the error of an answer that is not the expected document.
+
+    :param what: What the answer was for.
+    :returns: The exception to raise.
+    """
+    return RepoPloneException(f"npm answered {what} with an unexpected document.")
+
+
+def _json_object(response: httpx.Response, what: str) -> dict[str, Any]:
+    """Return the body of a response, which must be a JSON object.
 
     :param response: A registry response.
-    :returns: The list, or the object in a list.
+    :param what: What the answer was for, for the message.
+    :returns: The object.
+    :raises RepoPloneException: When the body is not a JSON object.
     """
     try:
         body = response.json()
     except ValueError:
-        return []
+        raise _unexpected(what) from None
+    if not isinstance(body, dict):
+        raise _unexpected(what)
+    return body
+
+
+def _json_publishers(response: httpx.Response, what: str) -> list[dict[str, Any]]:
+    """Return the trusted publishers of a list answer.
+
+    npm answers with a list, or with one configuration object: the npm CLI
+    takes both. A configuration is an object with a type and an id or claims.
+    Any other answer is an error, never an empty list: an empty list would read
+    as "no publisher" and add one.
+
+    :param response: The answer of the trust endpoint.
+    :param what: What the answer was for, for the message.
+    :returns: The publishers.
+    :raises RepoPloneException: When the body has another shape.
+    """
+    try:
+        body = response.json()
+    except ValueError:
+        if not response.content.strip():
+            return []
+        raise _unexpected(what) from None
     if body is None:
         return []
-    return body if isinstance(body, list) else [body]
+    if isinstance(body, dict) and "type" in body and ("id" in body or "claims" in body):
+        return [body]
+    if not isinstance(body, list) or not all(isinstance(i, dict) for i in body):
+        raise _unexpected(what)
+    return body
 
 
 class Writer:
     """Log in and change packages on the npm registry.
 
+    The two-factor answers are made here, so that every one-time code is kept as
+    a secret too.
+
     :param client: HTTP client from :func:`make_client`.
-    :param two_factor: Answers second-factor challenges of the write calls.
+    :param open_url: Shows a URL to the user and opens it.
+    :param prompt_otp: Asks the user for a code from an authenticator app.
+    :param notify: Prints a message.
     """
 
-    def __init__(self, client: httpx.Client, two_factor: auth.TwoFactor) -> None:
+    def __init__(
+        self,
+        client: httpx.Client,
+        open_url: Callable[[str, str], None],
+        prompt_otp: Callable[[str], str],
+        notify: Callable[[str], None],
+    ) -> None:
         self.client = client
-        self.two_factor = two_factor
         self._secrets: list[str] = []
+        self.two_factor = auth.TwoFactor(
+            client,
+            open_url=open_url,
+            prompt_otp=prompt_otp,
+            notify=notify,
+            remember=self.remember,
+        )
 
     def remember(self, secret: str) -> None:
-        """Keep a token so that no message shows it.
+        """Keep a token or a code so that no message shows it.
 
-        :param secret: A token.
+        :param secret: A token or a one-time code.
         """
         if secret:
             self._secrets.append(secret)
 
     def scrub(self, text: str) -> str:
-        """Replace every known token in a text.
+        """Replace every known secret in a text.
 
         :param text: Any text that may be shown.
-        :returns: The text without the tokens.
+        :returns: The text without the secrets.
         """
         for secret in self._secrets:
             text = text.replace(secret, REDACTED)
         return text
 
-    def _refuse(self, message: str, response: httpx.Response) -> RepoPloneException:
+    def _refuse(self, message: str, response: httpx.Response) -> NpmRefusal:
         """Build the error of a refused request.
 
         :param message: What failed, for people.
         :param response: The refused response.
         :returns: The exception to raise.
         """
-        return RepoPloneException(self.scrub(f"{message}: {error_message(response)}"))
+        return NpmRefusal(
+            self.scrub(f"{message}: {error_message(response)}"), response.status_code
+        )
+
+    def _transport(self, exc: httpx.HTTPError) -> RepoPloneException:
+        """Build the error of a request that could not be sent or answered.
+
+        :param exc: The transport error; only its class is shown.
+        :returns: The exception to raise.
+        """
+        return RepoPloneException(f"The request to npm failed: {type(exc).__name__}.")
 
     def _request(
         self,
@@ -133,9 +211,7 @@ class Writer:
         try:
             return self.two_factor.send(sender)
         except httpx.HTTPError as exc:
-            raise RepoPloneException(
-                f"The request to npm failed: {type(exc).__name__}."
-            ) from None
+            raise self._transport(exc) from None
 
     def publish(self, name: str, document: dict[str, Any], token: str) -> None:
         """Publish a version of a package.
@@ -157,7 +233,7 @@ class Writer:
         :param name: Package name.
         :param token: Session token of a maintainer.
         :returns: The configurations; empty when there is none.
-        :raises RepoPloneException: If npm refuses.
+        :raises RepoPloneException: If npm refuses or answers another document.
         """
         response = self._request(
             "GET", f"-/package/{escape(name)}/trust", token, "trust"
@@ -168,7 +244,7 @@ class Writer:
             raise self._refuse(
                 f"Reading the trusted publishers of {name} failed", response
             )
-        return [item for item in _json_list(response) if isinstance(item, dict)]
+        return _json_publishers(response, f"the trusted publishers of {name}")
 
     def trust_create(self, name: str, config: dict[str, Any], token: str) -> None:
         """Add a trusted publisher to a package.
@@ -190,7 +266,7 @@ class Writer:
         """Revoke a trusted publisher of a package.
 
         :param name: Package name.
-        :param config_id: Id of the configuration.
+        :param config_id: Id of the configuration; never empty.
         :param token: Session token of a maintainer.
         :raises RepoPloneException: If npm refuses.
         """
@@ -206,19 +282,20 @@ class Writer:
 
         :param token: A registry token.
         :returns: The username.
-        :raises RepoPloneException: If the token is refused.
+        :raises RepoPloneException: If the token is refused or the answer is odd.
         """
         try:
             response = self.client.get(
                 "-/whoami", headers={"authorization": f"Bearer {token}"}
             )
         except httpx.HTTPError as exc:
-            raise RepoPloneException(
-                f"The request to npm failed: {type(exc).__name__}."
-            ) from None
+            raise self._transport(exc) from None
         if response.status_code != 200:
             raise self._refuse("The token was refused", response)
-        return str(response.json().get("username", ""))
+        user = _json_object(response, "the user of the token").get("username")
+        if not isinstance(user, str) or not user:
+            raise _unexpected("the user of the token")
+        return user
 
     def login_web(
         self,
@@ -243,12 +320,10 @@ class Writer:
                 headers={"npm-auth-type": "web", "npm-command": "login"},
             )
         except httpx.HTTPError as exc:
-            raise RepoPloneException(
-                f"The request to npm failed: {type(exc).__name__}."
-            ) from None
+            raise self._transport(exc) from None
         if response.status_code != 200:
             raise self._refuse("Web login is not available", response)
-        body = response.json()
+        body = _json_object(response, "the web login")
         login_url, done_url = body.get("loginUrl"), body.get("doneUrl")
         if not (login_url and done_url):
             raise RepoPloneException("The registry did not send a login address.")

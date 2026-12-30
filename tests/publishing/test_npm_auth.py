@@ -132,3 +132,29 @@ def test_polling_waits_while_the_browser_approval_is_pending(network):
     token = auth.poll_for_token(client, done, sleep=slept.append)
     assert token == TOKEN
     assert slept == [1.0]
+
+
+def test_a_browser_challenge_tells_the_user_to_skip_the_next_packages(network):
+    done = "https://registry.npmjs.org/-/v1/done?sessionId=skip"
+    network.get(done).respond(status_code=200, json={"token": TOKEN})
+    notes: list[str] = []
+    two_factor = auth.TwoFactor(
+        httpx.Client(),
+        open_url=lambda url, label: None,
+        prompt_otp=lambda message: "000000",
+        notify=notes.append,
+    )
+    answers = [
+        httpx.Response(
+            401,
+            headers={"www-authenticate": "otp"},
+            json={
+                "authUrl": "https://www.npmjs.com/approve?sessionId=skip",
+                "doneUrl": done,
+            },
+        ),
+        httpx.Response(200, json={"ok": True}),
+    ]
+    two_factor.send(lambda otp: answers.pop(0))
+    text = " ".join(notes)
+    assert "skip two-factor authentication for the next 5 minutes" in text
