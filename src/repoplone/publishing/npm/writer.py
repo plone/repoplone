@@ -3,6 +3,7 @@
 Endpoints, as the npm CLI uses them:
 
 - ``PUT /{name}``: publish a version (the placeholder, here).
+- ``PUT /-/package/{name}/dist-tags/{tag}``: point a dist-tag at a version.
 - ``GET|POST /-/package/{name}/trust``: list or add trusted publishers.
 - ``DELETE /-/package/{name}/trust/{id}``: revoke one.
 - ``POST /-/v1/login``: start a web login.
@@ -285,3 +286,32 @@ class Writer:
             raise RepoPloneException(
                 f"Revoking the session token failed with status {response.status_code}."
             )
+
+    def set_dist_tag(self, name: str, tag: str, version: str, token: str) -> None:
+        """Point a dist-tag of a package at a published version.
+
+        A refusal by npm raises :class:`RepoPloneException`. A request that got
+        no answer raises ``httpx.HTTPError`` unchanged: the caller reads the tag
+        back, because the write may still have landed.
+
+        :param name: Package name.
+        :param tag: The tag, such as ``latest``.
+        :param version: A version that is on the registry.
+        :param token: Token allowed to publish.
+        :raises RepoPloneException: If npm refuses or the second factor fails.
+        :raises httpx.HTTPError: If the request got no answer.
+        """
+        path = f"-/package/{escape(name)}/dist-tags/{quote(tag, safe='')}"
+        headers = {"authorization": f"Bearer {token}", "npm-command": "dist-tag"}
+
+        def sender(otp: str | None) -> httpx.Response:
+            request_headers = dict(headers)
+            if otp:
+                request_headers["npm-otp"] = otp
+            return self.client.request(
+                "PUT", path, headers=request_headers, json=version
+            )
+
+        response = self.two_factor.send(sender)
+        if response.status_code not in (200, 201, 204):
+            raise self._refuse(f"Setting {tag} of {name} to {version} failed", response)

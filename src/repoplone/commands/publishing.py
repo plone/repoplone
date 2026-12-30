@@ -271,3 +271,55 @@ def _families(values: list[str]) -> list[str]:
                 f"--family must be one of: {', '.join(SETUP_FAMILIES)}."
             )
     return list(values)
+
+
+@app.command()
+def latest(
+    ctx: typer.Context,
+    package: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--package",
+            help=(
+                "Move the latest tag of only this npm package, also when a stable "
+                "release would go back to a prerelease or a newer version. "
+                "Repeat to move several. Default: every enabled npm package."
+            ),
+        ),
+    ] = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Show the plan and stop."),
+    ] = False,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", help="Run without asking to confirm the plan."),
+    ] = False,
+) -> None:
+    """Point the latest tag of each npm package at its released version.
+
+    A prerelease published as alpha or beta leaves latest where it was, and a
+    new package can stay on the 0.0.0 placeholder. The plan is shown first and
+    the command asks before it changes anything. npm needs a login in the
+    browser only when a tag must move; the session token is revoked at the end.
+
+    The command exits with 1 when a package failed.
+    """
+    # Imported here: the other commands do not load the publishing code.
+    from repoplone.publishing import _console
+    from repoplone.publishing import latest as publishing_latest
+    from repoplone.publishing import setup as publishing_setup
+
+    settings: t.RepositorySettings = ctx.obj.settings
+    interaction = publishing_setup.Interaction(
+        say=_console.say,
+        warn=_console.warn,
+        confirm=_console.confirm,
+        prompt_otp=_console.prompt_otp,
+        open_url=_console.open_url,
+        interactive=sys.stdin.isatty(),
+    )
+    options = publishing_latest.Options(names=package or [], dry_run=dry_run, yes=yes)
+    result = publishing_latest.run(settings, options, interaction)
+    if result.failed:
+        raise typer.Exit(code=1)
