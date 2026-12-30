@@ -90,8 +90,10 @@ def _json_object(response: httpx.Response, what: str) -> dict[str, Any]:
 def _json_publishers(response: httpx.Response, what: str) -> list[dict[str, Any]]:
     """Return the trusted publishers of a list answer.
 
-    An answer that is not a list of objects is an error, never an empty list:
-    an empty list would read as "no publisher" and add one.
+    npm answers with a list, or with one configuration object: the npm CLI
+    takes both. A configuration is an object with a type and an id or claims.
+    Any other answer is an error, never an empty list: an empty list would read
+    as "no publisher" and add one.
 
     :param response: The answer of the trust endpoint.
     :param what: What the answer was for, for the message.
@@ -101,9 +103,13 @@ def _json_publishers(response: httpx.Response, what: str) -> list[dict[str, Any]
     try:
         body = response.json()
     except ValueError:
+        if not response.content.strip():
+            return []
         raise _unexpected(what) from None
     if body is None:
         return []
+    if isinstance(body, dict) and "type" in body and ("id" in body or "claims" in body):
+        return [body]
     if not isinstance(body, list) or not all(isinstance(i, dict) for i in body):
         raise _unexpected(what)
     return body

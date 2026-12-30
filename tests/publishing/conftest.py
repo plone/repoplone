@@ -143,6 +143,7 @@ class FakeNpm:
         self.create_status = 400
         self.create_error: BaseException | None = None
         self.hold_on_refusal = False
+        self.publish_error: BaseException | None = None
         network.route(host="registry.npmjs.org").mock(side_effect=self.handle)
 
     def serve(self, version: str = "0.0.0", trusted: bool = False) -> None:
@@ -263,6 +264,8 @@ class FakeNpm:
 
         document = json_of(request)
         self.publish_calls.append(document)
+        if self.publish_error is not None:
+            raise self.publish_error
         self.publish_auth.append(request.headers.get("authorization", ""))
         if self.publish_refusal:
             if self.hold_on_refusal:

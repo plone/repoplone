@@ -482,10 +482,17 @@ def _publish_one(
             listed, npm.STAGE_VERSION
         )
         if not published:
-            item.fail(
-                f"npm refused the placeholder with {label}: {exc.message} "
-                "Nothing was changed for this package."
-            )
+            if isinstance(exc, npm_writer.NpmRefusal):
+                item.fail(
+                    f"npm refused the placeholder with {label}: {exc.message} "
+                    "Nothing was changed for this package."
+                )
+            else:
+                item.fail(
+                    "It is not known whether npm accepted the placeholder with "
+                    f"{label}: {exc.message} Running the command again is safe: "
+                    "it waits when npm already has the placeholder."
+                )
             return
     item.ready = False
 
