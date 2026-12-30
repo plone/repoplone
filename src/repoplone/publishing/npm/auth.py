@@ -133,8 +133,8 @@ def poll_for_token(
     client: httpx.Client,
     done_url: str,
     timeout: float = DEFAULT_POLL_TIMEOUT,
-    sleep: Callable[[float], None] = time.sleep,
-    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] | None = None,
+    clock: Callable[[], float] | None = None,
 ) -> str:
     """Poll a done URL until the registry hands over a token.
 
@@ -153,6 +153,7 @@ def poll_for_token(
         raise RepoPloneException(
             "The registry sent a login address that is not allowed."
         )
+    clock = clock or time.monotonic
     deadline = clock() + timeout
     while True:
         try:
@@ -174,7 +175,7 @@ def poll_for_token(
             retry = float(response.headers.get("retry-after", "1"))
         except ValueError:
             retry = 1.0
-        sleep(max(retry, 1.0))
+        (sleep or time.sleep)(max(retry, 1.0))
 
 
 class TwoFactor:
@@ -186,7 +187,8 @@ class TwoFactor:
     :param notify: Prints a message.
     :param otp: A code to send before any challenge, if the user gave one.
     :param poll_timeout: Seconds to wait for a browser approval.
-    :param sleep: Sleep function; replaced in tests.
+    :param sleep: Sleep function; the clock of the module when not given.
+    :param remember: Keeps each code as a secret, so that no message shows it.
     """
 
     def __init__(
@@ -197,7 +199,8 @@ class TwoFactor:
         notify: Callable[[str], None],
         otp: str | None = None,
         poll_timeout: float = DEFAULT_POLL_TIMEOUT,
-        sleep: Callable[[float], None] = time.sleep,
+        sleep: Callable[[float], None] | None = None,
+        remember: Callable[[str], None] | None = None,
     ) -> None:
         self._client = client
         self._open_url = open_url
@@ -208,6 +211,7 @@ class TwoFactor:
         self._lock = threading.Lock()
         self._poll_timeout = poll_timeout
         self._sleep = sleep
+        self._remember = remember or (lambda secret: None)
 
     def send(self, sender: Sender) -> httpx.Response:
         """Send a request, answering second-factor challenges.
@@ -239,7 +243,9 @@ class TwoFactor:
                 return
             if challenge.web:
                 self._notify(
-                    "npm asks for two-factor authentication. Approve it in the browser."
+                    "npm asks for two-factor authentication. Approve it in the "
+                    "browser. Tick skip two-factor authentication for the next 5 "
+                    "minutes so the other packages go through without asking again."
                 )
                 self._open_url(challenge.auth_url, "Approve at")
                 otp = poll_for_token(
@@ -252,5 +258,6 @@ class TwoFactor:
                 otp = self._prompt_otp("npm one-time password (from your app)")
                 if not otp:
                     raise RepoPloneException("No one-time password given.")
+            self._remember(otp)
             self._otp = otp
             self._generation += 1

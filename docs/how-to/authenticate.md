@@ -133,7 +133,10 @@ The options that change the run are these:
   Without a terminal, the command needs this option, and otherwise stops before it changes anything.
 
 `--replace`
-: Replace the publishers that are listed already, and recreate a publisher of the workflow that is older than two days.
+: Replace the publishers that are listed already.
+  For a package that `publishing status` reports as `ok`, the publisher of the workflow stays, because npm has validated it: only the other publishers are removed.
+  For any other package, the publisher of the workflow is created again, because it may have expired, and the other publishers are removed.
+  When npm refuses a new publisher because of a limit, the other publishers are removed first, and the command names them if the new one is still refused.
 
 `--package`, `--family`
 : Set up only the named packages, or only the `node` or the `python` ones.

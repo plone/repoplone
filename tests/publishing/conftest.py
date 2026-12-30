@@ -133,6 +133,16 @@ class FakeNpm:
         self.serve_on_refusal = False
         self.redirect_trust = False
         self.login_url = "https://www.npmjs.com/login?next=/sessions/1"
+        # Injected failures, for the transient and malformed-answer rules.
+        self.whoami_status = 200
+        self.whoami_body: bytes | None = None
+        self.whoami_raises: BaseException | None = None
+        self.login_body: bytes | None = None
+        self.trust_body: bytes | None = None
+        self.read_errors: list[int] = []
+        self.create_status = 400
+        self.create_error: BaseException | None = None
+        self.hold_on_refusal = False
         network.route(host="registry.npmjs.org").mock(side_effect=self.handle)
 
     def serve(self, version: str = "0.0.0", trusted: bool = False) -> None:
@@ -174,6 +184,7 @@ class FakeNpm:
             "versions": {"0.0.0-stage": {"version": "0.0.0-stage"}},
             "time": {"created": "2026-12-30T10:00:00Z"},
         }
+        self.held_back = True
 
     def add_publisher(self, config: dict) -> dict:
         """List a trusted publisher, as the registry has it."""
@@ -198,10 +209,28 @@ class FakeNpm:
             return self._publish(request)
         if method == "GET" and path.startswith("/-/npm/v1/attestations/"):
             return httpx.Response(200, json=self.provenance)
+        if path.startswith("/-/whoami") or path.startswith("/-/v1/"):
+            return self._session(path, method)
+        if path.startswith("/-/user/token/") and method == "DELETE":
+            return self._logout(path)
+        return self._trust(request, method, path)
+
+    def _session(self, path, method):
+        """Answer the user check, the web login and its approval."""
+        import httpx
+
         if path == "/-/whoami" and method == "GET":
+            if self.whoami_raises is not None:
+                raise self.whoami_raises
+            if self.whoami_body is not None:
+                return httpx.Response(200, content=self.whoami_body)
+            if self.whoami_status != 200:
+                return httpx.Response(self.whoami_status, json={"error": "no"})
             return httpx.Response(200, json={"username": "maintainer"})
         if path == "/-/v1/login" and method == "POST":
             self.login_calls += 1
+            if self.login_body is not None:
+                return httpx.Response(200, content=self.login_body)
             return httpx.Response(
                 200,
                 json={
@@ -211,13 +240,13 @@ class FakeNpm:
             )
         if path == "/-/v1/done" and method == "GET":
             return httpx.Response(200, json={"token": SESSION_TOKEN})
-        if path.startswith("/-/user/token/") and method == "DELETE":
-            return self._logout(path)
-        return self._trust(request, method, path)
+        return httpx.Response(599, json={"error": f"unexpected {method} {path}"})
 
     def _read(self):
         import httpx
 
+        if self.read_errors and self.held_back:
+            return httpx.Response(self.read_errors.pop(0), json={"error": "busy"})
         if self.read_status != 200:
             return httpx.Response(self.read_status, json={"error": "broken"})
         if self.packument is None:
@@ -236,6 +265,8 @@ class FakeNpm:
         self.publish_calls.append(document)
         self.publish_auth.append(request.headers.get("authorization", ""))
         if self.publish_refusal:
+            if self.hold_on_refusal:
+                self.hold()
             if self.serve_on_refusal:
                 self.serve("0.0.0")
             return httpx.Response(
@@ -268,12 +299,16 @@ class FakeNpm:
                 307, headers={"location": "https://evil.example/trust"}
             )
         if path == base and method == "GET":
+            if self.trust_body is not None:
+                return httpx.Response(200, content=self.trust_body)
             return httpx.Response(200, json=list(self.trust))
         if path == base and method == "POST":
             self.create_calls += 1
+            if self.create_error is not None:
+                raise self.create_error
             if self.create_refusals:
                 message = self.create_refusals.pop(0)
-                return httpx.Response(400, json={"error": message})
+                return httpx.Response(self.create_status, json={"error": message})
             config = json_of(request)[0]
             self.add_publisher(config)
             return httpx.Response(200, json=self.trust[-1])
@@ -325,9 +360,8 @@ class FakeUI:
         self.opened.append(url)
 
     def _say(self, message: str) -> None:
-        from rich.text import Text
-
-        self.lines.append(Text.from_markup(message).plain)
+        # Plain text, as the real output: brackets in it are not markup.
+        self.lines.append(message)
 
     def interaction(self):
         from repoplone.publishing.setup import Interaction
