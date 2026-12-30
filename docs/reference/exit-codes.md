@@ -29,6 +29,7 @@ A known error prints `Error: <message>` to the standard error.
 | `release` | You answered no after a warning in the checks before the release. |
 | `deps upgrade` | The app already uses the requested version. |
 | `deps constraints` | The backend is not managed by uv. The command prints a message and changes nothing. |
+| `publishing status` | Every package was checked, whatever its state, or no package has `mode = "trusted"`. |
 
 ```{important}
 A missing `repository.toml` is not a failure.
@@ -39,7 +40,7 @@ In CI, check that the file exists before you rely on the exit code.
 
 ## Exit code 1
 
-<!-- source: src/repoplone/commands/release.py, src/repoplone/commands/settings.py, src/repoplone/commands/changelog.py, src/repoplone/commands/listing.py, src/repoplone/commands/dependencies/__init__.py -->
+<!-- source: src/repoplone/commands/release.py, src/repoplone/commands/settings.py, src/repoplone/commands/changelog.py, src/repoplone/commands/listing.py, src/repoplone/commands/dependencies/__init__.py, src/repoplone/commands/publishing.py -->
 
 | Command | Situation |
 |---|---|
@@ -70,6 +71,9 @@ In CI, check that the file exists before you rely on the exit code.
 | `deps upgrade` | The base package is Plone and the version is a branch (`@<branch>`). Plone publishes no constraints for a branch. |
 | `deps upgrade`, `deps sync` | The upgrade or `make <app>-install` failed. |
 | `deps stamp-volto-version` | `mrs.developer.json` has no `@plone/volto` tag, or the package has no `package.json`. |
+| `publishing status` | A `--package` name is unknown, disabled, or not `mode = "trusted"`. The message lists the known packages or names the mode to set. |
+| `publishing status` | `--repository`, `--workflow` or the origin remote is not usable. The message names `--repository` when that helps. |
+| `publishing status` | A registry could not be read, so a package is in the `error` state. The output still lists every package. |
 
 ```{seealso}
 - {doc}`cli`, for every command and option.

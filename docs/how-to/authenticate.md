@@ -87,6 +87,51 @@ With trusted publishing, `repoplone release` prepares the release, and a workflo
 A repository with several trusted packages needs one publish job, and one approval, for all of them.
 {ref}`how-to-publish-several-packages` shows that workflow.
 
+(how-to-authenticate-check)=
+
+## Check the trusted publishers
+
+`repoplone publishing status` tells you which trusted packages already have a release from the workflow you trust.
+It reads only public data from npm and PyPI.
+It needs no login and no token.
+
+```shell
+repoplone publishing status
+```
+
+The command checks the packages with `mode = "trusted"`, against the repository of the origin remote.
+Each package gets one state:
+
+`ok`
+: The newest release came from the repository, the workflow, and, on PyPI, the environment.
+
+`unconfirmed`
+: The package exists, but no release found came from that workflow.
+  The registry does not show a publisher that is registered without a login.
+  `unconfirmed` does not mean that no publisher is registered.
+  A publisher that is registered but has not published yet is also `unconfirmed`.
+
+`missing`
+: The package is not on its registry yet.
+
+`unsupported`
+: The `publishing.index` of the package is neither npmjs.org nor PyPI.
+  The command sends no request for that package.
+
+`error`
+: The registry could not be read.
+  The command still prints every package, and exits with 1.
+
+npm does not name the environment in its release provenance.
+For npm, only the repository and the workflow are compared.
+
+Use `--repository owner/repo` when the origin remote is not the repository.
+Use `--workflow` and `--environment` when they differ from `release.yml` and `release`.
+Use `--package` to check one package.
+Add `--json` for a script: standard output then carries only the JSON object.
+
+Registering a publisher is still a manual step, as the sections above show.
+
 repoplone publishes itself this way.
 Its [release workflow](https://github.com/plone/repoplone/blob/main/.github/workflows/release.yml) also accepts a tag by hand, to retry a failed upload.
 

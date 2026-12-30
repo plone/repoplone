@@ -10,6 +10,13 @@ import subprocess
 import sys
 
 
+# A GitHub remote: scp-like (git@github.com:owner/repo), HTTPS or ssh://, with
+# an optional user, an optional .git suffix and an optional trailing slash.
+REMOTE_PATTERN = (
+    r"^(?:(?:https?|ssh)://)?(?:[^@/]+@)?github\.com[:/]"
+    r"(?P<owner>[^/]+)/(?P<repo>[^/]+?)(?:\.git)?/?$"
+)
+
 # Cache of the token obtained from the gh CLI (and whether the user was asked).
 _gh_cli_token_cache: dict = {"asked": False, "token": None}
 
@@ -91,16 +98,10 @@ def gh_session() -> httpx.Client | None:
 
 def _get_owner_repo(remote_origin: str) -> str:
     """Return OWNER/REPO from a remote_origin."""
-    pattern = r"^(git@|https:\/\/)github\.com(:|\/)(?P<owner>[^\/]*)\/(?P<repo>.+)$"
-    match = re.match(pattern, remote_origin)
+    match = re.match(REMOTE_PATTERN, remote_origin.strip())
     if not match:
         raise ValueError(f"Not a valid GitHub repository {remote_origin}")
-    groups = match.groupdict()
-    owner = groups["owner"]
-    repo = groups["repo"]
-    if repo.endswith(".git"):
-        repo = repo[:-4]
-    return f"{owner}/{repo}"
+    return f"{match['owner']}/{match['repo']}"
 
 
 def derive_issues_url(remote_origin: str) -> str:
