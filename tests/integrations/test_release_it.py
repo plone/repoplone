@@ -346,6 +346,28 @@ def test_a_restart_keeps_the_tarball_when_npm_fails_again(git_package, fake):
     assert kept.read_text() == "older"
 
 
+def test_a_failed_release_it_restart_says_what_to_do(package, monkeypatch):
+    """Without a kept tarball, a restart whose release-it fails names the fix."""
+    monkeypatch.setattr(
+        ReleaseIt, "_run", lambda self, c, a, env=None: _Result(1, stderr="boom")
+    )
+    with pytest.raises(RuntimeError) as error:
+        ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0", bump=False)
+    message = str(error.value)
+    assert message.startswith("NPM publish failed boom")
+    assert "publish the package by hand" in message
+    assert "restart the release from the git step" in message
+
+
+def test_a_failed_release_it_normal_run_message_is_unchanged(package, monkeypatch):
+    monkeypatch.setattr(
+        ReleaseIt, "_run", lambda self, c, a, env=None: _Result(1, stderr="boom")
+    )
+    with pytest.raises(RuntimeError) as error:
+        ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0")
+    assert str(error.value) == "NPM publish failed boom"
+
+
 def test_a_restart_for_another_version_does_not_use_the_kept_tarball(git_package, fake):
     kept = _kept(git_package)
     kept.parent.mkdir(parents=True)

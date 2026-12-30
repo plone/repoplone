@@ -169,6 +169,10 @@ repoplone deletes the tarball once npm published it.
 If npm fails again, the tarball stays for another restart.
 
 Without a kept tarball, for example on another computer, the restart runs release-it again, which packs the package again.
+For a package whose `after:bump` hook builds the changelog with towncrier, release-it stops when the changelog already has the version.
+The restart then fails and prints what to do.
+Check that the files the release hooks add are in the package folder, such as `README.md`.
+Publish the package by hand from its folder, then follow {ref}`how-to-release-restart-published`.
 
 (how-to-release-restart-push)=
 

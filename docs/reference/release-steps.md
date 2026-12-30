@@ -196,6 +196,8 @@ It does not set the version or build the changelog again.
 When the failed run kept its tarball for that package and version, the restart publishes that tarball with npm and does not run release-it.
 The tarball holds the files of the first run, such as `README.md`.
 Otherwise the restart runs release-it with `--no-increment`, then publishes the package with npm.
+For a package whose `after:bump` hook builds the changelog with towncrier, release-it stops when the changelog already has the version.
+The restart then publishes nothing, and {ref}`how-to-release-restart-published` says what to do.
 
 The kept tarball is in a `repoplone` folder inside the git directory of the repository, which `git rev-parse --absolute-git-dir` reports.
 Its name is the package name with the slash of a scope written as `%2F`, then the version, such as `@acme%2Faddon@1.0.0.tgz`.

@@ -32,6 +32,15 @@ CONFIG_EXTENSIONS: tuple[str, ...] = (
 
 NPM_DEFAULT_REGISTRY = "https://registry.npmjs.org"
 
+# What a restart that found no kept tarball says when release-it fails.
+RESTART_BY_HAND = (
+    " No packed tarball was kept, so the package was not published."
+    " Check that the files the release hooks add are in the package folder,"
+    " such as README.md, which the template's after:bump hook copies in."
+    " Then publish the package by hand from its folder with npm publish,"
+    " and restart the release from the git step."
+)
+
 
 # Folder of the git directory that keeps the tarball of a failed npm publish.
 KEPT_FOLDER = "repoplone"
@@ -212,8 +221,10 @@ class ReleaseIt(ExternalCommand):
         else:
             args.extend(["--no-increment"])
         result = self._run(self.command, args)
-        if result.returncode:
+        if result.returncode and bump:
             raise RuntimeError(f"NPM publish failed {result.stderr}")
+        if result.returncode:
+            raise RuntimeError(f"NPM publish failed {result.stderr}{RESTART_BY_HAND}")
 
     def _kept_folder(self) -> Path | None:
         """Return the ``repoplone`` folder inside the git directory of the package.
