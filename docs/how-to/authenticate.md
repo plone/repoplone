@@ -87,6 +87,14 @@ With trusted publishing, `repoplone release` prepares the release, and a workflo
 A repository with several trusted packages needs one publish job, and one approval, for all of them.
 {ref}`how-to-publish-several-packages` shows that workflow.
 
+repoplone publishes itself this way.
+Its [release workflow](https://github.com/plone/repoplone/blob/main/.github/workflows/release.yml) also accepts a tag by hand, to retry a failed upload.
+
+```{note}
+GitHub starts no workflow for a release created with the `GITHUB_TOKEN` of another workflow.
+Run `repoplone release` from your computer with a personal token, or trigger the publishing workflow on the tag instead.
+```
+
 (how-to-authenticate-check)=
 
 ## Check the trusted publishers
@@ -107,7 +115,7 @@ Each package gets one state:
 
 `unconfirmed`
 : The package exists, but no release found came from that workflow.
-  The registry does not show a publisher that is registered without a login.
+  Without a login, the registry does not show which publishers are registered.
   `unconfirmed` does not mean that no publisher is registered.
   A publisher that is registered but has not published yet is also `unconfirmed`.
 
@@ -131,14 +139,6 @@ Use `--package` to check one package.
 Add `--json` for a script: standard output then carries only the JSON object.
 
 Registering a publisher is still a manual step, as the sections above show.
-
-repoplone publishes itself this way.
-Its [release workflow](https://github.com/plone/repoplone/blob/main/.github/workflows/release.yml) also accepts a tag by hand, to retry a failed upload.
-
-```{note}
-GitHub starts no workflow for a release created with the `GITHUB_TOKEN` of another workflow.
-Run `repoplone release` from your computer with a personal token, or trigger the publishing workflow on the tag instead.
-```
 
 (how-to-authenticate-pypi)=
 

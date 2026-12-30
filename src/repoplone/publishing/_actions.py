@@ -20,6 +20,7 @@ DEFAULT_WORKFLOW = "release.yml"
 DEFAULT_ENVIRONMENT = "release"
 WORKFLOWS_FOLDER = ".github/workflows"
 REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+GITHUB_HOST = "github.com"
 
 
 def validate_repository(value: str) -> str:
@@ -76,24 +77,44 @@ def validate_workflow(value: str) -> str:
 def _slug(url: str) -> str:
     """Return ``owner/repo`` from the repository URL of a provenance statement.
 
+    A URL on another host names no GitHub repository, so it gives an empty string.
+
     :param url: The repository URL, such as ``https://github.com/owner/repo``.
     :returns: The owner and repository, or an empty string.
     """
-    path = urlsplit(url).path.strip("/")
+    parts = urlsplit(url)
+    if (parts.hostname or "").lower() != GITHUB_HOST:
+        return ""
+    path = parts.path.strip("/")
     return path[:-4] if path.endswith(".git") else path
 
 
+def _dict(value: Any) -> dict[str, Any]:
+    """Return the value when it is a JSON object.
+
+    :param value: A part of a provenance statement.
+    :returns: The value.
+    :raises ValueError: When it is not an object.
+    """
+    if not isinstance(value, dict):
+        raise ValueError("The provenance statement has an unexpected shape.")
+    return value
+
+
 def _workflow_of(statement: dict[str, Any]) -> dict[str, Any]:
-    """Return the workflow entry of a provenance statement, or an empty dict.
+    """Return the workflow entry of a provenance statement.
+
+    Each level of the statement must be an object when it is present; a
+    missing level is an empty object.
 
     :param statement: The decoded provenance statement.
     :returns: The ``externalParameters.workflow`` object.
+    :raises ValueError: When a level of the statement is not an object.
     """
-    predicate = statement.get("predicate") or {}
-    build = predicate.get("buildDefinition") or {}
-    parameters = build.get("externalParameters") or {}
-    workflow = parameters.get("workflow") or {}
-    return workflow if isinstance(workflow, dict) else {}
+    predicate = _dict(statement.get("predicate") or {})
+    build = _dict(predicate.get("buildDefinition") or {})
+    parameters = _dict(build.get("externalParameters") or {})
+    return _dict(parameters.get("workflow") or {})
 
 
 class ActionsProvider:

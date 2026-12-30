@@ -111,6 +111,8 @@ def provenance(client: httpx.Client, url: str) -> dict[str, Any] | None:
         return None
     response.raise_for_status()
     attestations = _object(response.json()).get("attestations") or []
+    if not isinstance(attestations, list):
+        raise ValueError("The attestations of the registry are not a list.")
     for attestation in attestations:
         entry = _object(attestation)
         if entry.get("predicateType") != PROVENANCE_PREDICATE:

@@ -129,7 +129,10 @@ def check(
             if response.status_code == 404:
                 continue
             response.raise_for_status()
-            for bundle in _object(response.json()).get("attestation_bundles") or []:
+            bundles = _object(response.json()).get("attestation_bundles") or []
+            if not isinstance(bundles, list):
+                raise ValueError("The attestation bundles of PyPI are not a list.")
+            for bundle in bundles:
                 publisher = _object(_object(bundle).get("publisher") or {})
                 if provider.pypi_matches(publisher, target):
                     return State.OK, f"{version} was published by this workflow"
