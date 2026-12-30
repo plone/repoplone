@@ -8,7 +8,7 @@
 
 Release and maintain the repository of a Plone project.
 
-Subcommands: {ref}`apps <cli-apps>`, {ref}`changelog <cli-changelog>`, {ref}`deps <cli-deps>`, {ref}`metadata <cli-metadata>`, {ref}`packages <cli-packages>`, {ref}`release <cli-release>`, {ref}`settings <cli-settings>`, {ref}`versions <cli-versions>`.
+Subcommands: {ref}`apps <cli-apps>`, {ref}`changelog <cli-changelog>`, {ref}`deps <cli-deps>`, {ref}`metadata <cli-metadata>`, {ref}`packages <cli-packages>`, {ref}`publishing <cli-publishing>`, {ref}`release <cli-release>`, {ref}`settings <cli-settings>`, {ref}`versions <cli-versions>`.
 
 | Argument or option | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -141,6 +141,28 @@ List the packages of the repository, in document or dependency order.
 | `--publishing` | str | no | - | Keep packages with this publishing mode: local, trusted or none. Repeat to keep several. |
 | `--order` | str | no | `document` | document keeps the order of repository.toml; dependencies puts each package after the repository packages it depends on, the order to publish them in. |
 | `--json` | flag | no | - | Print a compact JSON list, for a workflow, instead of a table. |
+
+(cli-publishing)=
+
+### `repoplone publishing`
+
+Check the trusted publishers of the packages on their registries
+
+Subcommands: {ref}`status <cli-publishing-status>`.
+
+(cli-publishing-status)=
+
+### `repoplone publishing status`
+
+Show which trusted packages have a trusted publisher on their registry.
+
+| Argument or option | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `--package` | str | no | - | Check only this package, which must have mode = "trusted". Repeat to check several. Default: every trusted package. |
+| `--repository` | str | no | - | Repository to check, as owner/repo. Default: the origin remote. |
+| `--workflow` | str | no | - | Workflow file that publishes, ending in .yml or .yaml. Default: release.yml. |
+| `--environment` | str | no | - | Environment of the publish job. An empty value means none. Default: release. |
+| `--json` | flag | no | - | Print the result as JSON on standard output, for scripts. |
 
 (cli-release)=
 

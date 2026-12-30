@@ -97,6 +97,13 @@ def test_get_token_gh_cli_skipped_when_not_interactive(monkeypatch):
         ["git@github.com:owner/repo.git", "owner/repo"],
         ["https://github.com/owner/repo.git", "owner/repo"],
         ["https://github.com/owner/repo", "owner/repo"],
+        ["https://github.com/owner/repo/", "owner/repo"],
+        ["https://github.com/owner/repo.git/", "owner/repo"],
+        ["https://user@github.com/owner/repo.git", "owner/repo"],
+        ["ssh://git@github.com/owner/repo.git", "owner/repo"],
+        ["ssh://git@github.com/owner/repo", "owner/repo"],
+        ["git@github.com:owner/repo", "owner/repo"],
+        ["  git@github.com:owner/repo.git\n", "owner/repo"],
     ],
 )
 def test__get_owner_repo(remote_origin: str, expected: str):

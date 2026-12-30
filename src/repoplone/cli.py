@@ -4,6 +4,7 @@ from repoplone.app import RepoPlone
 from repoplone.commands import listing as listing_commands
 from repoplone.commands.changelog import app as app_changelog
 from repoplone.commands.dependencies import app as app_deps
+from repoplone.commands.publishing import app as app_publishing
 from repoplone.commands.release import app as app_release
 from repoplone.commands.settings import app as app_settings
 from repoplone.commands.versions import app as app_versions
@@ -146,6 +147,12 @@ app.add_typer(
     name="deps",
     no_args_is_help=True,
     help="Check and manage dependencies",
+)
+app.add_typer(
+    app_publishing,
+    name="publishing",
+    no_args_is_help=True,
+    help="Check the trusted publishers of the packages on their registries",
 )
 app.add_typer(
     app_settings,

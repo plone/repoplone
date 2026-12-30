@@ -143,6 +143,10 @@ Each package needs a trusted publisher that names the repository, the workflow f
 Register the same file for every package of the repository.
 Keep the publish job in that file, or the registries refuse the upload.
 
+Check the setup with `repoplone publishing status`, which reports each trusted package as `ok`, `unconfirmed`, or `missing`.
+An `unconfirmed` package has no release from this workflow yet, which is expected before the first release.
+Registering the publishers is still a manual step: repoplone does not add them yet.
+
 ```{seealso}
 - {doc}`/how-to/authenticate`, to set up trusted publishing for one package.
 - {doc}`/how-to/use-in-github-actions`, for the `packages` action and the dependency order.
