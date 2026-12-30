@@ -1,13 +1,16 @@
-"""Check the trusted publishers of the packages, from public registry data."""
+"""Check and set up the trusted publishers of the packages."""
 
 from repoplone import _types as t
 from repoplone.app import RepoPlone
+from repoplone.exceptions import RepoPloneException
 from repoplone.utils import display as dutils
 from rich.console import Console
 from typing import TYPE_CHECKING
 from typing import Annotated
 
 import json
+import os
+import sys
 import typer
 
 
@@ -133,3 +136,138 @@ def status(
         _print_table(result)
     if result.failed:
         raise typer.Exit(code=1)
+
+
+SETUP_FAMILIES = ("node", "python")
+
+
+@app.command()
+def setup(
+    ctx: typer.Context,
+    package: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--package",
+            help=(
+                'Set up only this package, which must have mode = "trusted". '
+                "Repeat to set up several. Default: every trusted package."
+            ),
+        ),
+    ] = None,
+    family: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--family",
+            help="Only packages of this family: node or python. Repeat for both.",
+        ),
+    ] = None,
+    repository: Annotated[
+        str | None,
+        typer.Option(
+            "--repository",
+            help="Repository to trust, as owner/repo. Default: the origin remote.",
+        ),
+    ] = None,
+    workflow: Annotated[
+        str | None,
+        typer.Option(
+            "--workflow",
+            help=(
+                "Workflow file that publishes, ending in .yml or .yaml. "
+                "Default: release.yml."
+            ),
+        ),
+    ] = None,
+    environment: Annotated[
+        str | None,
+        typer.Option(
+            "--environment",
+            help=(
+                "Environment of the publish job. An empty value means none. "
+                "Default: release."
+            ),
+        ),
+    ] = None,
+    replace: Annotated[
+        bool,
+        typer.Option(
+            "--replace",
+            help=(
+                "Replace the trusted publishers that are listed already, and "
+                "recreate a matching one that may have expired."
+            ),
+        ),
+    ] = False,
+    organization: Annotated[
+        str,
+        typer.Option(
+            "--organization",
+            help="PyPI organization that owns the pending publishers.",
+        ),
+    ] = "",
+    open_pages: Annotated[
+        bool,
+        typer.Option("--open", help="Open the PyPI pages in the browser."),
+    ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Show the plan and stop."),
+    ] = False,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", help="Run without asking to confirm the plan."),
+    ] = False,
+) -> None:
+    """Register the release workflow as the trusted publisher of each package.
+
+    Packages with mode = "trusted" are set up. The plan is shown first and the
+    command asks before it changes anything. npm needs a login in the browser;
+    the session token is revoked at the end. PyPI has no API for this, so the
+    command prints the values and the page of each project.
+
+    The command exits with 1 when a package failed.
+    """
+    # Imported here: the other commands do not load the publishing code.
+    from repoplone.publishing import _console
+    from repoplone.publishing import setup as publishing_setup
+
+    settings: t.RepositorySettings = ctx.obj.settings
+    interaction = publishing_setup.Interaction(
+        say=_console.say,
+        warn=_console.warn,
+        confirm=_console.confirm,
+        prompt_otp=_console.prompt_otp,
+        open_url=_console.open_url,
+        interactive=sys.stdin.isatty(),
+    )
+    options = publishing_setup.Options(
+        names=package or [],
+        families=_families(family or []),
+        repository=repository,
+        workflow=workflow,
+        environment=environment,
+        replace=replace,
+        organization=organization,
+        open_pages=open_pages,
+        dry_run=dry_run,
+        yes=yes,
+        publish_token=os.environ.get("NPM_TOKEN") or None,
+    )
+    result = publishing_setup.run(settings, options, interaction)
+    if result.failed:
+        raise typer.Exit(code=1)
+
+
+def _families(values: list[str]) -> list[str]:
+    """Check the ``--family`` values.
+
+    :param values: The values given on the command line.
+    :returns: The same values, when every one is a known family.
+    :raises RepoPloneException: When a value is not a known family.
+    """
+    for value in values:
+        if value not in SETUP_FAMILIES:
+            raise RepoPloneException(
+                f"--family must be one of: {', '.join(SETUP_FAMILIES)}."
+            )
+    return list(values)

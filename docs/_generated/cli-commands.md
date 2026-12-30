@@ -148,7 +148,26 @@ List the packages of the repository, in document or dependency order.
 
 Check the trusted publishers of the packages on their registries
 
-Subcommands: {ref}`status <cli-publishing-status>`.
+Subcommands: {ref}`setup <cli-publishing-setup>`, {ref}`status <cli-publishing-status>`.
+
+(cli-publishing-setup)=
+
+### `repoplone publishing setup`
+
+Register the release workflow as the trusted publisher of each package.
+
+| Argument or option | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `--package` | str | no | - | Set up only this package, which must have mode = "trusted". Repeat to set up several. Default: every trusted package. |
+| `--family` | str | no | - | Only packages of this family: node or python. Repeat for both. |
+| `--repository` | str | no | - | Repository to trust, as owner/repo. Default: the origin remote. |
+| `--workflow` | str | no | - | Workflow file that publishes, ending in .yml or .yaml. Default: release.yml. |
+| `--environment` | str | no | - | Environment of the publish job. An empty value means none. Default: release. |
+| `--replace` | flag | no | - | Replace the trusted publishers that are listed already, and recreate a matching one that may have expired. |
+| `--organization` | str | no | - | PyPI organization that owns the pending publishers. |
+| `--open` | flag | no | - | Open the PyPI pages in the browser. |
+| `--dry-run` | flag | no | - | Show the plan and stop. |
+| `--yes` | flag | no | - | Run without asking to confirm the plan. |
 
 (cli-publishing-status)=
 

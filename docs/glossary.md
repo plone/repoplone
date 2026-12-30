@@ -105,6 +105,14 @@ trusted publishing
   A way to publish to PyPI or npm from a CI workflow without a stored token.
   The registry trusts the workflow, which gets a short-lived credential for one upload.
 
+placeholder release
+  A release of `0.0.0` that `repoplone publishing setup` publishes for a new npm package, so that npm accepts a trusted publisher for it.
+  The real releases come later, from the workflow.
+
+pending publisher
+  A trusted publisher that PyPI keeps for a project that does not exist yet.
+  The first upload from the workflow creates the project.
+
 dry run
   A run of `repoplone release --dry-run`, which walks through every step without committing, tagging, or publishing.
 ```

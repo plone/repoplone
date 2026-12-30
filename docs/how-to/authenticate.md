@@ -47,9 +47,8 @@ With trusted publishing, `repoplone release` prepares the release, and a workflo
    It no longer uploads the package.
    It no longer needs PyPI or npm credentials either.
 
-1. Register the workflow as a trusted publisher.
-   On PyPI, add it in the publishing settings of the project.
-   On npm, add it in the settings of the package.
+1. Register the workflow as a trusted publisher with {ref}`how-to-authenticate-setup`.
+   The command adds the publisher on npm, and prints the values to enter on PyPI.
    Each registry asks for the repository, the workflow file name, and optionally a GitHub environment.
 
 1. Add a workflow that publishes when a GitHub release is published.
@@ -95,6 +94,74 @@ GitHub starts no workflow for a release created with the `GITHUB_TOKEN` of anoth
 Run `repoplone release` from your computer with a personal token, or trigger the publishing workflow on the tag instead.
 ```
 
+(how-to-authenticate-setup)=
+
+## Set up the trusted publishers
+
+`repoplone publishing setup` registers the release workflow as the trusted publisher of each package with `mode = "trusted"`.
+It shows a plan first, and asks before it changes anything.
+
+```shell
+repoplone publishing setup
+```
+
+For npm, the command works in three steps:
+
+1. A package that is not on npm yet gets a placeholder release, `0.0.0`.
+   npm only accepts a trusted publisher for a package that exists.
+2. You log in once in the browser, and answer the two-factor question.
+   The session token stays in memory.
+3. repoplone adds the publisher to each package.
+   The publishers that are listed stay, unless you pass `--replace`.
+
+A package that {ref}`how-to-authenticate-check` reports as `ok` is left alone.
+npm holds back the first version of a new package for a few minutes, and lists `0.0.0-stage` meanwhile.
+The command waits until npm serves the package, and does not publish the placeholder again.
+
+PyPI has no API for trusted publishers.
+For each project, the command prints the values to enter and the link to the form.
+Use `--organization` to name the PyPI organization that will own a project that does not exist yet.
+Use `--open` to open the pages in the browser.
+
+The options that change the run are these:
+
+`--dry-run`
+: Show the plan and stop. Nothing is changed.
+
+`--yes`
+: Do not ask before the changes.
+  Without a terminal, the command needs this option, and otherwise stops before it changes anything.
+
+`--replace`
+: Replace the publishers that are listed already.
+  For a package that `publishing status` reports as `ok`, the publisher of the workflow stays, because npm has validated it: only the other publishers are removed.
+  For any other package, the publisher of the workflow is created again, because it may have expired, and the other publishers are removed.
+  When npm refuses a new publisher because of a limit, the other publishers are removed first, and the command names them if the new one is still refused.
+
+`--package`, `--family`
+: Set up only the named packages, or only the `node` or the `python` ones.
+
+`--repository`, `--workflow`, `--environment`
+: Trust another repository, workflow, or environment than the origin remote, `release.yml`, and `release`.
+  An empty `--environment` means no environment.
+
+The command exits with 1 when a package failed, and with 0 when you answer no.
+
+npm expires a new trusted publisher that does not publish within two days.
+Run the command shortly before the release.
+When npm refuses to add a publisher, the command shows the answer of npm and suggests `--replace`.
+npm's documentation does not agree on how many publishers a package can have.
+
+```{note}
+The login token is revoked at the end of the run, also after you press Ctrl+C.
+If npm refuses the revocation, the command warns you.
+Remove the token in your npm account settings, under Access Tokens.
+`~/.npmrc` is not read or changed.
+```
+
+Set `NPM_TOKEN` to publish the placeholder releases with a token.
+The login is still needed to add the publishers.
+
 (how-to-authenticate-check)=
 
 ## Check the trusted publishers
@@ -138,7 +205,7 @@ Use `--workflow` and `--environment` when they differ from `release.yml` and `re
 Use `--package` to check one package.
 Add `--json` for a script: standard output then carries only the JSON object.
 
-Registering a publisher is still a manual step, as the sections above show.
+Run `repoplone publishing setup` to register a missing publisher, as {ref}`how-to-authenticate-setup` shows.
 
 (how-to-authenticate-pypi)=
 

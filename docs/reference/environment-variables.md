@@ -19,12 +19,13 @@ This page lists the environment variables repoplone reads, and the commands it r
 
 <!-- source: src/repoplone/utils/_github.py, get_token; src/repoplone/integrations/uv.py -->
 
-repoplone reads four environment variables.
+repoplone reads five environment variables.
 
 | Variable | Used by | Purpose |
 |---|---|---|
 | `GITHUB_TOKEN` | `release` | Checks that the token can read the repository's releases, then creates the GitHub release. |
 | `UV_PUBLISH_TOKEN` | `release` | Counts as PyPI authentication in the checks before the release. `uv publish` uses it to upload. |
+| `NPM_TOKEN` | `publishing setup` | Publishes the placeholder releases of new npm packages. It is not used to add the trusted publishers, which needs the login, and `~/.npmrc` is not read. The value is never printed. |
 | `REPOPLONE_CONFIG` | `release` | Names the user configuration file, in place of the default one. The file must exist. See {ref}`reference-user-config-location`. |
 | `XDG_CONFIG_HOME` | `release` | Moves the default user configuration file to `$XDG_CONFIG_HOME/repoplone/config.toml`. |
 

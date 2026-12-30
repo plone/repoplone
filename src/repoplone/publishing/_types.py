@@ -11,6 +11,8 @@ class State(StrEnum):
     ``ok``: a release came from the repository and workflow.
     ``unconfirmed``: the package exists, but no release found came from them.
     ``missing``: the package is not on its registry yet.
+    ``processing``: npm holds back the first version (``0.0.0-stage``); only
+    ``setup`` reports it.
     ``unsupported``: its ``publishing.index`` is neither npmjs.org nor PyPI.
     ``error``: the registry could not be read.
     """
@@ -18,6 +20,7 @@ class State(StrEnum):
     OK = "ok"
     UNCONFIRMED = "unconfirmed"
     MISSING = "missing"
+    PROCESSING = "processing"
     UNSUPPORTED = "unsupported"
     ERROR = "error"
 

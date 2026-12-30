@@ -27,6 +27,8 @@ REGISTRY_HOST = "registry.npmjs.org"
 PROVENANCE_PREDICATE = "https://slsa.dev/provenance/v1"
 # Keys of the ``time`` object that are not versions.
 TIME_KEYS = ("created", "modified", "unpublished")
+# npm's own temporary version, listed while it holds back a first release.
+STAGE_VERSION = "0.0.0-stage"
 
 
 def make_client() -> httpx.Client:
@@ -88,6 +90,9 @@ def newest_version(data: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
     for version, stamp in times.items():
         if version in TIME_KEYS or version not in versions:
             continue
+        if version == STAGE_VERSION:
+            # Held back by npm, not a release: the package is not on npm yet.
+            continue
         when = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
         if newest is None or when > newest[0]:
             newest = (when, version)
@@ -122,6 +127,35 @@ def provenance(client: httpx.Client, url: str) -> dict[str, Any] | None:
         payload = b64decode(str(envelope.get("payload", "")), validate=True)
         return _object(json.loads(payload))
     return None
+
+
+def escape(name: str) -> str:
+    """Escape a package name for a registry path, like ``npa().escapedName``.
+
+    :param name: Package name, scoped or not.
+    :returns: The name with the scope slash encoded.
+    """
+    return quote(name, safe="@")
+
+
+def error_message(response: httpx.Response) -> str:
+    """Return the error the registry gave, for a failed response.
+
+    The text is the registry's own message; it never includes a request path.
+
+    :param response: The failed response.
+    :returns: The status code and the registry's message.
+    """
+    try:
+        body = response.json()
+    except ValueError:
+        detail = response.text.strip()[:300]
+    else:
+        if isinstance(body, dict):
+            detail = str(body.get("error") or body.get("message") or "")
+        else:
+            detail = str(body)
+    return f"status {response.status_code} {detail}".strip()
 
 
 def check(
