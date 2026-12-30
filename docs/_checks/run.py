@@ -206,6 +206,10 @@ def environment(workdir: Path) -> dict[str, str]:
         check=True,
     ).stdout.strip()
     env = {key: value for key, value in os.environ.items() if key not in SECRETS}
+    # The developer's own user configuration never reaches a page: HOME and
+    # XDG_CONFIG_HOME point into the temporary directory, and a named file is
+    # dropped. A page writes its configuration there with ``check: file``.
+    env.pop("REPOPLONE_CONFIG", None)
     gitconfig = workdir / ".gitconfig"
     gitconfig.write_text(
         "[user]\n\tname = Docs Check\n\temail = docs-check@example.com\n"
@@ -213,6 +217,7 @@ def environment(workdir: Path) -> dict[str, str]:
     )
     env.update(
         HOME=str(workdir),
+        XDG_CONFIG_HOME=str(workdir / ".config"),
         PATH=f"{ROOT / '.venv' / 'bin'}:{env['PATH']}",
         GIT_CONFIG_GLOBAL=str(gitconfig),
         GIT_CONFIG_NOSYSTEM="1",

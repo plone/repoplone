@@ -53,6 +53,9 @@ To learn repoplone by doing, follow {doc}`/tutorials/first-release`.
 {doc}`customize-the-release`
 : Drop or reorder release steps, and add a step of your own.
 
+{doc}`user-hooks`
+: Run a function of your own before and after a release, from a configuration file on your own machine.
+
 {doc}`add-news-fragments`
 : Describe a change in a news fragment, next to the package it belongs to.
 
@@ -99,6 +102,7 @@ stay-on-repoplone-1
 release
 publish-several-packages
 customize-the-release
+user-hooks
 add-news-fragments
 upgrade-plone-or-volto
 upgrade-a-volto-distribution

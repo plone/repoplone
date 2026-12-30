@@ -5,8 +5,13 @@ from repoplone.release import _types as t
 from repoplone.release.state import fill_release_state
 from repoplone.release.steps import canonical_step_id
 from repoplone.release.steps.version import resolve_skipped_version
+from repoplone.release.user_hooks import UserHooks
+from repoplone.release.user_hooks import run_after
+from repoplone.release.user_hooks import run_before
 from repoplone.utils import display as dutils
 from repoplone.utils import release as release_utils
+
+import typer
 
 
 NO_VERSION: str = "next"
@@ -81,7 +86,10 @@ class ReleasePipeline:
         dry_run: bool = False,
         desired_version: str = "",
         start_step: str = "",
+        user_hooks: UserHooks | None = None,
     ) -> None:
+        # Hooks of the user configuration file, run before and after the steps
+        self.user_hooks = user_hooks or UserHooks()
         # Populate steps from settings (parsed from [repository.release])
         self.steps = process_steps(settings)
 
@@ -117,6 +125,7 @@ class ReleasePipeline:
             if step.id in FAMILY_STEPS
         }
         self._state_filled = False
+        self._after_hooks_done = False
         # Until the ``version`` step runs, ``next_version`` may still be a keyword.
         self._version_pending = any(
             step.id == "version" for step in self.steps[self.start_index :]
@@ -133,29 +142,58 @@ class ReleasePipeline:
         fill_release_state(self.settings, self.state, self.skipped_families)
         self._state_filled = True
 
-    def __call__(self) -> bool:
-        """Run the release pipeline."""
-        settings = self.settings
-        state = self.state
-        # Run release steps
+    def _run_after_hooks(self) -> None:
+        """Run the after hooks once. The state is filled first, so they see it."""
+        if self._after_hooks_done:
+            return
+        self._after_hooks_done = True
+        self._fill_state()
+        run_after(self.user_hooks, self.settings, self.state)
+
+    def _call_step(self, step: t.PipelineReleaseStep) -> bool:
+        """Run one step.
+
+        Declining the goodbye ends the run, so the after hooks run before the
+        exit propagates.
+
+        :raises typer.Exit: when the goodbye is declined.
+        """
+        args = (step.id, step.title, self.settings, self.state)
+        if step.id != "bye":
+            return step.func(*args, **step.kwargs)
+        try:
+            return step.func(*args, **step.kwargs)
+        except typer.Exit as exc:
+            if exc.exit_code == 0:
+                self._run_after_hooks()
+            raise
+
+    def _run_steps(self) -> None:
+        """Run the release steps, from the start step on."""
         for step_index, step in enumerate(self.steps, start=1):
-            state.steps_current = step_index
+            self.state.steps_current = step_index
             if step_index <= self.start_index:
                 # Step precedes the requested start step: treat it as already
                 # completed in a previous run and skip its execution.
                 dutils.print(
-                    f"\n[dim]{step_index:02d}/{state.steps_total:02d} "
+                    f"\n[dim]{step_index:02d}/{self.state.steps_total:02d} "
                     f"{step.title} (skipped)[/dim]"
                 )
                 continue
             dutils.print(
-                f"\n[bold green]{step_index:02d}/{state.steps_total:02d}[/bold green] "
+                f"\n[bold green]{step_index:02d}/"
+                f"{self.state.steps_total:02d}[/bold green] "
                 f"[bold]{step.title}[/bold]"
             )
             self._fill_state()
-            if not step.func(step.id, step.title, settings, state, **step.kwargs):
+            if not self._call_step(step):
                 raise RuntimeError(f"Release step {step.id} failed.")
             if step.id == "version":
                 self._version_pending = False
 
+    def __call__(self) -> bool:
+        """Run the release pipeline, with the user hooks before and after the steps."""
+        run_before(self.user_hooks, self.settings, self.state)
+        self._run_steps()
+        self._run_after_hooks()
         return True

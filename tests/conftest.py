@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 import shutil
+import textwrap
 import tomlkit
 
 
@@ -199,6 +200,39 @@ def test_frontend_root_package_project(monkeypatch, tmp_path) -> Path:
     shutil.copytree(src, dst)
     monkeypatch.chdir(dst)
     return dst
+
+
+@pytest.fixture(autouse=True)
+def isolated_user_config(monkeypatch, tmp_path_factory) -> Path:
+    """Point the user configuration at an empty file, never the developer's own.
+
+    The release reads ``REPOPLONE_CONFIG`` before the default location, so no
+    test reads ``~/.config/repoplone``. Tests that need a configuration write
+    it with the ``user_config`` fixture.
+    """
+    path = tmp_path_factory.mktemp("user-config") / "config.toml"
+    path.write_text("")
+    monkeypatch.setenv("REPOPLONE_CONFIG", str(path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    return path
+
+
+@pytest.fixture
+def user_config(isolated_user_config):
+    """Write the user configuration, and the modules that sit next to it.
+
+    :returns: a function ``(text, modules)``, where ``modules`` maps a module
+        name to its source. It returns the folder of the configuration.
+    """
+
+    def func(text: str = "", modules: dict[str, str] | None = None) -> Path:
+        isolated_user_config.write_text(textwrap.dedent(text))
+        folder = isolated_user_config.parent
+        for name, source in (modules or {}).items():
+            (folder / f"{name}.py").write_text(textwrap.dedent(source))
+        return folder
+
+    return func
 
 
 @pytest.fixture

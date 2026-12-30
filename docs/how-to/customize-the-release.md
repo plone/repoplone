@@ -143,6 +143,17 @@ A release writes the file, with the same entry that the GitHub release carries.
 - {ref}`reference-release-steps-local`, for the state a step receives, including `changelog` and `packages`.
 ```
 
+(how-to-customize-the-release-choose)=
+
+## Choose a local step or a user hook
+
+Use a `local_step`, as on this page, when the repository needs the step, and everyone who releases it must run it.
+It is listed in `repository.toml`, so it travels with the repository.
+
+Use a user hook when the step is yours alone.
+It sits in a configuration file on your machine, runs before or after the release in every repository you release, and does not change any repository.
+Read {doc}`user-hooks`.
+
 (how-to-customize-the-release-check)=
 
 ## Check the configuration
