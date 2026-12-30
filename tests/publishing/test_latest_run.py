@@ -294,14 +294,17 @@ def test_ctrl_c_during_a_write_still_revokes_the_token(
     assert registry.logouts == [LOGOUT]
 
 
-def test_a_failed_whoami_still_revokes_the_token(settings, make_package, registry, ui):
+def test_a_failed_whoami_only_warns_and_the_token_is_still_revoked(
+    settings, make_package, registry, ui
+):
     registry.add(NAME, latest="")
     registry.whoami_status = 500
     result = _run(settings([_package(make_package)]), ui)
-    assert result.failed
-    assert _report(result).failed
+    assert "could not read the user of the login" in "\n".join(ui.warnings)
+    assert _report(result).outcome == "latest moved"
+    assert not result.failed
+    assert registry.puts == [(NAME, "1.0.0", f"Bearer {TOKEN}")]
     assert registry.logouts == [LOGOUT]
-    assert registry.puts == []
 
 
 def test_a_tag_that_is_not_visible_yet_is_not_a_failure(
@@ -359,10 +362,41 @@ def test_a_malformed_packument_is_an_error_not_a_crash(
     assert registry.login_calls == 0
 
 
-def test_a_package_name_with_markup_prints_as_text(
+def test_markup_in_registry_text_prints_as_typed(
+    settings, make_package, registry, ui, capsys
+):
+    """Brackets in registry text reach stdout unchanged, through the real say."""
+    from repoplone.publishing import _console
+
+    registry.add(NAME, latest="[red]x")
+    interaction = ui.interaction()
+    interaction.say = _console.say
+    options = latest.Options(names=[NAME], dry_run=True)
+    latest.run(
+        settings([_package(make_package)]),
+        options,
+        interaction,
+        interval=0.0,
+        sleep=lambda seconds: None,
+    )
+    assert "[red]x -> 1.0.0" in capsys.readouterr().out
+
+
+def test_a_forced_older_move_says_what_it_does_in_plan_and_result(
     settings, make_package, registry, ui
 ):
-    registry.add(NAME, latest="[red]x")
+    registry.add(NAME, latest="2.0.0")
     result = _run(settings([_package(make_package)]), ui, names=[NAME])
-    assert "[red]x -> 1.0.0" in ui.text()
-    assert _report(result).state == latest.State.MOVE
+    assert _report(result).outcome == "latest moved"
+    assert ui.text().count("goes back to an older version") == 2
+
+
+def test_a_forced_prerelease_move_says_what_it_does_in_plan_and_result(
+    settings, make_package, registry, ui
+):
+    versions = {"1.0.0": {}, "1.0.0-beta.1": {}}
+    registry.add(NAME, latest="1.0.0", versions=versions)
+    package = _package(make_package, version="1.0.0-beta.1")
+    result = _run(settings([package]), ui, names=[NAME])
+    assert _report(result).outcome == "latest moved"
+    assert ui.text().count("replaces a stable release with a prerelease") == 2

@@ -887,7 +887,7 @@ def _trust_phase(
         ui.say(f"  {item.package.name}: {item.outcome}")
 
 
-def _close(session: Session, ui: Interaction) -> None:
+def close_session(session: Session, ui: Interaction) -> None:
     """Revoke the session token, and warn when that fails.
 
     :param session: The login session.
@@ -899,7 +899,7 @@ def _close(session: Session, ui: Interaction) -> None:
         ui.warn(f"Warning: {exc.message} Remove the token in {ACCESS_PAGE_HINT}.")
 
 
-def _login(
+def login(
     writer: npm_writer.Writer, ui: Interaction, keep: Callable[[str], None]
 ) -> None:
     """Log in to npm in the browser, keep the token, and name the user.
@@ -951,7 +951,7 @@ def _run_npm(
     )
     writer.remember(options.publish_token or "")
     session = Session(
-        login=lambda keep: _login(writer, ui, keep),
+        login=lambda keep: login(writer, ui, keep),
         logout=writer.logout,
     )
     try:
@@ -959,7 +959,7 @@ def _run_npm(
         _wait_phase(items, writer, ui)
         _trust_phase(items, writer, session, target, provider, options, ui)
     finally:
-        _close(session, ui)
+        close_session(session, ui)
         client.close()
 
 

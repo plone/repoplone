@@ -365,28 +365,20 @@ class Writer:
     def set_dist_tag(self, name: str, tag: str, version: str, token: str) -> None:
         """Point a dist-tag of a package at a published version.
 
-        A refusal by npm raises :class:`RepoPloneException`. A request that got
-        no answer raises ``httpx.HTTPError`` unchanged: the caller reads the tag
-        back, because the write may still have landed.
+        A refusal by npm raises :class:`NpmRefusal`. Any other failure, such as
+        a request that got no answer or a second factor that was not given,
+        raises :class:`RepoPloneException`: the write may still have landed, so
+        the caller reads the tag back.
 
         :param name: Package name.
         :param tag: The tag, such as ``latest``.
         :param version: A version that is on the registry.
         :param token: Token allowed to publish.
-        :raises RepoPloneException: If npm refuses or the second factor fails.
-        :raises httpx.HTTPError: If the request got no answer.
+        :raises NpmRefusal: If npm refuses the write.
+        :raises RepoPloneException: If the request got no answer, or the second
+            factor failed.
         """
         path = f"-/package/{escape(name)}/dist-tags/{quote(tag, safe='')}"
-        headers = {"authorization": f"Bearer {token}", "npm-command": "dist-tag"}
-
-        def sender(otp: str | None) -> httpx.Response:
-            request_headers = dict(headers)
-            if otp:
-                request_headers["npm-otp"] = otp
-            return self.client.request(
-                "PUT", path, headers=request_headers, json=version
-            )
-
-        response = self.two_factor.send(sender)
+        response = self._request("PUT", path, token, "dist-tag", json=version)
         if response.status_code not in (200, 201, 204):
             raise self._refuse(f"Setting {tag} of {name} to {version} failed", response)

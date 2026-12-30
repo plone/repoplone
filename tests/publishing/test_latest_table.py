@@ -122,3 +122,29 @@ def test_select_names_must_be_known_npm_and_not_none(make_package):
     assert [p.name for p in latest.select(packages, ["@plone/trusted"])] == [
         "@plone/trusted"
     ]
+
+
+@pytest.mark.parametrize(
+    ("version", "current", "effect"),
+    [
+        ("2.0.0-alpha.1", "1.0.0", "replaces a stable release with a prerelease"),
+        ("1.0.0", "2.0.0", "goes back to an older version"),
+        (
+            "1.0.0-beta.1",
+            "2.0.0",
+            "replaces a stable release with a prerelease; "
+            "goes back to an older version",
+        ),
+    ],
+)
+def test_a_forced_move_says_what_it_does(version, current, effect):
+    state, detail = latest.decide(NAME, version, current, {}, True)
+    assert state == latest.State.MOVE
+    assert detail == f"{current} -> {version} ({effect})"
+
+
+def test_a_held_back_move_says_what_it_would_do():
+    state, detail = latest.decide(NAME, "1.0.0", "2.0.0", {}, False)
+    assert state == latest.State.HELD
+    assert "goes back to an older version" in detail
+    assert f"--package {NAME}" in detail

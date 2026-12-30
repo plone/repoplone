@@ -19,11 +19,9 @@ from repoplone import _types as t
 from repoplone.exceptions import RepoPloneException
 from repoplone.publishing import setup
 from repoplone.publishing import status
-from repoplone.publishing.npm import auth
 from repoplone.publishing.npm import placeholder
 from repoplone.publishing.npm import registry as npm
 from repoplone.publishing.npm import writer as npm_writer
-from rich.markup import escape
 from semver import Version
 
 import httpx
@@ -36,7 +34,6 @@ STAGE_VERSION = npm.STAGE_VERSION
 READ_ATTEMPTS = 2
 READ_RETRY_SECONDS = 1.0
 ACCEPTED_NOT_VISIBLE = "accepted, not visible yet"
-_UNEXPECTED = "The registry answered the login with an unexpected document."
 
 
 class State(StrEnum):
@@ -233,28 +230,28 @@ def decide(
         return State.MOVE, f"{current} -> {version}"
     if wanted.compare(existing) == 0:
         return State.UNCHANGED, f"latest is {current}, the same version"
-    reason = None if named else _hold_reason(version, current, wanted, existing)
-    if reason:
-        return _held(name, reason)
-    return State.MOVE, f"{current} -> {version}"
+    reasons = _overrides(wanted, existing)
+    if not reasons:
+        return State.MOVE, f"{current} -> {version}"
+    effect = "; ".join(reasons)
+    if named:
+        return State.MOVE, f"{current} -> {version} ({effect})"
+    return _held(name, f"latest is {current}, and {version} {effect}.")
 
 
-def _hold_reason(
-    version: str, current: str, wanted: Version, existing: Version
-) -> str | None:
-    """Return why a version must not move ``latest``, or ``None`` when it may.
+def _overrides(wanted: Version, existing: Version) -> list[str]:
+    """Return what a move would do that the rules hold back, for people.
 
-    :param version: The version of the repository.
-    :param current: The version ``latest`` points at.
-    :param wanted: ``version`` as semver.
-    :param existing: ``current`` as semver.
-    :returns: The reason, for people.
+    :param wanted: The version of the repository, as semver.
+    :param existing: The version ``latest`` points at, as semver.
+    :returns: One phrase per effect; empty when the move is ordinary.
     """
+    effects = []
     if wanted.prerelease and not existing.prerelease:
-        return f"latest is {current}, a stable release; {version} is a prerelease."
+        effects.append("replaces a stable release with a prerelease")
     if wanted.compare(existing) < 0:
-        return f"latest is {current}, newer than {version}."
-    return None
+        effects.append("goes back to an older version")
+    return effects
 
 
 def inspect_package(client: httpx.Client, package: t.Package, named: bool) -> Report:
@@ -336,56 +333,6 @@ def inspect(
             reader.close()
 
 
-class _Session:
-    """The npm login session: opened on first use, revoked at the end.
-
-    The token is kept as soon as the login returns, before any other call, so
-    that a failing ``whoami`` cannot skip its revocation.
-
-    :param writer: npm writer.
-    :param ui: The interaction.
-    """
-
-    def __init__(self, writer: npm_writer.Writer, ui: setup.Interaction) -> None:
-        self._writer = writer
-        self._ui = ui
-        self._token: str | None = None
-
-    def open(self) -> str:
-        """Log in on the first call, and return the token.
-
-        :returns: The session token.
-        :raises RepoPloneException: If the login fails.
-        """
-        if self._token is None:
-            self._ui.say(
-                "Logging in to npm. The token is kept in memory and revoked at the "
-                "end; ~/.npmrc is not touched."
-            )
-            try:
-                self._token = self._writer.login_web(self._ui.open_url)
-            except ValueError:
-                raise RepoPloneException(_UNEXPECTED) from None
-            try:
-                user = self._writer.whoami(self._token)
-            except ValueError:
-                raise RepoPloneException(_UNEXPECTED) from None
-            self._ui.say(f"Logged in as {escape(user)}.")
-        return self._token
-
-    def close(self) -> None:
-        """Revoke the token, and warn when that fails."""
-        if self._token is None:
-            return
-        token, self._token = self._token, None
-        try:
-            self._writer.logout(token)
-        except RepoPloneException as exc:
-            self._ui.warn(
-                f"Warning: {exc.message} Remove the token in {setup.ACCESS_PAGE_HINT}."
-            )
-
-
 def _read_tag(
     reader: httpx.Client, name: str, sleep: Callable[[float], None]
 ) -> str | None:
@@ -437,13 +384,15 @@ def _move_one(
     name, version = report.package.name, report.package.version
     try:
         writer.set_dist_tag(name, LATEST, version, token)
-    except httpx.HTTPError:
+    except npm_writer.NpmRefusal as exc:
+        report.fail(exc.message)
+    except RepoPloneException as exc:
+        # No answer, or a second factor that was not given: the write may
+        # still have landed, so the tag decides.
         if _read_tag(reader, name, sleep) == version:
             report.outcome = "latest moved"
         else:
-            report.fail("No answer from npm, and latest did not move. Run it again.")
-    except RepoPloneException as exc:
-        report.fail(exc.message)
+            report.fail(f"{exc.message} latest did not move: run it again.")
     else:
         visible = _read_tag(reader, name, sleep)
         if visible == version:
@@ -452,13 +401,13 @@ def _move_one(
             report.outcome = "accepted; could not read it back yet"
         else:
             report.outcome = ACCEPTED_NOT_VISIBLE
-    ui.say(f"  {escape(name)}: {report.outcome}")
+    ui.say(f"  {name}: {report.outcome}")
 
 
 def _write_all(
     todo: list[Report],
     writer: npm_writer.Writer,
-    session: _Session,
+    session: setup.Session,
     reader: httpx.Client,
     ui: setup.Interaction,
     interval: float,
@@ -477,7 +426,7 @@ def _write_all(
     if not todo:
         return
     try:
-        token = session.open()
+        token = session.token()
     except RepoPloneException as exc:
         for report in todo:
             report.fail(exc.message)
@@ -505,18 +454,20 @@ def _move_phase(
     client = npm_writer.make_client()
     reader = npm.make_client()
     try:
-        two_factor = auth.TwoFactor(
+        writer = npm_writer.Writer(
             client,
             open_url=ui.open_url,
             prompt_otp=ui.prompt_otp,
             notify=ui.say,
         )
-        writer = npm_writer.Writer(client, two_factor)
-        session = _Session(writer, ui)
+        session = setup.Session(
+            login=lambda keep: setup.login(writer, ui, keep),
+            logout=writer.logout,
+        )
         try:
             _write_all(todo, writer, session, reader, ui, interval, sleep)
         finally:
-            session.close()
+            setup.close_session(session, ui)
     finally:
         reader.close()
         client.close()
@@ -528,12 +479,9 @@ def _show_plan(ui: setup.Interaction, reports: list[Report]) -> None:
     :param ui: The interaction.
     :param reports: One report per package.
     """
-    ui.say("[bold]Plan[/bold]")
+    ui.say("Plan")
     for report in reports:
-        ui.say(
-            f"  {escape(report.package.name)} (npm): {report.state.value}. "
-            f"{escape(report.detail)}".rstrip()
-        )
+        ui.say(_line(report, report.state.value))
 
 
 def _show_results(ui: setup.Interaction, reports: list[Report]) -> None:
@@ -542,12 +490,19 @@ def _show_results(ui: setup.Interaction, reports: list[Report]) -> None:
     :param ui: The interaction.
     :param reports: One report per package.
     """
-    ui.say("\n[bold]Result[/bold]")
+    ui.say("\nResult")
     for report in reports:
-        ui.say(
-            f"  {escape(report.package.name)} (npm): {report.outcome or '-'}. "
-            f"{escape(report.detail)}".rstrip()
-        )
+        ui.say(_line(report, report.outcome or "-"))
+
+
+def _line(report: Report, status: str) -> str:
+    """Return the line of a package in the plan or in the result.
+
+    :param report: The report of the package.
+    :param status: What the line says first: the state or the outcome.
+    :returns: The line, without the trailing spaces.
+    """
+    return f"  {report.package.name} (npm): {status}. {report.detail}".rstrip()
 
 
 def run(
