@@ -31,6 +31,7 @@ A known error prints `Error: <message>` to the standard error.
 | `deps constraints` | The backend is not managed by uv. The command prints a message and changes nothing. |
 | `publishing status` | Every package was checked, whatever its state, or no package has `mode = "trusted"`. |
 | `publishing setup` | Every package is set up, or was already set up, or you answered no to the plan. Nothing is changed when you answer no. |
+| `publishing latest` | Every package is already at its version, or a package is held back (the command prints the `--package` to use), or a moved tag is not visible on npm yet, or `--dry-run` was given, or you answered no. Nothing is changed when you answer no. |
 
 ```{important}
 A missing `repository.toml` is not a failure.
@@ -78,6 +79,9 @@ In CI, check that the file exists before you rely on the exit code.
 | `publishing setup` | A `--package` name, a `--family` value, a `--workflow`, or the origin remote is not usable. The message says what to change. |
 | `publishing setup` | There is no terminal to ask the confirmation, and `--yes` was not given. Nothing is changed. |
 | `publishing setup` | A package failed: npm refused the placeholder or the publisher, npm did not serve the first version in time, or a registry could not be read. The output still lists every package. |
+| `publishing latest` | A `--package` name is unknown, disabled, a Python package, or has `mode = "none"`. The message says why. |
+| `publishing latest` | There is no terminal to ask the confirmation, and `--yes` was not given. Nothing is changed. |
+| `publishing latest` | A package failed: its version is not on npm, npm refused the write, npm gave no answer and the tag did not move, or a registry could not be read. The output still lists every package. |
 
 ```{seealso}
 - {doc}`cli`, for every command and option.

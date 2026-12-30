@@ -3,6 +3,7 @@
 Endpoints, as the npm CLI uses them:
 
 - ``PUT /{name}``: publish a version (the placeholder, here).
+- ``PUT /-/package/{name}/dist-tags/{tag}``: point a dist-tag at a version.
 - ``GET|POST /-/package/{name}/trust``: list or add trusted publishers.
 - ``DELETE /-/package/{name}/trust/{id}``: revoke one.
 - ``POST /-/v1/login``: start a web login.
@@ -360,3 +361,24 @@ class Writer:
             raise RepoPloneException(
                 f"Revoking the session token failed with status {response.status_code}."
             )
+
+    def set_dist_tag(self, name: str, tag: str, version: str, token: str) -> None:
+        """Point a dist-tag of a package at a published version.
+
+        A refusal by npm raises :class:`NpmRefusal`. Any other failure, such as
+        a request that got no answer or a second factor that was not given,
+        raises :class:`RepoPloneException`: the write may still have landed, so
+        the caller reads the tag back.
+
+        :param name: Package name.
+        :param tag: The tag, such as ``latest``.
+        :param version: A version that is on the registry.
+        :param token: Token allowed to publish.
+        :raises NpmRefusal: If npm refuses the write.
+        :raises RepoPloneException: If the request got no answer, or the second
+            factor failed.
+        """
+        path = f"-/package/{escape(name)}/dist-tags/{quote(tag, safe='')}"
+        response = self._request("PUT", path, token, "dist-tag", json=version)
+        if response.status_code not in (200, 201, 204):
+            raise self._refuse(f"Setting {tag} of {name} to {version} failed", response)

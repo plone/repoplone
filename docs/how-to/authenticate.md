@@ -207,6 +207,21 @@ Add `--json` for a script: standard output then carries only the JSON object.
 
 Run `repoplone publishing setup` to register a missing publisher, as {ref}`how-to-authenticate-setup` shows.
 
+(how-to-authenticate-latest)=
+
+## Move the latest tag of npm packages
+
+`repoplone publishing latest` points the `latest` tag of each npm package at the version in the repository.
+Run it after a prerelease, as {ref}`how-to-publish-several-packages-latest` explains.
+
+The command logs in through the browser only when a tag has to move.
+It shows the page to open and waits for your approval.
+The session token stays in memory, and the command revokes it at the end, also after a failure or Ctrl+C.
+When nothing has to move, the command does not log in at all.
+
+Use `--dry-run` to see the plan without a login.
+The command does not read `NPM_TOKEN`, so a token in the environment does not change how it logs in.
+
 (how-to-authenticate-pypi)=
 
 ## Let repoplone publish to PyPI

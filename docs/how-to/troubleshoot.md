@@ -306,6 +306,20 @@ npm may also wait for an approval on npmjs.com before it processes the first ver
 The command then lists the package as `0.0.0-stage` and does not publish the placeholder again.
 Approve the package on npmjs.com if npm asks for it, and run the command again.
 
+(how-to-troubleshoot-latest)=
+
+### npm install gives the placeholder
+
+Running `npm install @acme/volto-theme` works, but it installs a package at version `0.0.0` with an empty README.
+The `latest` tag still points at the placeholder that `repoplone publishing setup` published.
+The first release was a prerelease, such as `1.0.0-beta.1`, and npm published it under its own tag.
+
+To check the tags of the package, run `npm view @acme/volto-theme dist-tags`.
+
+Run `repoplone publishing latest` to point `latest` at the version in the repository.
+If the command holds the package back, read the reason in its plan, and name the package with `--package` only when you want that version to be `latest`.
+See {ref}`how-to-publish-several-packages-latest`.
+
 (how-to-troubleshoot-deps)=
 
 ## Dependencies

@@ -148,6 +148,32 @@ It adds the publisher of each npm package, and prints the values to enter for ea
 Check the setup with `repoplone publishing status`, which reports each trusted package as `ok`, `unconfirmed`, or `missing`.
 An `unconfirmed` package has no release from this workflow yet, which is expected before the first release.
 
+(how-to-publish-several-packages-latest)=
+
+## Move the latest tag after a prerelease
+
+npm publishes a prerelease under its own tag, such as `beta`, and leaves the `latest` tag where it was.
+For a new package, `latest` can then stay on the `0.0.0` placeholder that `publishing setup` published, so `npm install` installs an empty package.
+Run `repoplone publishing latest` after the prerelease to point `latest` at the version in the repository.
+
+```shell
+repoplone publishing latest --dry-run
+repoplone publishing latest
+```
+
+The first command shows the plan and changes nothing.
+The second command shows the same plan and asks before it changes anything.
+Packages with `mode = "trusted"` or `mode = "local"` are checked, and Python packages are left out, because PyPI has no `latest` tag.
+
+A package is held back, and not moved, when `latest` is a stable release and the repository version is a prerelease.
+A package is also held back when `latest` is a newer version than the repository version.
+Name the package with `--package` to move it anyway.
+A version that is not valid semantic versioning is held back in the same way.
+
+npm can also let a workflow change dist-tags, through the "Allow npm dist-tag" option of a trusted publisher.
+The option is off by default, and it does not allow publishing.
+`repoplone publishing latest` does not need it, because it logs in through the browser, as `publishing setup` does.
+
 ```{seealso}
 - {doc}`/how-to/authenticate`, to set up trusted publishing for one package.
 - {doc}`/how-to/use-in-github-actions`, for the `packages` action and the dependency order.

@@ -148,7 +148,19 @@ List the packages of the repository, in document or dependency order.
 
 Check the trusted publishers of the packages on their registries
 
-Subcommands: {ref}`setup <cli-publishing-setup>`, {ref}`status <cli-publishing-status>`.
+Subcommands: {ref}`latest <cli-publishing-latest>`, {ref}`setup <cli-publishing-setup>`, {ref}`status <cli-publishing-status>`.
+
+(cli-publishing-latest)=
+
+### `repoplone publishing latest`
+
+Point the latest tag of each npm package at its released version.
+
+| Argument or option | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `--package` | str | no | - | Move the latest tag of only this npm package, also when a stable release would go back to a prerelease or a newer version. Repeat to move several. Default: every enabled npm package. |
+| `--dry-run` | flag | no | - | Show the plan and stop. |
+| `--yes` | flag | no | - | Run without asking to confirm the plan. |
 
 (cli-publishing-setup)=
 
