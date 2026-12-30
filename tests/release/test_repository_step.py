@@ -243,23 +243,24 @@ def test_update_changelog_real_run_stores_entry_for_gh_release(
     repo_settings, captured_output, stub_changelog
 ):
     """The GitHub release body must use the entry for ``next_version``."""
-    repo_settings._tmp_changelog = "## 1.0.0 (2026-01-01)\n"
-    state = t.PipelineState(dry_run=False, next_version="9.9.9")
+    state = t.PipelineState(
+        dry_run=False, next_version="9.9.9", changelog="## 1.0.0 (2026-01-01)\n"
+    )
 
     repo_step._update_changelog(repo_settings, state)
 
-    assert repo_settings._tmp_changelog == "## 9.9.9 (2026-01-01)\n"
+    assert state.changelog == "## 9.9.9 (2026-01-01)\n"
 
 
-def test_changelog_then_repository_step_gh_release_body_uses_next_version(
+def test_repository_step_entry_uses_next_version_after_the_changelog_display(
     repo_settings, monkeypatch
 ):
-    """Regression: draft from the ``changelog`` step used the old version.
+    """Regression: the entry is written for the resolved ``next_version``.
 
     The ``changelog`` step runs before the ``version`` step, so when the next
-    version is chosen interactively the draft falls back to ``version.txt``
-    (the current version). The ``repository`` step must replace that draft
-    with the entry generated for the resolved ``next_version``.
+    version is chosen interactively its draft falls back to ``version.txt``
+    (the current version). The display changes nothing in the state, and the
+    ``repository`` step writes the entry for the resolved ``next_version``.
     """
     monkeypatch.setattr(
         "repoplone.release.steps.changelog.dutils.check_confirm", lambda: True
@@ -277,12 +278,12 @@ def test_changelog_then_repository_step_gh_release_body_uses_next_version(
         dry_run=False, original_version=original_version, next_version=""
     )
     assert step_prepare_changelog("changelog", "Changelog", repo_settings, state)
-    assert repo_settings._tmp_changelog.startswith(f"## {original_version} (")
+    assert state.changelog == ""
 
     state.next_version = next_version
     repo_step._update_changelog(repo_settings, state)
 
-    assert repo_settings._tmp_changelog.startswith(f"## {next_version} (")
+    assert state.changelog.startswith(f"## {next_version} (")
     changelog = repo_settings.changelogs.root.read_text()
     assert f"## {next_version} (" in changelog
 

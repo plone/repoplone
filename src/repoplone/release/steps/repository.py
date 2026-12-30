@@ -9,17 +9,18 @@ import re
 def _update_changelog(settings: t.RepositorySettings, state: t.PipelineState) -> None:
     """Update the root project changelog (skipped on dry-run).
 
-    The entry written to the changelog is also stored in
-    ``settings._tmp_changelog`` so the GitHub release body uses it. The draft
-    stored by the ``changelog`` step was generated before the ``version`` step
-    resolved ``next_version``, so its header carries the wrong version.
+    The entry written to the changelog is also the entry of the release in
+    ``state.changelog``, which the GitHub release body uses. A package that
+    owns the repository changelog writes its entry later, in its own release
+    step: the entry in the state then stays the one drafted for the release.
     """
     dry_run = state.dry_run
     if not dry_run:
         new_entry, _ = chgutils.update_changelog(
             settings, draft=False, version=state.next_version
         )
-        settings._tmp_changelog = new_entry
+        if not chgutils.sections_owning_root(settings):
+            state.changelog = new_entry
     verb = "Would update" if dry_run else "Updated"
     dutils.indented_print(f"- {verb} {settings.changelogs.root} file")
 

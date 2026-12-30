@@ -136,13 +136,22 @@ def create_release(
     settings: t.RepositorySettings,
     original_version: str,
     next_version: str,
+    changelog: str,
 ) -> str:
+    """Create the GitHub release of ``next_version``.
+
+    :param settings: Repository settings.
+    :param original_version: Version before the release.
+    :param next_version: Version released, also the tag name.
+    :param changelog: Markdown body of the release.
+    :returns: A message with the URL of the release, or why it was not created.
+    :raises RuntimeError: if GitHub refuses the release.
+    """
     if not check_token(settings):
         return (
             f"Release {next_version} not created because GITHUB_TOKEN "
             "is not present or does not have correct permissions"
         )
-    changelog = settings._tmp_changelog
     remote_path = _get_owner_repo(settings.remote_origin)
     if session := gh_session():
         payload = {
@@ -169,6 +178,4 @@ def create_release(
         msg = f"Release {next_version} created at {url}"
     else:
         raise RuntimeError(f"Release {next_version} failed to be created.")
-    # Remove tmp changelog
-    settings._tmp_changelog = ""
     return msg

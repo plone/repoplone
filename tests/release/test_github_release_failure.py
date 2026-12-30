@@ -34,7 +34,6 @@ def settings():
         remote_origin="git@github.com:plone/repoplone.git",
         changelogs=SimpleNamespace(root=None),
         towncrier=SimpleNamespace(sections=[]),
-        _tmp_changelog="- Fix a thing.",
     )
 
 
@@ -48,7 +47,7 @@ def _refuse(monkeypatch, status_code: int, payload: dict) -> None:
 def test_a_refused_release_raises(monkeypatch, settings):
     _refuse(monkeypatch, 422, {"message": "Validation Failed"})
     with pytest.raises(RuntimeError) as error:
-        ghutils.create_release(settings, "1.0.0", "1.1.0")
+        ghutils.create_release(settings, "1.0.0", "1.1.0", "- Fix a thing.")
     assert str(error.value) == (
         "Release 1.1.0 failed to be created (422 Validation Failed)"
     )
@@ -56,7 +55,7 @@ def test_a_refused_release_raises(monkeypatch, settings):
 
 def test_a_created_release_returns_its_url(monkeypatch, settings):
     _refuse(monkeypatch, 201, {"html_url": "https://github.com/plone/x/1.1.0"})
-    message = ghutils.create_release(settings, "1.0.0", "1.1.0")
+    message = ghutils.create_release(settings, "1.0.0", "1.1.0", "- Fix a thing.")
     assert message == "Release 1.1.0 created at https://github.com/plone/x/1.1.0"
 
 
@@ -64,7 +63,10 @@ def test_gh_release_step_fails_when_github_refuses(monkeypatch, settings):
     """The step raises, so the pipeline stops and the command exits with 1."""
     _refuse(monkeypatch, 422, {"message": "Validation Failed"})
     state = SimpleNamespace(
-        dry_run=False, original_version="1.0.0", next_version="1.1.0"
+        dry_run=False,
+        original_version="1.0.0",
+        next_version="1.1.0",
+        changelog="- Fix a thing.",
     )
     with pytest.raises(RuntimeError, match="failed to be created"):
         github_step.step_gh_release("gh_release", "t", settings, state)

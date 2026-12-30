@@ -73,7 +73,6 @@ def settings(tmp_path: Path, changelog_root: Path, monkeypatch):
         root_path=tmp_path,
         changelogs=SimpleNamespace(root=changelog_root),
         towncrier=SimpleNamespace(sections=[]),
-        _tmp_changelog="",
     )
 
 
@@ -96,10 +95,12 @@ def test_a_restart_body_does_not_include_the_next_entry(settings, session):
     assert "First release" not in session.payloads[0]["body"]
 
 
-def test_a_normal_run_keeps_the_entry_written_by_the_changelog_step(settings, session):
-    settings._tmp_changelog = "- Written by this run."
-    github_step.step_gh_release("gh_release", "t", settings, _state())
+def test_a_normal_run_keeps_the_entry_of_the_state(settings, session):
+    """The ``repository`` step wrote the entry, and the state holds it."""
+    state = _state(changelog="- Written by this run.")
+    github_step.step_gh_release("gh_release", "t", settings, state)
     assert session.payloads[0]["body"] == "- Written by this run."
+    assert state.changelog == "- Written by this run."
 
 
 def test_a_version_without_an_entry_gives_an_empty_body(settings, session):
@@ -146,7 +147,6 @@ def test_the_payload_targets_the_branch_of_the_repository(
     settings = SimpleNamespace(
         remote_origin="git@github.com:plone/repoplone.git",
         root_path=git_repo,
-        _tmp_changelog="- Fix.",
     )
-    ghutils.create_release(settings, "1.0.0", "1.1.0")
+    ghutils.create_release(settings, "1.0.0", "1.1.0", "- Fix.")
     assert session.payloads[0]["target_commitish"] == "maintenance/1.x"
