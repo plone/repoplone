@@ -36,6 +36,9 @@ class _Session:
         self.payloads.append(json)
         return _Response(201, {"html_url": "https://github.com/plone/x/1.0.0"})
 
+    def close(self):
+        pass
+
 
 @pytest.fixture
 def session(monkeypatch):

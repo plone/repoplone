@@ -102,8 +102,6 @@ interactions:
       - public, max-age=300
       Connection:
       - keep-alive
-      Content-Encoding:
-      - gzip
       Content-Type:
       - application/vnd.npm.install-v1+json
       Date:

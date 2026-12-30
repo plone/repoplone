@@ -81,6 +81,9 @@ def github(monkeypatch):
             payloads.append(json)
             return _Response()
 
+        def close(self):
+            pass
+
     monkeypatch.setattr(ghutils, "check_token", lambda settings: True)
     monkeypatch.setattr(ghutils, "gh_session", lambda: _Session())
     monkeypatch.setattr(ghutils, "release_target", lambda settings: "main")
