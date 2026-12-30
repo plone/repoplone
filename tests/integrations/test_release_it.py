@@ -251,3 +251,189 @@ def test_run_attached_leaves_the_streams_to_the_terminal(package, monkeypatch):
     assert seen[0]["cmd"] == "npm whoami"
     for key in ("capture_output", "stdout", "stderr", "stdin"):
         assert key not in seen[0]
+
+
+@pytest.fixture
+def git_package(package, monkeypatch) -> Path:
+    """A package in a git repository, as a release of a monorepo has it."""
+    import git
+
+    for name in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{name}_NAME", "tester")
+        monkeypatch.setenv(f"GIT_{name}_EMAIL", "tester@example.com")
+    git.Repo.init(package)
+    return package
+
+
+def _kept(folder: Path) -> Path:
+    return folder / ".git" / "repoplone" / "@acme%2Faddon@1.0.0.tgz"
+
+
+def test_a_failed_npm_publish_keeps_the_tarball_in_the_git_directory(git_package, fake):
+    fake.npm_code = 1
+    with pytest.raises(RuntimeError, match="exit code 1"):
+        ReleaseIt(git_package).run(dry_run=False, publish=True, version="1.0.0")
+    assert _kept(git_package).read_text() == "tarball"
+    assert fake.pack_folder is not None
+    assert not fake.pack_folder.exists()
+
+
+def test_an_interrupted_npm_publish_keeps_the_tarball(git_package, fake, monkeypatch):
+    """Ctrl+C at npm's login or one-time code prompt keeps the tarball too."""
+
+    def interrupted(self, command, args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(ReleaseIt, "_run_attached", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        ReleaseIt(git_package).run(dry_run=False, publish=True, version="1.0.0")
+    assert _kept(git_package).is_file()
+
+
+def test_a_new_failure_replaces_the_kept_tarball(git_package, fake):
+    kept = _kept(git_package)
+    kept.parent.mkdir(parents=True)
+    kept.write_text("older")
+    fake.npm_code = 1
+    with pytest.raises(RuntimeError):
+        ReleaseIt(git_package).run(dry_run=False, publish=True, version="1.0.0")
+    assert kept.read_text() == "tarball"
+
+
+def test_a_successful_normal_run_ignores_a_kept_tarball(git_package, fake):
+    """Only a restart reads the kept tarball: the new pack is what gets published."""
+    kept = _kept(git_package)
+    kept.parent.mkdir(parents=True)
+    kept.write_text("older")
+    ReleaseIt(git_package).run(dry_run=False, publish=True, version="1.0.0")
+    assert fake.npm_calls[0][2] == str(fake.tarball_paths[0])
+    assert len(fake.npm_calls) == 1
+    assert "--no-increment" not in fake.release_args[0]
+
+
+def test_a_restart_publishes_the_kept_tarball_without_release_it(git_package, fake):
+    kept = _kept(git_package)
+    kept.parent.mkdir(parents=True)
+    kept.write_text("older")
+    ReleaseIt(git_package).run(
+        dry_run=False, publish=True, version="1.0.0", bump=False, index=INDEX
+    )
+    assert fake.release_args == []
+    assert fake.npm_calls == [
+        [
+            "npm",
+            "publish",
+            str(kept),
+            "--tag",
+            "latest",
+            "--registry",
+            INDEX,
+            f"--@acme:registry={INDEX}",
+        ]
+    ]
+    assert not kept.exists()
+
+
+def test_a_restart_keeps_the_tarball_when_npm_fails_again(git_package, fake):
+    kept = _kept(git_package)
+    kept.parent.mkdir(parents=True)
+    kept.write_text("older")
+    fake.npm_code = 1
+    with pytest.raises(RuntimeError, match="exit code 1"):
+        ReleaseIt(git_package).run(
+            dry_run=False, publish=True, version="1.0.0", bump=False
+        )
+    assert kept.read_text() == "older"
+
+
+def test_a_failed_release_it_restart_says_what_to_do(package, monkeypatch):
+    """Without a kept tarball, a restart whose release-it fails names the fix."""
+    monkeypatch.setattr(
+        ReleaseIt, "_run", lambda self, c, a, env=None: _Result(1, stderr="boom")
+    )
+    with pytest.raises(RuntimeError) as error:
+        ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0", bump=False)
+    message = str(error.value)
+    assert message.startswith("NPM publish failed boom")
+    assert "publish the package by hand" in message
+    assert "restart the release from the git step" in message
+
+
+def test_a_failed_release_it_normal_run_message_is_unchanged(package, monkeypatch):
+    monkeypatch.setattr(
+        ReleaseIt, "_run", lambda self, c, a, env=None: _Result(1, stderr="boom")
+    )
+    with pytest.raises(RuntimeError) as error:
+        ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0")
+    assert str(error.value) == "NPM publish failed boom"
+
+
+def test_a_restart_for_another_version_does_not_use_the_kept_tarball(git_package, fake):
+    kept = _kept(git_package)
+    kept.parent.mkdir(parents=True)
+    kept.write_text("older")
+    ReleaseIt(git_package).run(dry_run=False, publish=True, version="1.0.1", bump=False)
+    assert fake.release_args != []
+    assert fake.npm_calls[0][2] != str(kept)
+    assert kept.read_text() == "older"
+
+
+def test_a_dry_run_neither_keeps_nor_uses_a_tarball(git_package, fake):
+    kept = _kept(git_package)
+    kept.parent.mkdir(parents=True)
+    kept.write_text("older")
+    ReleaseIt(git_package).run(dry_run=True, publish=True, version="1.0.0", bump=False)
+    assert fake.npm_calls == []
+    assert kept.read_text() == "older"
+
+
+def test_the_kept_folder_is_in_the_git_directory_of_a_worktree(git_package):
+    import git
+
+    repo = git.Repo(git_package)
+    repo.git.add(".")
+    repo.git.commit("-m", "init")
+    repo.git.worktree("add", "-b", "wt", str(git_package.parent / "wt"))
+    worktree = git_package.parent / "wt" / "addon"
+    worktree.mkdir(parents=True, exist_ok=True)
+    folder = ReleaseIt(worktree)._kept_folder()
+    assert folder is not None
+    assert folder.parts[-3:] == ("worktrees", "wt", "repoplone")
+
+
+def test_a_kept_tarball_does_not_dirty_the_tree(git_package, fake):
+    import git
+
+    fake.npm_code = 1
+    with pytest.raises(RuntimeError):
+        ReleaseIt(git_package).run(dry_run=False, publish=True, version="1.0.0")
+    repo = git.Repo(git_package)
+    repo.git.add(".")
+    repo.git.commit("-m", "init")
+    assert repo.git.status("--porcelain", "--untracked-files=all") == ""
+
+
+def test_without_a_repository_the_tarball_is_not_kept(package, fake, capsys):
+    fake.npm_code = 1
+    with pytest.raises(RuntimeError):
+        ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0")
+    assert "not kept" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [("@acme/addon", "@acme-addon"), ("@acme/addon", "@acme-addon/addon")],
+)
+def test_kept_names_of_different_packages_do_not_collide(first, second):
+    from repoplone.integrations.release_it import kept_tarball_name
+
+    assert kept_tarball_name(first, "1.0.0") != kept_tarball_name(second, "1.0.0")
+
+
+def test_kept_name_identifies_package_and_version():
+    from repoplone.integrations.release_it import kept_tarball_name
+
+    assert kept_tarball_name("@acme/addon", "1.0.0-rc.1") == (
+        "@acme%2Faddon@1.0.0-rc.1.tgz"
+    )
+    assert kept_tarball_name("addon", "1.0.0") == "addon@1.0.0.tgz"

@@ -1,0 +1,36 @@
+name: Documentation links
+
+# External links break without a change in this repository, so they are checked
+# once a week, not on every pull request. `make docs` checks the internal ones.
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  python-version: "3.13"
+
+jobs:
+  linkcheck:
+    name: Check for broken links
+    # A schedule also runs in forks.
+    if: github.event_name != 'schedule' || github.repository == 'plone/repoplone'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ env.python-version }}
+          enable-cache: true
+          cache-dependency-glob: |
+            **/uv.lock
+
+      - name: Check for broken links
+        run: make docs-linkcheck

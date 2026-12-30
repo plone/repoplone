@@ -177,8 +177,10 @@ make docs-livehtml
 Before you push a change to it, run the checks that CI runs.
 
 ```shell
-make docs docs-vale docs-linkcheck docs-generate-check
+make docs docs-vale docs-generate-check
 ```
+
+External links are checked once a week in CI. To check them yourself, run `make docs-linkcheck`.
 
 `make docs-generate` regenerates the command line reference after a change to a command.
 
