@@ -153,6 +153,7 @@ Release packages in this repository
 | `desired_version` | str | no | `next` | The next version: a version number, or a keyword such as a, minor, major, or rc. |
 | `--dry-run`, `--no-dry-run` | flag | no | - | Run every step without committing, tagging, or publishing. |
 | `--start-step` | str | no | - | Restart the release from this step id, skipping earlier steps. Requires a concrete version when the version step is skipped. |
+| `--no-user-hooks`, `--no-no-user-hooks` | flag | no | - | Skip the user hooks of the configuration file, before and after the release. |
 
 (cli-settings)=
 

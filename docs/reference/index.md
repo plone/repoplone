@@ -26,6 +26,9 @@ They explain nothing: the {doc}`/explanation/index` pages do.
 {doc}`release-steps`
 : The built-in release steps, what each one reads and writes, what a dry run does, and the contract of a `local_step`.
 
+{doc}`user-config`
+: The keys of the user configuration file, the arguments of a hook, and the errors that stop a release.
+
 {doc}`github-outputs`
 : The outputs of `settings github-outputs` and `changelog check` for GitHub Actions, and the JSON report of `changelog check`.
 
@@ -49,6 +52,7 @@ cli
 repository-toml
 repository-toml-spec-1
 release-steps
+user-config
 github-outputs
 github-actions
 requirements

@@ -55,6 +55,7 @@ In CI, check that the file exists before you rely on the exit code.
 | `release` | The version is not valid, is not higher than the current one, or already exists as a tag. |
 | `release` | `--start-step` skips `version`, and no version was given. |
 | `release` | A step failed. The command prints `Release failed:` and the reason. |
+| `release` | A user hook cannot be read or imported, or a `before` hook raises or returns a false value. The message names the file or the hook. See {ref}`reference-user-config-errors`. |
 | `settings sanity-check` | A `local_step` entrypoint cannot be imported. |
 | `settings sanity-check` | A `[[package]]` or `[[app]]` table has an unknown key, or a key that does not apply to its type. |
 | `settings migrate` | The file cannot be migrated, already follows specification 2, or sets both a name and its deprecated name, such as `apps` and `components`. |

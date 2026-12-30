@@ -1,6 +1,8 @@
 from repoplone import _types as t
 from repoplone.app import RepoPlone
 from repoplone.release.pipeline import ReleasePipeline
+from repoplone.release.user_hooks import UserHooks
+from repoplone.release.user_hooks import load_user_hooks
 from repoplone.utils import display as dutils
 from repoplone.utils import release as utils
 from typing import Annotated
@@ -19,6 +21,7 @@ def _preflight_check(
     dry_run: bool = False,
     restart: bool = False,
     step_ids: list[str] | None = None,
+    extra_errors: list[str] | None = None,
 ) -> bool:
     """Check if the repository is ready for a release.
 
@@ -26,12 +29,14 @@ def _preflight_check(
     :param dry_run: Whether the release is a dry run.
     :param restart: Whether the release restarts with ``--start-step``.
     :param step_ids: Ids of the steps that will run, when known.
+    :param extra_errors: Errors found before the check, such as in the user hooks.
     :returns: Whether the release may go on.
     """
     status: bool = True
     sanity = utils.sanity_check(settings, step_ids=step_ids)
     readiness = utils.readiness_check(settings, dry_run=dry_run, restart=restart)
     sanity.errors.extend(readiness.errors)
+    sanity.errors.extend(extra_errors or [])
     sanity.warnings.extend(readiness.warnings)
 
     if sanity.warnings:
@@ -76,12 +81,24 @@ def main(
             ),
         ),
     ] = "",
+    no_user_hooks: Annotated[
+        bool,
+        typer.Option(
+            help=(
+                "Skip the user hooks of the configuration file, before and after "
+                "the release."
+            ),
+        ),
+    ] = False,
 ):
     """Release the packages in this repository."""
     settings: t.RepositorySettings = ctx.obj.settings
     dutils.print(f"\n[bold green]Release {settings.name}[/bold green]")
+    hooks, hook_errors = (UserHooks(), []) if no_user_hooks else load_user_hooks()
     try:
-        pipeline = ReleasePipeline(settings, dry_run, desired_version, start_step)
+        pipeline = ReleasePipeline(
+            settings, dry_run, desired_version, start_step, user_hooks=hooks
+        )
     except ValueError as e:
         dutils.print(f"\n[bold red]{e}[/bold red]")
         raise typer.Exit(1) from e
@@ -92,6 +109,7 @@ def main(
         dry_run=dry_run,
         restart=bool(start_step),
         step_ids=step_ids,
+        extra_errors=hook_errors,
     ):
         raise typer.Exit(0)
     try:
