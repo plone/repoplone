@@ -149,6 +149,27 @@ A restart from `release_python` skips the packages on PyPI and uploads the other
 It does not set the version of a package, or build its changelog, when the package already has the new version.
 A restart from `release_node` does the same for the Node packages on npm.
 
+(how-to-release-restart-npm)=
+
+### When npm did not publish a Node package
+
+When `npm publish` fails, or you stop it at its login or one-time code prompt, repoplone keeps the tarball it packed.
+It prints the name of the tarball and keeps it in a `repoplone` folder inside the git directory of the repository.
+That folder is outside the working tree, so no commit can include the tarball.
+
+Fix the cause, for example by logging in to npm again, then restart from `release_node` with the version of the release that failed.
+
+```shell
+uvx repoplone@{{ repoplone_version }} release --start-step release_node 1.2.0
+```
+
+When the kept tarball belongs to that package and version, the restart publishes it and does not run release-it.
+The tarball holds the files of the first run, such as `README.md`, which the release hooks add and remove.
+repoplone deletes the tarball once npm published it.
+If npm fails again, the tarball stays for another restart.
+
+Without a kept tarball, for example on another computer, the restart runs release-it again, which packs the package again.
+
 (how-to-release-restart-push)=
 
 ### When the push failed

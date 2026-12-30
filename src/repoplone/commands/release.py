@@ -114,6 +114,9 @@ def main(
         raise typer.Exit(0)
     try:
         pipeline()
+    except typer.Exit:
+        # A declined question exits with its code: typer.Exit is a RuntimeError.
+        raise
     except RuntimeError as e:
         dutils.print(f"\n[bold red]Release failed: {e}[/bold red]")
         raise typer.Exit(1) from e

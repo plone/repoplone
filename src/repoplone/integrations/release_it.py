@@ -1,8 +1,13 @@
 from .base import ExternalCommand
+from git import InvalidGitRepositoryError
+from git import NoSuchPathError
+from git import Repo
 from pathlib import Path
+from repoplone.utils import display as dutils
 
 import json
 import shlex
+import shutil
 import tempfile
 
 
@@ -26,6 +31,10 @@ CONFIG_EXTENSIONS: tuple[str, ...] = (
 
 
 NPM_DEFAULT_REGISTRY = "https://registry.npmjs.org"
+
+
+# Folder of the git directory that keeps the tarball of a failed npm publish.
+KEPT_FOLDER = "repoplone"
 
 
 def explicit_registry(index: str) -> str:
@@ -121,6 +130,21 @@ def _scope(package_name: str) -> str:
     return ""
 
 
+def kept_tarball_name(package_name: str, version: str) -> str:
+    """Return the file name of the kept tarball of a package version.
+
+    The slash of a scoped name is escaped as npm escapes it in URLs, so that
+    ``@scope/name`` and ``@scope%2Fname`` cannot collide. No npm name has an
+    ``@`` after its first character and no version has one, so the last ``@``
+    separates the name from the version.
+
+    :param package_name: Name from ``package.json``, such as ``@scope/name``.
+    :param version: Node version of the package.
+    :returns: The file name, such as ``@scope%2Fname@1.0.0.tgz``.
+    """
+    return f"{package_name.replace('/', '%2F')}@{version}.tgz"
+
+
 class ReleaseIt(ExternalCommand):
     command: str = "npx release-it"
 
@@ -191,16 +215,69 @@ class ReleaseIt(ExternalCommand):
         if result.returncode:
             raise RuntimeError(f"NPM publish failed {result.stderr}")
 
-    def _publish(self, folder: Path, version: str, index: str) -> None:
-        """Publish the packed tarball with npm, attached to the terminal.
+    def _kept_folder(self) -> Path | None:
+        """Return the ``repoplone`` folder inside the git directory of the package.
 
-        :param folder: Folder that holds the tarball.
+        Git gives the directory: in a worktree or a submodule ``.git`` is a file,
+        not a folder. The folder lies in the git directory, outside the working
+        tree, so it cannot be committed and does not make the tree dirty.
+
+        :returns: The folder, or ``None`` when the package is not in a repository.
+        """
+        try:
+            repo = Repo(self.cwd, search_parent_directories=True)
+        except (InvalidGitRepositoryError, NoSuchPathError):
+            return None
+        return Path(repo.git.rev_parse("--absolute-git-dir")) / KEPT_FOLDER
+
+    def _kept_tarball(self, version: str) -> Path | None:
+        """Return the kept tarball of this package and version, when one exists.
+
+        :param version: Node version of the package.
+        :returns: The tarball, or ``None``.
+        """
+        folder = self._kept_folder()
+        if folder is None:
+            return None
+        path = folder / kept_tarball_name(self._package_name(), version)
+        return path if path.is_file() else None
+
+    def _keep(self, tarball: Path, version: str) -> bool:
+        """Move a packed tarball that npm did not publish into the kept folder.
+
+        A failure for the same package and version replaces the file kept before.
+
+        :param tarball: The packed tarball, in the temporary folder of the run.
+        :param version: Node version of the package.
+        :returns: Whether the tarball was kept.
+        """
+        folder = self._kept_folder()
+        if folder is None:
+            dutils.print(
+                "The packed tarball is not kept: the package is not in a git"
+                " repository. Publish the package by hand from its folder."
+            )
+            return False
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / kept_tarball_name(self._package_name(), version)
+        if target.exists():
+            target.unlink()
+        shutil.move(str(tarball), str(target))
+        dutils.print(
+            f"The packed tarball is kept as {target.name} in the git directory of"
+            " the repository. Restart the release from release_node to publish it."
+        )
+        return True
+
+    def _npm_publish(self, tarball: Path, version: str, index: str) -> None:
+        """Publish one tarball with npm, attached to the terminal.
+
+        :param tarball: Tarball to publish.
         :param version: Node version of the package, which gives the dist-tag.
         :param index: Registry URL from ``repository.toml``. An empty index or the
             default npm registry leaves npm's configuration in charge.
         :raises RuntimeError: When npm fails, with its exit code.
         """
-        tarball = _single_tarball(folder)
         args = ["publish", shlex.quote(str(tarball)), "--tag", dist_tag(version)]
         registry = explicit_registry(index)
         if registry:
@@ -211,6 +288,43 @@ class ReleaseIt(ExternalCommand):
         code = self._run_attached("npm", args)
         if code:
             raise RuntimeError(f"npm publish failed with exit code {code}")
+
+    def _publish_packed(self, tarball: Path, version: str, index: str) -> None:
+        """Publish a tarball packed by this run, and keep it when npm does not.
+
+        A failure, or an interruption at npm's login or one-time code prompt
+        (Ctrl+C), keeps the tarball, so a restart publishes the same files.
+
+        :param tarball: Tarball packed by this run.
+        :param version: Node version of the package.
+        :param index: Registry URL from ``repository.toml``.
+        :raises RuntimeError: When npm fails.
+        """
+        try:
+            self._npm_publish(tarball, version, index)
+        except (RuntimeError, KeyboardInterrupt):
+            self._keep(tarball, version)
+            raise
+
+    def _publish_kept(self, version: str, index: str) -> bool:
+        """Publish the tarball kept by an earlier run, without release-it.
+
+        Only a restart from ``release_node`` of a package already at the version
+        reads it. The tarball is removed once npm published it; a failure keeps
+        it for another restart.
+
+        :param version: Node version of the package.
+        :param index: Registry URL from ``repository.toml``.
+        :returns: Whether a kept tarball was published.
+        :raises RuntimeError: When npm fails.
+        """
+        tarball = self._kept_tarball(version)
+        if tarball is None:
+            return False
+        self._npm_publish(tarball, version, index)
+        tarball.unlink()
+        dutils.print(f"The kept tarball {tarball.name} is published.")
+        return True
 
     def run(
         self,
@@ -225,7 +339,10 @@ class ReleaseIt(ExternalCommand):
         release-it sets the version, builds the changelog and runs the hooks; it
         never publishes. A published package is packed in a ``before:version:release``
         hook, and its tarball is then published with ``npm publish``. The
-        temporary folder is removed in every case.
+        temporary folder is removed in every case. A tarball that npm does not
+        publish is kept in the git directory, for a restart from ``release_node``:
+        a restart of a package already at the version publishes that tarball
+        instead of running release-it.
 
         :param dry_run: Whether to run release-it without writing anything.
         :param publish: Whether to publish the package to ``index``.
@@ -240,6 +357,8 @@ class ReleaseIt(ExternalCommand):
             registry: npm's own configuration decides.
         :returns: Whether the release succeeded.
         """
+        if publish and not dry_run and not bump and self._publish_kept(version, index):
+            return True
         pack = publish and not dry_run
         with tempfile.TemporaryDirectory(prefix="repoplone-") as name:
             folder = Path(name)
@@ -247,5 +366,5 @@ class ReleaseIt(ExternalCommand):
             config.write_text(json.dumps(self._config(folder if pack else None)))
             self._release(config, dry_run, bump, version)
             if pack:
-                self._publish(folder, version, index)
+                self._publish_packed(_single_tarball(folder), version, index)
         return True
