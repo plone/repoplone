@@ -25,6 +25,24 @@ CONFIG_EXTENSIONS: tuple[str, ...] = (
 )
 
 
+NPM_DEFAULT_REGISTRY = "https://registry.npmjs.org"
+
+
+def explicit_registry(index: str) -> str:
+    """Return the registry to pass to npm, or an empty string to leave it to npm.
+
+    An empty index, or the default npm registry, is not an explicit choice: npm's
+    own configuration then decides, so the ``publishConfig`` registry of a package,
+    a registry set for its scope and the user's registry keep working.
+
+    :param index: Index from ``repository.toml``, or the default for npm.
+    :returns: The index, or an empty string.
+    """
+    if not index or index.rstrip("/") == NPM_DEFAULT_REGISTRY:
+        return ""
+    return index
+
+
 def dist_tag(version: str) -> str:
     """Return the npm dist-tag of a version.
 
@@ -122,8 +140,9 @@ class ReleaseIt(ExternalCommand):
         """
         error = ""
         args = ["whoami"]
-        if index:
-            args.extend(["--registry", index])
+        registry = explicit_registry(index)
+        if registry:
+            args.extend(["--registry", registry])
         result = self._run("npm", args)
         if result.returncode > 0:
             error = f"You are not authenticated to npm. {result.stderr}"
@@ -177,17 +196,18 @@ class ReleaseIt(ExternalCommand):
 
         :param folder: Folder that holds the tarball.
         :param version: Node version of the package, which gives the dist-tag.
-        :param index: Registry URL to publish to. Empty leaves npm's configuration
-            in charge.
+        :param index: Registry URL from ``repository.toml``. An empty index or the
+            default npm registry leaves npm's configuration in charge.
         :raises RuntimeError: When npm fails, with its exit code.
         """
         tarball = _single_tarball(folder)
         args = ["publish", shlex.quote(str(tarball)), "--tag", dist_tag(version)]
-        if index:
-            args.extend(["--registry", shlex.quote(index)])
+        registry = explicit_registry(index)
+        if registry:
+            args.extend(["--registry", shlex.quote(registry)])
             scope = _scope(self._package_name())
             if scope:
-                args.append(f"--{scope}:registry={shlex.quote(index)}")
+                args.append(f"--{scope}:registry={shlex.quote(registry)}")
         code = self._run_attached("npm", args)
         if code:
             raise RuntimeError(f"npm publish failed with exit code {code}")
@@ -212,11 +232,12 @@ class ReleaseIt(ExternalCommand):
         :param version: Version to set, when ``bump`` is true.
         :param bump: Whether release-it sets ``version``. A restart resumes a
             package already at that version, so it passes ``False``.
-        :param index: Registry URL to publish to, passed to npm as ``--registry``.
-            An explicit index overrides the ``publishConfig`` registry of the
-            package. For a scoped package, ``--@scope:registry`` overrides the
-            registry that the npm configuration sets for its scope. Without an
-            index, npm's own configuration decides.
+        :param index: Registry URL from ``repository.toml``. An explicit index is
+            passed to npm as ``--registry``, and for a scoped package also as
+            ``--@scope:registry``. It wins over the ``publishConfig`` registry of
+            the package and over the registry that the npm configuration sets for
+            its scope. An empty index, or the default npm registry, passes no
+            registry: npm's own configuration decides.
         :returns: Whether the release succeeded.
         """
         pack = publish and not dry_run

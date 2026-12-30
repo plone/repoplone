@@ -139,6 +139,25 @@ def test_without_an_index_npm_gets_no_registry(package, fake):
     ]
 
 
+@pytest.mark.parametrize(
+    "index",
+    ["", "https://registry.npmjs.org", "https://registry.npmjs.org/"],
+)
+def test_an_empty_or_default_index_leaves_the_registry_to_npm(package, fake, index):
+    """npm's own configuration decides: publishConfig and scope registries apply."""
+    ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0", index=index)
+    assert "--registry" not in fake.npm_calls[0]
+    assert not any(arg.startswith("--@") for arg in fake.npm_calls[0])
+
+
+def test_an_explicit_index_wins_over_the_package_registry(package, fake):
+    ReleaseIt(package).run(
+        dry_run=False, publish=True, version="1.0.0", index="https://npm.example.com/"
+    )
+    assert "--registry" in fake.npm_calls[0]
+    assert "--@acme:registry=https://npm.example.com/" in fake.npm_calls[0]
+
+
 def test_an_unscoped_package_gets_no_scope_flag(package, fake):
     (package / "package.json").write_text(json.dumps({"name": "addon"}))
     ReleaseIt(package).run(dry_run=False, publish=True, version="1.0.0", index=INDEX)

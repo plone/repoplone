@@ -91,12 +91,14 @@ A `before:version:release` hook packs the tarball with `pnpm pack`, before the `
 When release-it finishes, repoplone publishes that one tarball, as a person would with:
 
 ```shell
-npm publish <tarball> --tag <tag> --registry <index>
+npm publish <tarball> --tag <tag>
 ```
+
+When the `index` is another registry than the default npm registry, repoplone adds `--registry <index>`, and for a scoped package `--@<scope>:registry=<index>`.
 
 The tag is the prerelease id of the version: `alpha` for `1.0.0-alpha.1`.
 Any other version gets `latest`.
-Without an `index`, npm's own configuration decides the registry.
+Without an `index`, or with the default npm registry, npm's own configuration decides the registry, so a `publishConfig` registry or a scope registry applies.
 npm runs attached to the terminal, so it can ask for a one-time code or open a browser for a web login.
 
 The package needs these.

@@ -250,3 +250,45 @@ def test_release_it_runs_without_an_environment_override(monkeypatch):
     monkeypatch.setattr(ReleaseIt, "_run", fake_run)
     ReleaseIt(Path(".")).run(dry_run=False, publish=False, version="1.1.0")
     assert seen == [{"env": None}]
+
+
+def test_a_node_package_without_an_index_passes_no_registry(settings, monkeypatch):
+    """Through repository.toml: no index means npm's own configuration decides.
+
+    The default index of a Node package is the npm registry, which must not be
+    passed, or a publishConfig registry or a scope registry would be ignored.
+    """
+    seen: list[list[str]] = []
+    theme = _package(settings, "@acme/volto-theme")
+    assert theme.publishing_index == "https://registry.npmjs.org/"
+
+    def fake_release_it(self, command, args, env=None):
+        config = json.loads(Path(args[args.index("--config") + 1]).read_text())
+        pack = Path(shlex.split(config["hooks"]["before:version:release"])[-1])
+        (pack / "volto-theme-1.1.0.tgz").write_text("tarball")
+        return _Result(0)
+
+    def fake_npm(self, command, args):
+        seen.append([command, *args])
+        return 0
+
+    monkeypatch.setattr(ReleaseIt, "_run", fake_release_it)
+    monkeypatch.setattr(ReleaseIt, "_run_attached", fake_npm)
+    monkeypatch.setattr(release_utils, "already_published", lambda package, v: False)
+    release_utils.release_frontend(settings, theme, "1.1.0", dry_run=False)
+    assert len(seen) == 1
+    assert "--registry" not in seen[0]
+    assert not any(arg.startswith("--@") for arg in seen[0])
+
+
+def test_the_default_npm_registry_is_not_an_explicit_index(monkeypatch, tmp_path):
+    """The sanity check of the default npm registry asks npm's own configuration."""
+    seen: list[list[str]] = []
+
+    def fake_run(self, command, args, env=None):
+        seen.append([command, *args])
+        return _Result(0)
+
+    monkeypatch.setattr(ReleaseIt, "_run", fake_run)
+    assert ReleaseIt(tmp_path).check_authentication("https://registry.npmjs.org/")
+    assert seen == [["npm", "whoami"]]

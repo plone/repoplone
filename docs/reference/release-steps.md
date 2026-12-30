@@ -46,7 +46,7 @@ These checks run before the first step, in a dry run too.
 | Check | Applies when | On failure |
 |---|---|---|
 | PyPI authentication: `UV_PUBLISH_TOKEN` is set, or `uv auth token <index>` succeeds for the package's index | a Python package has `mode = "local"` | error, exit code 1 |
-| npm authentication: `npm whoami --registry <index>` succeeds | a Node package has `mode = "local"` | error, exit code 1 |
+| npm authentication: `npm whoami` succeeds, with `--registry <index>` when the index is not the default npm registry | a Node package has `mode = "local"` | error, exit code 1 |
 | The repository changelog exists and has the line `<!-- towncrier release notes start -->` | repoplone writes the repository changelog itself, not a package at the root | error, exit code 1 |
 | No tracked file has uncommitted changes | always | error, exit code 1; a warning in a dry run or with `--start-step` |
 | The current branch is not behind or diverged from its upstream | the branch has an upstream branch | error, exit code 1; a warning in a dry run or with `--start-step` |
@@ -120,7 +120,8 @@ Such a restart therefore never fails on being ahead.
   It writes `package.json` back with an indentation of two spaces.
   With `mode = "local"`, it runs `npx release-it --ci --no-git --no-github.release` in the package folder.
   release-it sets the version and builds the changelog, and never publishes.
-  Then it runs `npm publish` on the tarball that release-it packed, with the index as the registry, attached to the terminal.
+  Then it runs `npm publish` on the tarball that release-it packed, attached to the terminal.
+  The index is passed as the registry unless it is the default npm registry.
   It skips a package whose version is already on its registry.
 
 `git`
