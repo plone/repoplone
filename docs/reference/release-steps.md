@@ -46,7 +46,7 @@ These checks run before the first step, in a dry run too.
 | Check | Applies when | On failure |
 |---|---|---|
 | PyPI authentication: `UV_PUBLISH_TOKEN` is set, or `uv auth token <index>` succeeds for the package's index | a Python package has `mode = "local"` | error, exit code 1 |
-| npm authentication: `npm whoami --registry <index>` succeeds | a Node package has `mode = "local"` | error, exit code 1 |
+| npm authentication: `npm whoami` succeeds, with `--registry <index>` when the index is not the default npm registry | a Node package has `mode = "local"` | error, exit code 1 |
 | The repository changelog exists and has the line `<!-- towncrier release notes start -->` | repoplone writes the repository changelog itself, not a package at the root | error, exit code 1 |
 | No tracked file has uncommitted changes | always | error, exit code 1; a warning in a dry run or with `--start-step` |
 | The current branch is not behind or diverged from its upstream | the branch has an upstream branch | error, exit code 1; a warning in a dry run or with `--start-step` |
@@ -118,7 +118,10 @@ Such a restart therefore never fails on being ahead.
 : For each enabled Node package, converts the version to semantic versioning syntax, such as `1.0.0-alpha.1`.
   With `mode = "trusted"` or `"none"`, it writes the version to `package.json`, builds the changelog with towncrier, and copies it to apps as above.
   It writes `package.json` back with an indentation of two spaces.
-  With `mode = "local"`, it runs `npx release-it --ci --no-git --no-github.release` in the package folder, with the index as the npm registry.
+  With `mode = "local"`, it runs `npx release-it --ci --no-git --no-github.release` in the package folder.
+  release-it sets the version and builds the changelog, and never publishes.
+  Then it runs `npm publish` on the tarball that release-it packed, attached to the terminal.
+  The index is passed as the registry unless it is the default npm registry.
   It skips a package whose version is already on its registry.
 
 `git`
@@ -189,7 +192,7 @@ It builds the package and uploads it.
 
 A restart from `release_node` resumes a Node package that already has the new version in the same way.
 It does not set the version or build the changelog again.
-It publishes the package with release-it, which runs with `--no-increment`.
+It runs release-it with `--no-increment`, then publishes the package with npm.
 
 A restart from `gh_release` builds the release body from the entry of the new version in the repository changelog.
 The steps that write that entry did not run.

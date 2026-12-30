@@ -1,0 +1,1 @@
+The release of a Node package with `mode = "local"` no longer publishes it through release-it. repoplone packs the tarball and publishes it with `npm publish`, attached to the terminal, so npm can ask for a one-time code or open a browser for a web login, as it does when run by hand. @ericof

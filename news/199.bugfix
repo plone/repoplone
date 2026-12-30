@@ -1,0 +1,1 @@
+The release of a Node package with `mode = "local"` works with release-it 21: its settings go in a temporary configuration file that extends the package's own, instead of a command line option that release-it 21 rejects. @ericof

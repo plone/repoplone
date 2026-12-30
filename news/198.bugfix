@@ -1,0 +1,1 @@
+The `index` of a Node package set in `repository.toml` reaches npm on the command line as `--registry`, so the release uploads to that index instead of the npm registry. Without an index, npm's own configuration decides the registry, as before. @ericof
