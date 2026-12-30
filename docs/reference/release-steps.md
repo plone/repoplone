@@ -122,6 +122,7 @@ Such a restart therefore never fails on being ahead.
   release-it sets the version and builds the changelog, and never publishes.
   Then it runs `npm publish` on the tarball that release-it packed, attached to the terminal.
   The index is passed as the registry unless it is the default npm registry.
+  When npm does not publish the tarball, repoplone keeps it in the git directory of the repository, for a restart from this step.
   It skips a package whose version is already on its registry.
 
 `git`
@@ -192,7 +193,17 @@ It builds the package and uploads it.
 
 A restart from `release_node` resumes a Node package that already has the new version in the same way.
 It does not set the version or build the changelog again.
-It runs release-it with `--no-increment`, then publishes the package with npm.
+When the failed run kept its tarball for that package and version, the restart publishes that tarball with npm and does not run release-it.
+The tarball holds the files of the first run, such as `README.md`.
+Otherwise the restart runs release-it with `--no-increment`, then publishes the package with npm.
+For a package whose `after:bump` hook builds the changelog with towncrier, release-it stops when the changelog already has the version.
+The restart then publishes nothing, and {ref}`how-to-release-restart-published` says what to do.
+
+The kept tarball is in a `repoplone` folder inside the git directory of the repository, which `git rev-parse --absolute-git-dir` reports.
+Its name is the package name with the slash of a scope written as `%2F`, then the version, such as `@acme%2Faddon@1.0.0.tgz`.
+Git does not track that folder, so no commit includes the tarball.
+repoplone deletes the tarball once npm published it.
+A normal run never publishes a kept tarball, and a dry run neither keeps nor uses one.
 
 A restart from `gh_release` builds the release body from the entry of the new version in the repository changelog.
 The steps that write that entry did not run.
