@@ -289,7 +289,6 @@ class RepositorySettings:
     documentation_url: str = ""
     keywords: list[str] = field(default_factory=list)
     apps: list[App] = field(default_factory=list)
-    _tmp_changelog: str = ""
 
     @property
     def path(self) -> Path:

@@ -1,8 +1,9 @@
 """Cover the GitHub release body when a package owns the repository changelog.
 
 A single package at the repository root writes the changelog itself, so the
-repository step keeps only the heading of the entry in ``_tmp_changelog``. The
-release body must still carry the entries the package wrote into the file.
+repository step writes nothing but the heading, and the state keeps the entry
+drafted before the release. The release body must still carry the entries the
+package wrote into the file.
 """
 
 from pathlib import Path
@@ -81,17 +82,18 @@ def test_release_body_has_the_entries_of_a_root_package(
     root_settings = settings_utils.get_settings()
     version = "1.0.0"
     package = root_settings.packages_for(rt.FAMILY_PYTHON)[0]
-    # The repository step: the root package owns the changelog, so only the
-    # heading is returned and the file is left as it is.
-    root_settings._tmp_changelog, _ = chgutils.update_changelog(
-        root_settings, draft=False, version=version
+    state = t.PipelineState(
+        dry_run=False,
+        original_version="0.9.0",
+        next_version=version,
+        # Drafted before the release. The body must come from the file instead.
+        changelog="- Drafted before the release.",
     )
+    # The repository step: the root package owns the changelog, so nothing is
+    # written to the file and the state keeps the draft.
     # The release_python step: the package's own towncrier build writes it.
     chgutils.update_backend_changelog(
         root_settings, package, draft=False, version=version
-    )
-    state = t.PipelineState(
-        dry_run=False, original_version="0.9.0", next_version=version
     )
 
     github_step.step_gh_release("gh_release", "t", root_settings, state)
@@ -100,3 +102,22 @@ def test_release_body_has_the_entries_of_a_root_package(
     assert "- Added the root thing." in body
     assert body.startswith(heading_prefix)
     assert f" {version} (" in body.splitlines()[0]
+    # A step after gh_release reads the entry that was sent.
+    assert state.changelog == body
+
+
+def test_a_root_package_without_an_entry_sends_only_the_heading(
+    test_root_package_project, bust_path_cache, session
+):
+    """The package wrote no entry, so the body is the heading, as it has always been."""
+    root_settings = settings_utils.get_settings()
+    state = t.PipelineState(
+        dry_run=False,
+        original_version="0.9.0",
+        next_version="9.9.9",
+        changelog="## 9.9.9 (2026-01-01)\n\n### Project\n\n- Drafted.",
+    )
+
+    github_step.step_gh_release("gh_release", "t", root_settings, state)
+
+    assert session.payloads[0]["body"] == "## 9.9.9 (2026-01-01)"

@@ -2,6 +2,7 @@ from repoplone._types import FAMILY_NODE
 from repoplone._types import FAMILY_PYTHON
 from repoplone._types import RepositorySettings
 from repoplone.release import _types as t
+from repoplone.release.state import fill_release_state
 from repoplone.release.steps import canonical_step_id
 from repoplone.release.steps.version import resolve_skipped_version
 from repoplone.utils import display as dutils
@@ -109,6 +110,28 @@ class ReleasePipeline:
             steps_total=len(self.steps),
             resumed_step=self.steps[self.start_index].id if start_step else "",
         )
+        # Families whose release step a restart skips: an earlier run released them.
+        self.skipped_families = {
+            FAMILY_STEPS[step.id]
+            for step in self.steps[: self.start_index]
+            if step.id in FAMILY_STEPS
+        }
+        self._state_filled = False
+        # Until the ``version`` step runs, ``next_version`` may still be a keyword.
+        self._version_pending = any(
+            step.id == "version" for step in self.steps[self.start_index :]
+        )
+
+    def _fill_state(self) -> None:
+        """Fill the changelog and the packages of the state, once the version is known.
+
+        A step that runs before the version is known, such as the ``changelog``
+        display, sees them empty.
+        """
+        if self._state_filled or self._version_pending or not self.state.next_version:
+            return
+        fill_release_state(self.settings, self.state, self.skipped_families)
+        self._state_filled = True
 
     def __call__(self) -> bool:
         """Run the release pipeline."""
@@ -129,7 +152,10 @@ class ReleasePipeline:
                 f"\n[bold green]{step_index:02d}/{state.steps_total:02d}[/bold green] "
                 f"[bold]{step.title}[/bold]"
             )
+            self._fill_state()
             if not step.func(step.id, step.title, settings, state, **step.kwargs):
                 raise RuntimeError(f"Release step {step.id} failed.")
+            if step.id == "version":
+                self._version_pending = False
 
         return True

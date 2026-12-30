@@ -267,6 +267,35 @@ def notify(step_id, title, settings, state, **kwargs) -> bool:
 | `original_version` | The version before the release. |
 | `next_version` | The new version, once `version` has run. |
 | `version_format` | `"semver"` or `"calver"`. |
+| `changelog` | The complete changelog entry of the release, the text that `gh_release` sends to GitHub. Empty before `version` sets the next version. |
+| `packages` | One item per enabled package, in document order. Empty before `version` sets the next version. See the next table. |
+
+repoplone fills `changelog` and `packages` as soon as it knows the next version, before any step deletes news fragments.
+A step that runs before `version` sees them empty.
+A restart with `--start-step` fills them the same way, including when it skips the `version` step.
+
+For each version, repoplone reads the entry from the changelog file when the file already has it, as a restart finds it.
+Otherwise repoplone drafts it from the news fragments.
+The `repository` step keeps the entry it writes in `changelog`.
+When a package owns the repository changelog, `gh_release` reads the entry back from that file after the package's own build.
+`changelog` then holds the text that `gh_release` sent.
+Without a GitHub release, `changelog` keeps the drafted entry.
+
+Each item of `packages` has these attributes.
+
+| Item attribute | Value |
+|---|---|
+| `name` | The package name, such as `acme.core`. |
+| `family` | `python` or `node`. |
+| `version` | The version in the format of the package: `2.0.0a1` for a Python package, `2.0.0-alpha.1` for a Node package. |
+| `path` | The folder of the package, as a `pathlib.Path`. |
+| `publishing_mode` | `local`, `trusted` or `none`, as the package declares it. |
+| `changelog` | The changelog entry of this version of the package. |
+| `published` | `True` when repoplone uploaded this version, in this run or in an earlier run that a restart resumes. |
+
+`published` stays `False` for the modes `trusted` and `none`, and in a dry run.
+It stays `False` until the release step of the package's family has uploaded it, so a step between two package steps sees the real state.
+A restart that skips `release_python` or `release_node` counts that family's packages as published, because an earlier run released them.
 
 A return value that is false fails the release.
 `repoplone settings sanity-check` imports every entrypoint and reports the ones that fail.

@@ -99,6 +99,50 @@ When the project lists repoplone as a dependency, `uv run` gives the step every 
 uv run repoplone settings sanity-check
 ```
 
+(how-to-customize-the-release-note)=
+
+## Write the release note
+
+A step can keep the changelog entry of the release, for instance to publish it on a website.
+The step reads the entry from `state.changelog`.
+This example writes it to `release-notes/<version>.md`.
+
+```python
+from pathlib import Path
+
+
+def release_note(step_id, title, settings, state, **kwargs):
+    """Write the changelog entry of the release to a file."""
+    target = Path(settings.root_path) / kwargs["directory"] / f"{state.next_version}.md"
+    if state.dry_run:
+        print(f"Would write {target.name}")
+        return True
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(state.changelog)
+    print(f"Wrote {target.name}")
+    return True
+```
+
+Place the step after `gh_release`.
+The step then reads the entry that GitHub received, including for a package that owns the repository changelog.
+
+```toml
+[repository.release]
+steps = ["changelog", "version", "repository", "release_python", "release_node", "git", "gh_release", "release_note", "bye"]
+
+[repository.release.registry.release_note]
+function = "local_step"
+title = "Write the release note"
+args = { entrypoint = "scripts.release:release_note", directory = "release-notes" }
+```
+
+A dry run prints `Would write` with the file name, and writes nothing.
+A release writes the file, with the same entry that the GitHub release carries.
+
+```{seealso}
+- {ref}`reference-release-steps-local`, for the state a step receives, including `changelog` and `packages`.
+```
+
 (how-to-customize-the-release-check)=
 
 ## Check the configuration

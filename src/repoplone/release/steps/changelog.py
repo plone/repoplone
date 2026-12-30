@@ -15,10 +15,11 @@ def step_prepare_changelog(
     # Changelog
     ## First display the changelog, named after the version its keyword resolves to.
     ## Without a computable version the draft falls back to the current one.
+    # The draft only shows the changes: the release entry is drafted once the
+    # version is known, see ``repoplone.release.state``.
     new_entries, _ = chgutils.update_changelog(
         settings, draft=True, version=draft_version(state)
     )
-    settings._tmp_changelog = new_entries
     text = f"{'=' * 50}\n{new_entries}\n{'=' * 50}"
     dutils.indented_print(text)
     return dutils.check_confirm()

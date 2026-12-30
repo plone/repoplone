@@ -6,6 +6,7 @@ from .package import VersionUpgrader
 from .pipeline import PipelineReleaseStep
 from .pipeline import PipelineReleaseStepFunction
 from .pipeline import PipelineState
+from .pipeline import ReleasePackage
 from .repository import DEFAULT_BASE_PACKAGES
 from .repository import DEFAULT_PUBLISH_INDEXES
 from .repository import FAMILY_NODE
@@ -65,6 +66,7 @@ __all__ = [
     "PipelineReleaseStep",
     "PipelineReleaseStepFunction",
     "PipelineState",
+    "ReleasePackage",
     "RepositorySettings",
     "Requirements",
     "TowncrierSection",

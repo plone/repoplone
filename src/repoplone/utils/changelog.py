@@ -169,6 +169,18 @@ def _existing_entry(
     return changelog_text[heading.start() : end].rstrip()
 
 
+def file_entry(path: Path, version: str) -> str:
+    """Return the entry of ``version`` already in a changelog file.
+
+    :param path: Changelog file, such as the repository changelog or a package's.
+    :param version: Version whose entry to return.
+    :returns: The entry, or an empty string if the file is missing or has none.
+    """
+    if not path.is_file():
+        return ""
+    return _existing_entry(path.read_text(), version)
+
+
 def repository_entry(settings: t.RepositorySettings, version: str) -> str:
     """Return the entry of ``version`` already in the repository changelog.
 
@@ -179,10 +191,7 @@ def repository_entry(settings: t.RepositorySettings, version: str) -> str:
     :param version: Version whose entry to return.
     :returns: The entry, or an empty string if the changelog has none.
     """
-    root = settings.changelogs.root
-    if not root.is_file():
-        return ""
-    return _existing_entry(root.read_text(), version)
+    return file_entry(settings.changelogs.root, version)
 
 
 # Update Changelog at root

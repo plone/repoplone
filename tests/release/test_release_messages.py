@@ -29,7 +29,7 @@ def test_skip_message_separates_the_missing_token_sentences(monkeypatch, printed
 def test_create_release_message_separates_the_missing_token_sentences(monkeypatch):
     """The message returned when the token is missing has a space after GITHUB_TOKEN."""
     monkeypatch.setattr(ghutils, "check_token", lambda settings: False)
-    message = ghutils.create_release(None, "1.0.0", "1.1.0")
+    message = ghutils.create_release(None, "1.0.0", "1.1.0", "")
     assert message == (
         "Release 1.1.0 not created because GITHUB_TOKEN "
         "is not present or does not have correct permissions"

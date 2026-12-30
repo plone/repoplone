@@ -5,22 +5,29 @@ from repoplone.utils import display as dutils
 from typing import Any
 
 
-def _release_body(settings: t.RepositorySettings, version: str) -> str:
-    """Return the body of the GitHub release of ``version``.
+def _release_body(settings: t.RepositorySettings, state: t.PipelineState) -> str:
+    """Return the body of the GitHub release of the next version.
 
     When a section owns the repository changelog, the package's towncrier build
-    has written its entry into the changelog file before this step runs, while
-    the stored entry is only the heading. Otherwise the stored entry is the
-    body, and a restart from this step, which skipped the steps that write it,
-    reads it back from the changelog.
+    has written its entry into the changelog file before this step runs, so the
+    entry is read back from the file. When the file has no entry, the body is
+    the heading alone, as the ``repository`` step has always left it. Otherwise
+    the entry in ``state`` is the body: the one the ``repository`` step wrote,
+    or, after a restart that skipped that step, the entry read back from the
+    changelog.
 
     :param settings: Repository settings.
-    :param version: Version of the release.
+    :param state: Pipeline state, holding the entry drafted for the release.
     :returns: The Markdown body of the release.
     """
-    if chgutils.sections_owning_root(settings) or not settings._tmp_changelog:
-        return chgutils.repository_entry(settings, version) or settings._tmp_changelog
-    return settings._tmp_changelog
+    owned = chgutils.sections_owning_root(settings)
+    if not owned and state.changelog:
+        return state.changelog
+    if entry := chgutils.repository_entry(settings, state.next_version):
+        return entry
+    if owned and state.changelog:
+        return state.changelog.splitlines()[0]
+    return ""
 
 
 def step_gh_release(
@@ -44,9 +51,14 @@ def step_gh_release(
         )
         return True
     if check_token:
-        settings._tmp_changelog = _release_body(settings, state.next_version)
+        # The body read back from the file replaces the drafted entry, so a step
+        # that runs after this one reads the text that was sent.
+        state.changelog = _release_body(settings, state)
         msg = ghutils.create_release(
-            settings, state.original_version, state.next_version
+            settings,
+            state.original_version,
+            state.next_version,
+            state.changelog,
         )
         dutils.indented_print(msg)
     else:

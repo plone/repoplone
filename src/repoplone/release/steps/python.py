@@ -1,5 +1,6 @@
 from repoplone import _types as rt
 from repoplone.release import _types as t
+from repoplone.release.state import mark_published
 from repoplone.utils import display as dutils
 from repoplone.utils import release as utils
 from typing import Any
@@ -26,5 +27,6 @@ def step_release_python(
         utils.release_backend(
             settings, package, state.next_version, state.dry_run, resume=resume
         )
+        mark_published(state, package)
         dutils.indented_print(f"- Released {package.name}: {state.next_version}")
     return True
