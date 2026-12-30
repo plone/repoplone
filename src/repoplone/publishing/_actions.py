@@ -11,6 +11,8 @@ from repoplone import exceptions
 from repoplone.publishing._types import Target
 from repoplone.utils._github import _get_owner_repo
 from typing import Any
+from urllib.parse import quote
+from urllib.parse import urlencode
 from urllib.parse import urlsplit
 
 import re
@@ -198,3 +200,119 @@ class ActionsProvider:
         if publisher.get("environment"):
             text += f" (environment {publisher['environment']})"
         return text
+
+    def repository_url(self, target: Target) -> str:
+        """Return the web address of the repository.
+
+        :param target: The workflow that should publish.
+        :returns: ``https://github.com/owner/repo``.
+        """
+        return f"https://{GITHUB_HOST}/{target.repository}"
+
+    def npm_trust_config(self, target: Target, permissions: list[str]) -> dict:
+        """Return the trusted publisher configuration of npm for the workflow.
+
+        :param target: The workflow that should publish.
+        :param permissions: Registry permissions, such as ``createPackage``.
+        :returns: The configuration, as the npm trust endpoint expects it.
+        """
+        claims: dict[str, Any] = {
+            "repository": target.repository,
+            "workflow_ref": {"file": target.workflow},
+        }
+        if target.environment:
+            claims["environment"] = target.environment
+        return {"type": "github", "claims": claims, "permissions": permissions}
+
+    def npm_config_matches(self, config: dict[str, Any], target: Target) -> bool:
+        """Return whether an npm configuration trusts the same workflow.
+
+        :param config: A configuration listed by the registry.
+        :param target: The workflow that should publish.
+        :returns: ``True`` for the same provider, repository, file and environment.
+        """
+        claims = _dict_or_empty(config.get("claims"))
+        workflow_ref = _dict_or_empty(claims.get("workflow_ref"))
+        return (
+            config.get("type") == "github"
+            and claims.get("repository") == target.repository
+            and workflow_ref.get("file") == target.workflow
+            and (claims.get("environment") or "") == target.environment
+        )
+
+    def npm_config_expired(self, config: dict[str, Any]) -> bool:
+        """Return whether a listed npm configuration says that it expired.
+
+        npm documents the two-day expiry but not the field that reports it in
+        the list, so only an explicit mark counts: a boolean ``expired`` key, or
+        a ``status`` or ``state`` of ``expired``. Anything else is not expired.
+
+        :param config: A configuration listed by the registry.
+        :returns: ``True`` only when the configuration says so.
+        """
+        if config.get("expired") is True:
+            return True
+        return any(
+            str(config.get(key, "")).lower() == "expired" for key in ("status", "state")
+        )
+
+    def npm_describe_config(self, config: dict[str, Any]) -> str:
+        """Describe an npm configuration for messages.
+
+        :param config: A configuration listed by the registry.
+        :returns: Text such as ``github owner/repo release.yml (env release)``.
+        """
+        claims = _dict_or_empty(config.get("claims"))
+        workflow_ref = _dict_or_empty(claims.get("workflow_ref"))
+        text = (
+            f"{config.get('type', '?')} {claims.get('repository', '?')} "
+            f"{workflow_ref.get('file', '?')}"
+        )
+        if claims.get("environment"):
+            text += f" (env {claims['environment']})"
+        return text
+
+    def pypi_form(self, target: Target) -> list[tuple[str, str]]:
+        """Return the fields of the PyPI trusted publisher form for GitHub.
+
+        :param target: The workflow that should publish.
+        :returns: The label and value of each field.
+        """
+        owner, repo = target.repository.split("/", 1)
+        return [
+            ("Owner", owner),
+            ("Repository name", repo),
+            ("Workflow name", target.workflow),
+            ("Environment name", target.environment or "(leave empty)"),
+        ]
+
+    def pypi_project_page(self, index: str, name: str, target: Target) -> str:
+        """Return the PyPI page of a project, with the GitHub fields filled in.
+
+        :param index: PyPI URL.
+        :param name: Project name.
+        :param target: The workflow that should publish.
+        :returns: The URL.
+        """
+        owner, repo = target.repository.split("/", 1)
+        params = {
+            "provider": "github",
+            "owner": owner,
+            "repository": repo,
+            "workflow_filename": target.workflow,
+        }
+        if target.environment:
+            params["environment"] = target.environment
+        return (
+            f"{index.rstrip('/')}/manage/project/{quote(name, safe='')}"
+            f"/settings/publishing/?{urlencode(params)}"
+        )
+
+
+def _dict_or_empty(value: Any) -> dict[str, Any]:
+    """Return the value when it is a JSON object, else an empty object.
+
+    :param value: A part of a configuration listed by the registry.
+    :returns: The value, or ``{}``.
+    """
+    return value if isinstance(value, dict) else {}

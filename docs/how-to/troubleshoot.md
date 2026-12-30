@@ -264,6 +264,48 @@ The tag is already on `origin`.
 
 Create the GitHub release yourself, as {ref}`how-to-release-restart-github` shows.
 
+(how-to-troubleshoot-publishing)=
+
+## Trusted publishing
+
+(how-to-troubleshoot-expired)=
+
+### The npm publisher expired
+
+npm expires a trusted publisher that does not publish successfully within two days of its creation.
+`repoplone publishing setup` recreates a publisher that npm marks as expired.
+It leaves a publisher that does not say so, and reports `already registered`.
+
+Run `repoplone publishing setup --replace` when that publisher is older than two days.
+Then release soon after the command, as {ref}`how-to-authenticate-setup` shows.
+
+(how-to-troubleshoot-npm-refused)=
+
+### npm refuses to add the publisher
+
+```text
+@acme/volto-theme (npm): failed. Adding the trusted publisher to @acme/volto-theme failed: status 400 ... Run the command with --replace to replace the publishers that are listed.
+```
+
+npm answers with its own message.
+The npm documentation gives two different limits on the number of publishers per package, so the refusal depends on the limit that applies.
+Run the command with `--replace`.
+It adds the publisher first where npm accepts it, and otherwise removes the listed publishers before it adds the new one.
+When the new publisher is still refused, the message names the publisher that was removed.
+
+(how-to-troubleshoot-placeholder)=
+
+### A placeholder does not appear on npm
+
+```text
+@acme/volto-theme (npm): failed. npm did not serve the first version in time. Nothing is lost: run the command again later. If npm asks you to approve the package first, approve it on npmjs.com.
+```
+
+npm scans a new package before it serves it, which takes about five minutes and sometimes more.
+npm may also wait for an approval on npmjs.com before it processes the first version.
+The command then lists the package as `0.0.0-stage` and does not publish the placeholder again.
+Approve the package on npmjs.com if npm asks for it, and run the command again.
+
 (how-to-troubleshoot-deps)=
 
 ## Dependencies

@@ -30,6 +30,7 @@ A known error prints `Error: <message>` to the standard error.
 | `deps upgrade` | The app already uses the requested version. |
 | `deps constraints` | The backend is not managed by uv. The command prints a message and changes nothing. |
 | `publishing status` | Every package was checked, whatever its state, or no package has `mode = "trusted"`. |
+| `publishing setup` | Every package is set up, or was already set up, or you answered no to the plan. Nothing is changed when you answer no. |
 
 ```{important}
 A missing `repository.toml` is not a failure.
@@ -74,6 +75,9 @@ In CI, check that the file exists before you rely on the exit code.
 | `publishing status` | A `--package` name is unknown, disabled, or not `mode = "trusted"`. The message lists the known packages or names the mode to set. |
 | `publishing status` | `--repository`, `--workflow` or the origin remote is not usable. The message names `--repository` when that helps. |
 | `publishing status` | A registry could not be read, so a package is in the `error` state. The output still lists every package. |
+| `publishing setup` | A `--package` name, a `--family` value, a `--workflow`, or the origin remote is not usable. The message says what to change. |
+| `publishing setup` | There is no terminal to ask the confirmation, and `--yes` was not given. Nothing is changed. |
+| `publishing setup` | A package failed: npm refused the placeholder or the publisher, npm did not serve the first version in time, or a registry could not be read. The output still lists every package. |
 
 ```{seealso}
 - {doc}`cli`, for every command and option.

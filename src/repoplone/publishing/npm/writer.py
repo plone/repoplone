@@ -1,0 +1,287 @@
+"""Calls to the npm registry that log in, publish or change a trusted publisher.
+
+Endpoints, as the npm CLI uses them:
+
+- ``PUT /{name}``: publish a version (the placeholder, here).
+- ``GET|POST /-/package/{name}/trust``: list or add trusted publishers.
+- ``DELETE /-/package/{name}/trust/{id}``: revoke one.
+- ``POST /-/v1/login``: start a web login.
+- ``GET /-/whoami``: the user of a token.
+- ``DELETE /-/user/token/{token}``: revoke a session token.
+
+Redirects are not followed: a redirect would send the credentials to another
+host. No error message carries a token. The revocation puts the token in the
+path, so its transport errors are reported by class name only.
+"""
+
+from collections.abc import Callable
+from repoplone import __version__
+from repoplone.exceptions import RepoPloneException
+from repoplone.publishing.npm import auth
+from repoplone.publishing.npm.registry import error_message
+from repoplone.publishing.npm.registry import escape
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+
+
+DEFAULT_REGISTRY = "https://registry.npmjs.org"
+LOGIN_TIMEOUT = 600.0
+PERMISSION_PUBLISH = "createPackage"
+REDACTED = "[redacted]"
+
+
+def make_client(registry: str = DEFAULT_REGISTRY) -> httpx.Client:
+    """Create the HTTP client that writes to the registry.
+
+    :param registry: Registry URL.
+    :returns: A client with the registry as base URL, without redirects.
+    """
+    return httpx.Client(
+        base_url=registry.rstrip("/") + "/",
+        headers={
+            "user-agent": f"repoplone/{__version__}",
+            "accept": "application/json",
+        },
+        timeout=httpx.Timeout(60.0, connect=15.0),
+        follow_redirects=False,
+    )
+
+
+def _json_list(response: httpx.Response) -> list[Any]:
+    """Return the body of a response as a list.
+
+    :param response: A registry response.
+    :returns: The list, or the object in a list.
+    """
+    try:
+        body = response.json()
+    except ValueError:
+        return []
+    if body is None:
+        return []
+    return body if isinstance(body, list) else [body]
+
+
+class Writer:
+    """Log in and change packages on the npm registry.
+
+    :param client: HTTP client from :func:`make_client`.
+    :param two_factor: Answers second-factor challenges of the write calls.
+    """
+
+    def __init__(self, client: httpx.Client, two_factor: auth.TwoFactor) -> None:
+        self.client = client
+        self.two_factor = two_factor
+        self._secrets: list[str] = []
+
+    def remember(self, secret: str) -> None:
+        """Keep a token so that no message shows it.
+
+        :param secret: A token.
+        """
+        if secret:
+            self._secrets.append(secret)
+
+    def scrub(self, text: str) -> str:
+        """Replace every known token in a text.
+
+        :param text: Any text that may be shown.
+        :returns: The text without the tokens.
+        """
+        for secret in self._secrets:
+            text = text.replace(secret, REDACTED)
+        return text
+
+    def _refuse(self, message: str, response: httpx.Response) -> RepoPloneException:
+        """Build the error of a refused request.
+
+        :param message: What failed, for people.
+        :param response: The refused response.
+        :returns: The exception to raise.
+        """
+        return RepoPloneException(self.scrub(f"{message}: {error_message(response)}"))
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        token: str,
+        command: str,
+        json: Any = None,
+    ) -> httpx.Response:
+        """Send an authenticated call, answering a second-factor challenge.
+
+        :param method: HTTP method.
+        :param path: Path under the registry.
+        :param token: Token of the call.
+        :param command: The ``npm-command`` header.
+        :param json: Body, when there is one.
+        :returns: The final response.
+        :raises RepoPloneException: On a transport failure.
+        """
+        headers = {"authorization": f"Bearer {token}", "npm-command": command}
+
+        def sender(otp: str | None) -> httpx.Response:
+            request_headers = dict(headers)
+            if otp:
+                request_headers["npm-otp"] = otp
+            return self.client.request(method, path, headers=request_headers, json=json)
+
+        try:
+            return self.two_factor.send(sender)
+        except httpx.HTTPError as exc:
+            raise RepoPloneException(
+                f"The request to npm failed: {type(exc).__name__}."
+            ) from None
+
+    def publish(self, name: str, document: dict[str, Any], token: str) -> None:
+        """Publish a version of a package.
+
+        npm may answer 202: it accepted the version but does not serve it yet.
+
+        :param name: Package name.
+        :param document: The publish document.
+        :param token: Token allowed to publish.
+        :raises RepoPloneException: If npm refuses.
+        """
+        response = self._request("PUT", escape(name), token, "publish", json=document)
+        if response.status_code not in (200, 201, 202):
+            raise self._refuse(f"Publishing {name} failed", response)
+
+    def trust_list(self, name: str, token: str) -> list[dict[str, Any]]:
+        """Return the trusted publishers of a package.
+
+        :param name: Package name.
+        :param token: Session token of a maintainer.
+        :returns: The configurations; empty when there is none.
+        :raises RepoPloneException: If npm refuses.
+        """
+        response = self._request(
+            "GET", f"-/package/{escape(name)}/trust", token, "trust"
+        )
+        if response.status_code == 404:
+            return []
+        if response.status_code != 200:
+            raise self._refuse(
+                f"Reading the trusted publishers of {name} failed", response
+            )
+        return [item for item in _json_list(response) if isinstance(item, dict)]
+
+    def trust_create(self, name: str, config: dict[str, Any], token: str) -> None:
+        """Add a trusted publisher to a package.
+
+        :param name: Package name.
+        :param config: Configuration from the provider.
+        :param token: Session token of a maintainer.
+        :raises RepoPloneException: If npm refuses.
+        """
+        response = self._request(
+            "POST", f"-/package/{escape(name)}/trust", token, "trust", json=[config]
+        )
+        if response.status_code not in (200, 201):
+            raise self._refuse(
+                f"Adding the trusted publisher to {name} failed", response
+            )
+
+    def trust_delete(self, name: str, config_id: str, token: str) -> None:
+        """Revoke a trusted publisher of a package.
+
+        :param name: Package name.
+        :param config_id: Id of the configuration.
+        :param token: Session token of a maintainer.
+        :raises RepoPloneException: If npm refuses.
+        """
+        path = f"-/package/{escape(name)}/trust/{quote(config_id, safe='')}"
+        response = self._request("DELETE", path, token, "trust")
+        if response.status_code not in (200, 202, 204):
+            raise self._refuse(
+                f"Revoking a trusted publisher of {name} failed", response
+            )
+
+    def whoami(self, token: str) -> str:
+        """Return the user a token belongs to.
+
+        :param token: A registry token.
+        :returns: The username.
+        :raises RepoPloneException: If the token is refused.
+        """
+        try:
+            response = self.client.get(
+                "-/whoami", headers={"authorization": f"Bearer {token}"}
+            )
+        except httpx.HTTPError as exc:
+            raise RepoPloneException(
+                f"The request to npm failed: {type(exc).__name__}."
+            ) from None
+        if response.status_code != 200:
+            raise self._refuse("The token was refused", response)
+        return str(response.json().get("username", ""))
+
+    def login_web(
+        self,
+        open_url: Callable[[str, str], None],
+        timeout: float = LOGIN_TIMEOUT,
+        sleep: Callable[[float], None] | None = None,
+    ) -> str:
+        """Log in through the browser, as ``npm login --auth-type=web`` does.
+
+        The token stays in memory: nothing is written to ``~/.npmrc``.
+
+        :param open_url: Shows the login URL and opens it.
+        :param timeout: Seconds to wait for the login.
+        :param sleep: Sleep function; replaced in tests.
+        :returns: A session token.
+        :raises RepoPloneException: If the login is not offered or fails.
+        """
+        try:
+            response = self.client.post(
+                "-/v1/login",
+                json={},
+                headers={"npm-auth-type": "web", "npm-command": "login"},
+            )
+        except httpx.HTTPError as exc:
+            raise RepoPloneException(
+                f"The request to npm failed: {type(exc).__name__}."
+            ) from None
+        if response.status_code != 200:
+            raise self._refuse("Web login is not available", response)
+        body = response.json()
+        login_url, done_url = body.get("loginUrl"), body.get("doneUrl")
+        if not (login_url and done_url):
+            raise RepoPloneException("The registry did not send a login address.")
+        if not (auth.is_login_url(str(login_url)) and auth.is_done_url(str(done_url))):
+            raise RepoPloneException(
+                "The registry sent a login address that is not allowed."
+            )
+        open_url(str(login_url), "Log in to npm at")
+        kwargs: dict[str, Any] = {"timeout": timeout}
+        if sleep is not None:
+            kwargs["sleep"] = sleep
+        token = auth.poll_for_token(self.client, str(done_url), **kwargs)
+        self.remember(token)
+        return token
+
+    def logout(self, token: str) -> None:
+        """Revoke a session token.
+
+        The token is in the path of this call, so no error shows the path.
+
+        :param token: The token to revoke.
+        :raises RepoPloneException: If npm refuses or cannot be reached.
+        """
+        path = f"-/user/token/{quote(token, safe='')}"
+        try:
+            response = self.client.delete(
+                path,
+                headers={"authorization": f"Bearer {token}", "npm-command": "logout"},
+            )
+        except httpx.HTTPError as exc:
+            raise RepoPloneException(
+                f"Revoking the session token failed: {type(exc).__name__}."
+            ) from None
+        if response.status_code not in (200, 204):
+            raise RepoPloneException(
+                f"Revoking the session token failed with status {response.status_code}."
+            )

@@ -64,3 +64,65 @@ class Provider(Protocol):
         :returns: Text such as ``owner/repo release.yml (environment release)``.
         """
         ...
+
+    def repository_url(self, target: Target) -> str:
+        """Return the web address of the repository.
+
+        :param target: The workflow that should publish.
+        :returns: The address, without a trailing slash.
+        """
+        ...
+
+    def npm_trust_config(
+        self, target: Target, permissions: list[str]
+    ) -> dict[str, Any]:
+        """Return the npm trusted publisher configuration for the workflow.
+
+        :param target: The workflow that should publish.
+        :param permissions: Registry permissions, such as ``createPackage``.
+        :returns: The configuration, as the npm trust endpoint expects it.
+        """
+        ...
+
+    def npm_config_matches(self, config: dict[str, Any], target: Target) -> bool:
+        """Return whether an npm configuration trusts the same workflow.
+
+        :param config: A configuration listed by the registry.
+        :param target: The workflow that should publish.
+        :returns: ``True`` for the same provider, repository, file and environment.
+        """
+        ...
+
+    def npm_config_expired(self, config: dict[str, Any]) -> bool:
+        """Return whether a listed npm configuration says that it expired.
+
+        :param config: A configuration listed by the registry.
+        :returns: ``True`` only when the configuration says so.
+        """
+        ...
+
+    def npm_describe_config(self, config: dict[str, Any]) -> str:
+        """Describe an npm configuration for messages.
+
+        :param config: A configuration listed by the registry.
+        :returns: Short text for people.
+        """
+        ...
+
+    def pypi_form(self, target: Target) -> list[tuple[str, str]]:
+        """Return the fields of the PyPI trusted publisher form.
+
+        :param target: The workflow that should publish.
+        :returns: The label and value of each field.
+        """
+        ...
+
+    def pypi_project_page(self, index: str, name: str, target: Target) -> str:
+        """Return the PyPI page of a project, with the fields filled in.
+
+        :param index: PyPI URL.
+        :param name: Project name.
+        :param target: The workflow that should publish.
+        :returns: The URL.
+        """
+        ...
