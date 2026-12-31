@@ -18,9 +18,9 @@ repoplone reads one file, `repository.toml`, that describes all of it.
 From that file, one command versions, changelogs, and publishes every package together.
 Other commands keep Plone, Volto, and Aurora up to date, and feed your CI.
 
-```{admonition} Alpha
+```{admonition} Beta
 :class: warning
-repoplone 2 is in alpha.
+repoplone 2 is in beta.
 Its commands and its `repository.toml` specification can change before 2.0.0.
 Read the {doc}`changelog` before you upgrade.
 ```

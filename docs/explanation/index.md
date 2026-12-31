@@ -49,7 +49,7 @@ A Plone project
   Its release is a version, a changelog, a tag, and the container images its CI builds from that tag.
 
 A Plone add-on
-: A Python package and its Volto add-on, developed in one repository and released together to PyPI and npm.
+: A Python package and its Volto or Aurora add-on, developed in one repository and released together to PyPI and npm.
   It may hold several packages per side.
   The cookieplone add-on template writes a `repository.toml` for it.
 

@@ -89,7 +89,7 @@ It exits with code 0.
 A `Makefile` or a workflow that still runs repoplone 1 then gets empty values, and fails later or not at all.
 ```
 
-`uvx repoplone` without a version runs repoplone 1 while repoplone 2 is in alpha.
+`uvx repoplone` without a version runs repoplone 1 while repoplone 2 is in beta.
 The `Makefile` of a cookieplone project calls it that way.
 List every call at the root of the repository.
 

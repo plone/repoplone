@@ -71,7 +71,7 @@ cookieplone
 
 add-on
   A package that extends Plone or Volto, installed in a site rather than run on its own.
-  An add-on repository often holds a Python package and a Volto add-on released together.
+  An add-on repository often holds a Python package and a Volto or Aurora add-on released together.
 
 backend
   The Python side of a Plone site: Plone and the packages that extend it.

@@ -36,14 +36,14 @@ uvx repoplone@{{ repoplone_version }} versions current
 ```{important}
 Always give the version.
 Without it, `uvx repoplone` runs the latest stable release on PyPI.
-While repoplone 2 is in alpha, that is repoplone 1, which has none of the commands and settings this documentation describes.
+While repoplone 2 is in beta, that is repoplone 1, which has none of the commands and settings this documentation describes.
 ```
 
 (how-to-install-pin)=
 
 ## Pin the version a project uses
 
-repoplone 2 is in alpha.
+repoplone 2 is in beta.
 Its `repository.toml` specification can change between releases.
 Pin the version in scripts and CI.
 A new release of repoplone then cannot change a release you are about to cut.
@@ -79,7 +79,7 @@ Add it to a development dependency group of the project's `pyproject.toml`.
 uv add --dev "repoplone>={{ repoplone_version }}"
 ```
 
-The version specifier matters while repoplone 2 is in alpha.
+The version specifier matters while repoplone 2 is in beta.
 Without it, uv picks the latest stable release, repoplone 1.
 
 Then run it through the project's environment.
