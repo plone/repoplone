@@ -27,12 +27,12 @@ From that file:
 - `repoplone release` gives the repository one version, writes every changelog from towncrier news fragments, publishes each package to PyPI or npm, then commits, tags, and creates the GitHub release.
 - `repoplone deps` reports and upgrades the Plone, Volto, or Aurora version each app uses.
 - `repoplone changelog check` tells a pull request which packages still need a news fragment.
-- `repoplone settings github-outputs` gives GitHub Actions the components, packages, versions, and path filters of the repository.
+- `repoplone settings github-outputs` gives GitHub Actions the apps, packages, versions, and path filters of the repository.
 
-RepoPlone releases a single Python package (it releases itself), a Plone project with a backend only or with Volto and Aurora frontends, and add-ons that ship a Python package and a Volto add-on together.
+RepoPlone releases a single Python package (it releases itself), a Plone project with a backend only or with Volto and Aurora frontends, and add-ons that ship a Python package together with a Volto add-on or an Aurora add-on, including the packages that both frontends share.
 
 > [!WARNING]
-> RepoPlone 2 is in alpha. Its commands and its `repository.toml` specification can change before 2.0.0.
+> RepoPlone 2 is in beta. Its commands and its `repository.toml` specification can change before 2.0.0.
 
 ## Documentation
 
@@ -50,9 +50,9 @@ You need [uv](https://docs.astral.sh/uv/).
 At the root of a repository with a `repository.toml` file, run:
 
 ```shell
-uvx repoplone@2.0.0a2 versions current
-uvx repoplone@2.0.0a2 changelog preview
-uvx repoplone@2.0.0a2 release --dry-run minor
+uvx repoplone@2.0.0b1 versions current
+uvx repoplone@2.0.0b1 changelog preview
+uvx repoplone@2.0.0b1 release --dry-run minor
 ```
 
 A minimal `repository.toml` for a project with a backend and a Volto frontend:
@@ -70,14 +70,18 @@ type = "python-plone"
 name = "my.project"
 path = "backend"
 changelog = "backend/CHANGELOG.md"
-publish = false
+
+[package.publishing]
+mode = "none"
 
 [[package]]
 type = "node-volto"
 name = "volto-my-project"
 path = "frontend/packages/volto-my-project"
 changelog = "frontend/packages/volto-my-project/CHANGELOG.md"
-publish = false
+
+[package.publishing]
+mode = "none"
 ```
 
 Coming from RepoPlone 1? Your `repository.toml` keeps working. See [Migrate from RepoPlone 1](https://plone.github.io/repoplone/how-to/migrate-from-1x.html).
@@ -189,13 +193,13 @@ External links are checked once a week in CI. To check them yourself, run `make 
 RepoPlone describes itself in its own `repository.toml`: a single `python` package at the repository root, with the last released version in `version.txt`. A maintainer can release it with RepoPlone:
 
 ```shell
-uv run repoplone release --dry-run 2.0.0a0
-make release VERSION=2.0.0a0
+uv run repoplone release --dry-run 2.0.0b2
+make release VERSION=2.0.0b2
 ```
 
 `make release` runs `uv run repoplone release $(VERSION)`. RepoPlone no longer uses zest.releaser.
 
-RepoPlone bumps the version, updates the changelog, tags and creates the GitHub release, but does not upload to PyPI (`publish = false` in `repository.toml`). Publishing the GitHub release starts the `Release` workflow (`.github/workflows/release.yml`), which builds the package from the tag and publishes it to PyPI with [trusted publishing](https://docs.pypi.org/trusted-publishers/), so no PyPI token is needed. If publishing fails, run that workflow by hand with the release tag; files already on PyPI are skipped.
+RepoPlone bumps the version, updates the changelog, tags and creates the GitHub release. It does not upload to PyPI itself: its package declares `[package.publishing] mode = "trusted"` in `repository.toml`. Publishing the GitHub release starts the `Release` workflow (`.github/workflows/release.yml`), which builds the package from the tag and publishes it to PyPI with [trusted publishing](https://docs.pypi.org/trusted-publishers/), so no PyPI token is needed. If publishing fails, run that workflow by hand with the release tag; files already on PyPI are skipped.
 
 
 ## Support 📢

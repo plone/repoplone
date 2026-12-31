@@ -1,0 +1,1 @@
+Updates the README and the documentation for 2.0.0b1: RepoPlone 2 is in beta, the quick start pins 2.0.0b1, the minimal `repository.toml` uses `[package.publishing]` with `mode = "none"`, "Release RepoPlone" describes the trusted publishing of RepoPlone itself, and the add-on descriptions name Aurora add-ons and the apps. @ericof

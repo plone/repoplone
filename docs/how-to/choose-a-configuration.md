@@ -81,7 +81,7 @@ A Node package with `mode = "local"` is released with release-it.
 
 ## A Plone add-on
 
-A Python package and its Volto add-on, developed together and published to PyPI and npm.
+A Python package and its Volto or Aurora add-on, developed together and published to PyPI and npm.
 
 <!-- check: file addon.toml -->
 <!-- check: run python "$REPOSITORY/docs/_checks/validate.py" addon.toml -->
