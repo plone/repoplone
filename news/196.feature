@@ -1,1 +1,0 @@
-A release step can read the changelog entry of the release and the released packages from `state`: `state.changelog` and `state.packages`, with the version, the changelog entry and whether each package was published. A local step that runs after `gh_release` can keep the release note this way. @ericof

@@ -1,1 +1,0 @@
-Declining a question of the release, after the changelog, at the version or at the final question, exits with code 0 and no longer prints `Release failed: 0`. @ericof

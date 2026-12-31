@@ -1,1 +1,0 @@
-A restart from `release_node` publishes the tarball that the failed run packed, instead of running release-it again, which failed on the changelog of the version. When `npm publish` fails, the tarball is kept in the git directory of the repository until npm publishes it. @ericof

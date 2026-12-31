@@ -1,1 +1,0 @@
-A user configuration file can name hooks that run before and after a release, in every repository you release: `before` hooks stop the release when they fail, and `after` hooks run once the steps have finished, with the release entry and the released packages in `state`. Use `--no-user-hooks` to skip them. @ericof

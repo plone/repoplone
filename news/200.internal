@@ -1,1 +1,0 @@
-repoplone uses `httpx` instead of `requests` for every HTTP call, and `requests` and its type stubs are no longer dependencies. Redirects are followed in every call, and the GitHub API calls of `release` wait up to 60 seconds per request. @ericof

@@ -1,1 +1,0 @@
-With `version_format = "calver"`, a current version that is not `YYYYMMDD.N` now stops `versions next` and `release` with an error that names the version file, instead of a traceback or a generic step failure, and `1.0` no longer becomes today's date. @ericof

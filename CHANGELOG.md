@@ -2,6 +2,46 @@
 
 <!-- towncrier release notes start -->
 
+## 2.0.0b1 (2026-12-30)
+
+
+### Breaking changes:
+
+- A `local_step` that imports `requests` fails with `ModuleNotFoundError` under `uvx`, because repoplone no longer installs `requests`. Pass it with `uvx --with requests repoplone release`, or run repoplone in the project's environment with `uv run repoplone release`. The variables `REQUESTS_CA_BUNDLE` and `CURL_CA_BUNDLE` no longer set the certificate authorities: use `SSL_CERT_FILE` or `SSL_CERT_DIR` instead. @ericof [#200](https://github.com/plone/repoplone/issues/200)
+
+
+### Feature
+
+- A release step can read the changelog entry of the release and the released packages from `state`: `state.changelog` and `state.packages`, with the version, the changelog entry and whether each package was published. A local step that runs after `gh_release` can keep the release note this way. @ericof [#196](https://github.com/plone/repoplone/issues/196)
+- A user configuration file can name hooks that run before and after a release, in every repository you release: `before` hooks stop the release when they fail, and `after` hooks run once the steps have finished, with the release entry and the released packages in `state`. Use `--no-user-hooks` to skip them. @ericof [#197](https://github.com/plone/repoplone/issues/197)
+- `repoplone publishing setup` registers the release workflow as the trusted publisher of each package with `mode = "trusted"`: on npm, after a placeholder release for a new package; on PyPI, it prints the values to enter. It shows the plan first and asks before it changes anything. @ericof [#201](https://github.com/plone/repoplone/issues/201)
+- `repoplone publishing status` shows which trusted packages have a release from the workflow you trust, read from the public data of npm and PyPI, without a login. @ericof [#201](https://github.com/plone/repoplone/issues/201)
+- `repoplone publishing latest` points the `latest` tag of each npm package at its version in the repository, after a prerelease has left `latest` on the placeholder. It shows the plan first, asks before it changes anything, and logs in through the browser only when a tag has to move. @ericof [#201](https://github.com/plone/repoplone/issues/201)
+
+
+### Bugfix
+
+- The release of a Node package with `mode = "local"` no longer publishes it through release-it. repoplone packs the tarball and publishes it with `npm publish`, attached to the terminal, so npm can ask for a one-time code or open a browser for a web login, as it does when run by hand. @ericof [#59](https://github.com/plone/repoplone/issues/59)
+- The GitHub release of a repository whose changelog is owned by a package at the root has the changelog entry as its notes, not only the version heading. @ericof [#187](https://github.com/plone/repoplone/issues/187)
+- With `version_format = "calver"`, a current version that is not `YYYYMMDD.N` now stops `versions next` and `release` with an error that names the version file, instead of a traceback or a generic step failure, and `1.0` no longer becomes today's date. @ericof [#188](https://github.com/plone/repoplone/issues/188)
+- The GitHub release of a repository whose changelog is owned by a package at the root gets the changelog entry as its notes whatever heading the package's towncrier configuration writes, not only `## {version}`. @ericof [#193](https://github.com/plone/repoplone/issues/193)
+- The `index` of a Node package set in `repository.toml` reaches npm on the command line as `--registry`, so the release uploads to that index instead of the npm registry. Without an index, npm's own configuration decides the registry, as before. @ericof [#198](https://github.com/plone/repoplone/issues/198)
+- The release of a Node package with `mode = "local"` works with release-it 21: its settings go in a temporary configuration file that extends the package's own, instead of a command line option that release-it 21 rejects. @ericof [#199](https://github.com/plone/repoplone/issues/199)
+- Declining a question of the release, after the changelog, at the version or at the final question, exits with code 0 and no longer prints `Release failed: 0`. @ericof [#206](https://github.com/plone/repoplone/issues/206)
+- A restart from `release_node` publishes the tarball that the failed run packed, instead of running release-it again, which failed on the changelog of the version. When `npm publish` fails, the tarball is kept in the git directory of the repository until npm publishes it. @ericof [#207](https://github.com/plone/repoplone/issues/207)
+
+
+### Internal
+
+- The CI lint job now fails on every ruff violation, including the ones ruff cannot fix, by running `ruff check --no-fix` instead of `ruff check --diff`. @ericof [#184](https://github.com/plone/repoplone/issues/184)
+- repoplone uses `httpx` instead of `requests` for every HTTP call, and `requests` and its type stubs are no longer dependencies. Redirects are followed in every call, and the GitHub API calls of `release` wait up to 60 seconds per request. @ericof [#200](https://github.com/plone/repoplone/issues/200)
+- The documentation link check runs once a week, and by hand, instead of on every pull request. @ericof [#210](https://github.com/plone/repoplone/issues/210)
+
+
+### Documentation
+
+- Documents trusted publishing for a repository with several packages: one publish job, one approval of the release environment, and the workflow of plone/form-block. @ericof [#189](https://github.com/plone/repoplone/issues/189)
+
 ## 2.0.0a5 (2026-12-16)
 
 
