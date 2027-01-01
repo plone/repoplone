@@ -207,6 +207,7 @@ Release packages in this repository
 | `--dry-run`, `--no-dry-run` | flag | no | - | Run every step without committing, tagging, or publishing. |
 | `--start-step` | str | no | - | Restart the release from this step id, skipping earlier steps. Requires a concrete version when the version step is skipped. |
 | `--no-user-hooks`, `--no-no-user-hooks` | flag | no | - | Skip the user hooks of the configuration file, before and after the release. |
+| `--yes` | flag | no | - | Answer yes to every question, and take the first version of the menu when no desired_version is given. |
 
 (cli-settings)=
 

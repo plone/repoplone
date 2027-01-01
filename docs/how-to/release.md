@@ -102,6 +102,34 @@ uvx repoplone@{{ repoplone_version }} release
 
 In a semver repository, leaving out the keyword shows a menu of versions to choose from.
 
+(how-to-release-without-questions)=
+
+## Release without questions
+
+A script, a CI job, or an agent runs the release with no one to answer its questions.
+Without an answer, the release stops with `Aborted.` and exit code 1.
+Add `--yes` to answer yes to every question.
+
+```shell
+uvx repoplone@{{ repoplone_version }} release --yes minor
+```
+
+repoplone prints each question followed by `yes`, so the output shows what it answered.
+That includes the question after the warnings of the checks before the release.
+Read the warnings in the output: they do not stop the release.
+
+Without a keyword or a version, a semver repository takes the first version of the menu.
+Pass the keyword or the version when the first option is not the one you want.
+
+With `--yes`, repoplone does not offer to use the token of the GitHub CLI.
+Set `GITHUB_TOKEN` for the GitHub release.
+
+Rehearse first with the same options and `--dry-run`.
+
+```shell
+uvx repoplone@{{ repoplone_version }} release --yes --dry-run minor
+```
+
 (how-to-release-restart)=
 
 ## Recover from a failed release

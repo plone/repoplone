@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from rich import print  # noQA: A004
 from rich import print_json
 from rich.prompt import Confirm
@@ -9,6 +11,33 @@ import typer
 
 
 __all__ = ["check_confirm", "print", "print_json", "table"]
+
+
+#: Whether every question takes its default answer: see :func:`answering_yes`.
+_answer_yes: bool = False
+
+
+@contextmanager
+def answering_yes(enabled: bool = True) -> Iterator[None]:
+    """Answer yes to every confirmation and take the first option of every choice.
+
+    The questions are printed with their answer, so a log shows them. The
+    previous setting comes back when the block ends.
+
+    :param enabled: Whether to answer for the user; False asks as usual.
+    """
+    global _answer_yes
+    previous = _answer_yes
+    _answer_yes = enabled
+    try:
+        yield
+    finally:
+        _answer_yes = previous
+
+
+def answers_yes() -> bool:
+    """Return whether the questions are answered without asking the user."""
+    return _answer_yes
 
 
 #: Key in the Click context ``meta`` holding the settings warnings that the
@@ -53,6 +82,9 @@ def indented_print(text: str, prefix: str = "   "):
 
 def confirm(question: str, prefix: str = "   ") -> bool:
     question = textwrap.indent(question, prefix)
+    if _answer_yes:
+        print(f"{question} yes")
+        return True
     return bool(Confirm.ask(question, default=True))
 
 
@@ -84,7 +116,11 @@ def choice(prompt: str, options: list[dict[str, str]], prefix: str = "") -> str:
         "    Choose from",
     ))
 
-    user_choice = Prompt.ask(prompt, choices=list(choices), default=next(iter(choices)))
+    default = next(iter(choices))
+    if _answer_yes:
+        print(f"{prompt} {default}")
+        return choice_map[default]
+    user_choice = Prompt.ask(prompt, choices=list(choices), default=default)
     return choice_map[user_choice]
 
 
