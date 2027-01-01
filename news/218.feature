@@ -1,0 +1,1 @@
+`repoplone release --yes` answers yes to every question, prints each question with its answer, and takes the first version of the menu when no version is given, so a script, a CI job or an agent can run a release. It does not offer the token of the GitHub CLI: set `GITHUB_TOKEN` instead. @jladage

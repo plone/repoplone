@@ -30,6 +30,7 @@ repoplone reads five environment variables.
 | `XDG_CONFIG_HOME` | `release` | Moves the default user configuration file to `$XDG_CONFIG_HOME/repoplone/config.toml`. |
 
 Without `GITHUB_TOKEN`, in an interactive terminal, repoplone offers to use the token of the GitHub CLI.
+`release --yes` does not offer it: set `GITHUB_TOKEN` for a GitHub release.
 
 (reference-environment-variables-tools)=
 

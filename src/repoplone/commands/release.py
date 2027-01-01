@@ -90,8 +90,30 @@ def main(
             ),
         ),
     ] = False,
+    yes: Annotated[
+        bool,
+        typer.Option(
+            "--yes",
+            help=(
+                "Answer yes to every question, and take the first version of the "
+                "menu when no desired_version is given."
+            ),
+        ),
+    ] = False,
 ):
     """Release the packages in this repository."""
+    with dutils.answering_yes(yes):
+        _release(ctx, desired_version, dry_run, start_step, no_user_hooks)
+
+
+def _release(
+    ctx: typer.Context,
+    desired_version: str,
+    dry_run: bool,
+    start_step: str,
+    no_user_hooks: bool,
+):
+    """Run the checks and the steps of the release: the body of :func:`main`."""
     settings: t.RepositorySettings = ctx.obj.settings
     dutils.print(f"\n[bold green]Release {settings.name}[/bold green]")
     hooks, hook_errors = (UserHooks(), []) if no_user_hooks else load_user_hooks()

@@ -57,6 +57,7 @@ These checks run before the first step, in a dry run too.
 
 After a warning, repoplone asks `Do you want to continue the release?`.
 Answering no exits with code 0.
+With `--yes`, repoplone prints the question followed by `yes`, and goes on.
 
 The `git` step commits every tracked change.
 A restart with `--start-step` follows steps that already changed files.
@@ -137,6 +138,7 @@ Such a restart therefore never fails on being ahead.
   Without a token, or when `origin` is not on GitHub, it prints a message and goes on.
   When GitHub refuses the release, the step fails.
   The token comes from `GITHUB_TOKEN`, or from `gh auth token` after a confirmation in an interactive terminal.
+  With `--yes`, only `GITHUB_TOKEN` counts.
 
 `bye`
 : Prints `Completed the release of version <new> from version <old>`.

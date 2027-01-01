@@ -34,11 +34,14 @@ def _token_from_gh_cli() -> str | None:
     the GitHub CLI. Returns ``None`` if the CLI is missing, there is no
     authenticated session, the user declines, or the run is not interactive
     (we do not want to prompt, or silently reuse credentials, in scripts).
+    A run that answers yes for the user, ``release --yes``, counts as not
+    interactive.
     """
     if _gh_cli_token_cache["asked"]:
         return _gh_cli_token_cache["token"]
     _gh_cli_token_cache["asked"] = True
-    if not sys.stdin.isatty():
+    if not sys.stdin.isatty() or dutils.answers_yes():
+        # Answering yes for the user is no consent to reuse their credentials.
         return None
     gh_path = shutil.which("gh")
     if not gh_path:
