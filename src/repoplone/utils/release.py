@@ -471,10 +471,15 @@ def valid_next_version(settings: t.RepositorySettings, next_version: str) -> boo
 
 
 def options_next_version(original_version: str) -> list[dict[str, str]]:
-    """Return the list of options for the next version."""
+    """Return the list of options for the next version.
+
+    An option is labelled with its version and its bump keyword, such as
+    ``1.0.1 (micro)``. The release of a development version is a version of
+    its own, labelled with the version only.
+    """
     raw_options = suggested_next_versions(original_version)
     options = []
     for option in raw_options:
         key, value = next(iter(option.items()))
-        options.append({key: f"{value} ({key})"})
+        options.append({key: value if key == value else f"{value} ({key})"})
     return options

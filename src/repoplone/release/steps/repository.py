@@ -1,6 +1,8 @@
 from repoplone.release import _types as t
 from repoplone.utils import changelog as chgutils
 from repoplone.utils import display as dutils
+from repoplone.utils import release as release_utils
+from repoplone.utils import versions as vutils
 from typing import Any
 
 import re
@@ -66,14 +68,28 @@ def bump_image_tags(text: str, prefix: str, original: str, new: str) -> str:
     return "".join(lines)
 
 
+def _compose_version(settings: t.RepositorySettings, state: t.PipelineState) -> str:
+    """Return the version the image tags of the compose files carry.
+
+    That is ``original_version``, unless it is a development version: no image
+    has that tag, so the compose files still carry the previous release, which
+    the latest version tag names.
+    """
+    original = state.original_version
+    if vutils.is_dev_release(original):
+        return release_utils.version_before_release(settings, state.next_version)
+    return original
+
+
 def _update_compose_files(
     settings: t.RepositorySettings, state: t.PipelineState
 ) -> None:
-    """Replace ``original_version`` with ``next_version`` in compose image tags.
+    """Replace the previous version with ``next_version`` in compose image tags.
 
-    Each compose file in ``settings.compose_path`` is processed independently;
-    missing files are reported but never created. Writes are skipped on
-    dry-run.
+    The previous version is ``original_version``, or the previous release when
+    that is a development version. Each compose file in
+    ``settings.compose_path`` is processed independently; missing files are
+    reported but never created. Writes are skipped on dry-run.
     """
     dry_run = state.dry_run
     verb = "Would update" if dry_run else "Updated"
@@ -85,7 +101,7 @@ def _update_compose_files(
             contents = bump_image_tags(
                 compose_file.read_text(),
                 settings.container_images_prefix,
-                state.original_version,
+                _compose_version(settings, state),
                 state.next_version,
             )
             compose_file.write_text(contents)

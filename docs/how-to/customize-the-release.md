@@ -143,6 +143,44 @@ A release writes the file, with the same entry that the GitHub release carries.
 - {ref}`reference-release-steps-local`, for the state a step receives, including `changelog` and `packages`.
 ```
 
+(how-to-customize-the-release-dev-version)=
+
+## Go back to a development version after the release
+
+After a release, the `version` file and the packages keep the released version.
+A build of the branch then looks like the release.
+The `dev_version` step sets the next development version, such as `1.4.12.dev0` after `1.4.11`, and commits it.
+
+Add `dev_version` after `git`, and let it push the branch.
+
+```toml
+[repository.release]
+steps = ["changelog", "version", "repository", "release_python", "release_node", "git", "gh_release", "dev_version", "bye"]
+
+[repository.release.registry.git]
+function = "git"
+args = { push_branch = false }
+
+[repository.release.registry.dev_version]
+function = "dev_version"
+args = { message = "Back to development: {version} [skip ci]" }
+```
+
+`git` still pushes the tag.
+With `push_branch = false`, it leaves the branch to `dev_version`, which pushes it once, with the development version on top.
+The release commit is then never the tip of the pushed branch.
+A CI service that skips commits marked `[skip ci]` starts one run, for the tag, instead of one for the tag and one for the branch.
+Leave `[skip ci]` out of the message when the branch must be built.
+
+The next release starts from the development version.
+Without a version argument, the first option of the menu is the version it leads to, such as `1.4.12`.
+
+Rehearse the release: the dry run prints the versions that `dev_version` would set.
+
+```shell
+uvx repoplone@{{ repoplone_version }} release --dry-run
+```
+
 (how-to-customize-the-release-choose)=
 
 ## Choose a local step or a user hook

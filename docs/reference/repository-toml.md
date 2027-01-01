@@ -419,10 +419,11 @@ args = { entrypoint = "scripts.release:notify", channel = "releases" }
 | `registry.<id>` | table | | A step of your own. |
 | `registry.<id>.function` | string | | A built-in step id. Use `local_step` to call your own code. |
 | `registry.<id>.title` | string | the title of `function` | The title the release prints. |
-| `registry.<id>.args` | table | `{}` | Arguments for the step. `local_step` requires `entrypoint`. |
+| `registry.<id>.args` | table | `{}` | Arguments for the step. `local_step` requires `entrypoint`. `git` takes the boolean `push_branch`, and `dev_version` takes the string `message`. |
 
 An empty or missing `steps` list runs the built-in order.
 `steps` must not repeat an id, nor name `local_step` directly.
+An argument of `git` or `dev_version` with another type stops loading the file with an error, such as `args.push_branch must be a boolean`.
 A registry key equal to a built-in id replaces that built-in.
 
 Specification 2 accepts only `release_python` and `release_node`.

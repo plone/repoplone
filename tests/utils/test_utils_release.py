@@ -84,6 +84,8 @@ def test_release_frontend(
         ["1.0.0", 2, "major", "2.0.0 (major)"],
         ["1.0.0", 3, "minor,a", "1.1.0a0 (minor,a)"],
         ["1.0.0", 4, "major,a", "2.0.0a0 (major,a)"],
+        ["1.4.12.dev0", 0, "1.4.12", "1.4.12"],
+        ["1.4.12.dev0", 1, "micro", "1.4.13 (micro)"],
     ],
 )
 def test_options_next_version(

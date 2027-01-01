@@ -1,5 +1,6 @@
 from . import calver
 from . import semver
+from packaging.version import InvalidVersion
 from packaging.version import Version as PyPIVersion
 from pathlib import Path
 from repoplone import _types as t
@@ -45,12 +46,16 @@ def convert_python_node_version(version: str) -> str:
             if re.search(pattern, pre):
                 pre = re.sub(pattern, replace, pre)
 
+    if pypi_version.dev is not None:
+        # A prerelease, not build metadata: npm drops build metadata, so
+        # 1.0.0.dev0 would become 1.0.0, the release it leads to.
+        dev = f"dev.{pypi_version.dev}"
+        pre = f"{pre}.{dev}" if pre else dev
     parts = list(pypi_version.release)
     if len(parts) == 2:
         parts.append(0)
     major, minor, patch = parts
-    build = pypi_version.dev if pypi_version.dev else None
-    version = str(semver.version_from_parts(major, minor, patch, pre, build))
+    version = str(semver.version_from_parts(major, minor, patch, pre))
     return version
 
 
@@ -87,6 +92,7 @@ def convert_node_python_version(version: str) -> str:
         pre_str = re.sub(r"alpha\.(\d+)", r"a\1", pre_str)
         pre_str = re.sub(r"beta\.(\d+)", r"b\1", pre_str)
         pre_str = re.sub(r"rc\.(\d+)", r"rc\1", pre_str)
+        pre_str = re.sub(r"\.?dev\.(\d+)", r".dev\1", pre_str)
         pypi_version += pre_str
 
     # Convert build to dev release
@@ -138,6 +144,43 @@ def update_frontend_version(frontend_package_path: Path, version: str) -> str:
     package_data["version"] = version
     package_json.write_text(json.dumps(package_data, indent=2) + "\n")
     return get_frontend_version(frontend_package_path)
+
+
+def is_dev_release(version: str) -> bool:
+    """Return whether a version is a development version, such as ``1.0.1.dev0``.
+
+    :param version: the PyPI version
+    :returns: True when the version has a dev part, False also when it is
+        not a valid version
+    """
+    try:
+        return PyPIVersion(version).is_devrelease
+    except InvalidVersion:
+        return False
+
+
+def release_of_dev(version: str) -> str:
+    """Return the release a development version leads to: ``1.0.1.dev0`` -> ``1.0.1``.
+
+    :param version: a development version, in the PyPI format
+    :returns: the version without its dev part
+    """
+    return re.sub(r"\.dev\d+$", "", str(PyPIVersion(version)))
+
+
+def development_version(version: str) -> str:
+    """Return the development version that follows a release.
+
+    A final release goes to the next micro version, ``1.4.11`` ->
+    ``1.4.12.dev0``. A prerelease goes to the next one of its kind,
+    ``2.0.0b1`` -> ``2.0.0b2.dev0``.
+
+    :param version: the released version, in the PyPI format
+    :returns: the development version, in the PyPI format
+    """
+    pre = PyPIVersion(version).pre
+    bump = f"{pre[0]},dev" if pre else "micro,dev"
+    return semver.next_version(bump, version)
 
 
 def named_version_error(
@@ -261,7 +304,11 @@ FILTERED_BUMPS = {
 
 
 def suggested_next_versions(current_version: str) -> list[dict[str, str]]:
-    """Return the possible version bumps for a given version."""
+    """Return the possible version bumps for a given version.
+
+    For a development version, the first option is the release it leads to,
+    keyed by that version: ``1.0.1.dev0`` offers ``1.0.1`` first.
+    """
     select = "default"
     version = PyPIVersion(current_version)
     if version.is_prerelease:
@@ -276,7 +323,13 @@ def suggested_next_versions(current_version: str) -> list[dict[str, str]]:
         else FILTERED_BUMPS["default"]
     )
     versions = []
+    released = ""
+    if version.is_devrelease:
+        # A development version leads to its release: offer that first.
+        released = release_of_dev(current_version)
+        versions.append({released: released})
     for bump in bumps:
         nv = next_version(bump, current_version)
-        versions.append({bump: nv})
+        if nv != released:
+            versions.append({bump: nv})
     return versions

@@ -153,9 +153,33 @@ def create_version_tag(repo: Repo, version: str, message: str) -> Tag:
     return tag
 
 
-def finish_release(repo: Repo, version: str) -> Tag:
+def finish_release(repo: Repo, version: str, push_branch: bool = True) -> Tag:
+    """Commit the release, create its tag and push them.
+
+    :param repo: Repository of the project.
+    :param version: Version released, also the tag name.
+    :param push_branch: Whether to push the branch after the tag. A later step,
+        such as ``dev_version``, pushes it otherwise.
+    :returns: The tag.
+    """
     message = f"Release {version}"
     commit_pending_changes(repo, message)
     tag = create_version_tag(repo, version, message)
-    push_changes(repo)
+    if push_branch:
+        push_changes(repo)
     return tag
+
+
+def commit_and_push(repo: Repo, message: str):
+    """Commit every tracked change, when there is one, and push the branch.
+
+    A restart after a failed push finds the commit made already: only the push
+    runs then.
+
+    :param repo: Repository of the project.
+    :param message: Message of the commit.
+    :raises RuntimeError: if the remote refuses the push.
+    """
+    if repo.is_dirty(untracked_files=False):
+        commit_pending_changes(repo, message)
+    push_changes(repo)

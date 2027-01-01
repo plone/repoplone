@@ -194,6 +194,29 @@ def test_bump_image_tags(prefix, line, expected):
     assert repo_step.bump_image_tags(line, prefix, "1.0.0", "2.0.0") == expected
 
 
+def test_update_compose_files_after_a_dev_version_replaces_the_last_release(
+    repo_settings, captured_output, tmp_path, monkeypatch
+):
+    """No image is tagged with a development version: the tags keep the release."""
+    compose = tmp_path / "docker-compose.yml"
+    compose.write_text("services:\n  backend:\n    image: ghcr.io/example/app:1.0.0\n")
+    repo_settings.compose_path = [compose]
+    repo_settings.container_images_prefix = "ghcr.io/example/app"
+    monkeypatch.setattr(
+        "repoplone.release.steps.repository.release_utils.version_before_release",
+        lambda settings, release_version: "1.0.0",
+    )
+    state = t.PipelineState(
+        dry_run=False, original_version="1.0.1.dev0", next_version="1.0.1"
+    )
+
+    repo_step._update_compose_files(repo_settings, state)
+
+    assert compose.read_text() == (
+        "services:\n  backend:\n    image: ghcr.io/example/app:1.0.1\n"
+    )
+
+
 def test_update_compose_files_missing_file_reports_no_op(
     repo_settings, captured_output, tmp_path
 ):

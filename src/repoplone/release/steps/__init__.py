@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from repoplone.release import _types as t
 from repoplone.release.steps.changelog import step_prepare_changelog
+from repoplone.release.steps.development import step_dev_version
 from repoplone.release.steps.git import step_update_git
 from repoplone.release.steps.github import step_gh_release
 from repoplone.release.steps.local_step import local_step
@@ -31,8 +32,16 @@ BUILTIN_STEPS: dict[str, BuiltinStep] = {
     "release_node": BuiltinStep("Release Node packages", step_release_node),
     "git": BuiltinStep("Commit changes, create tag", step_update_git),
     "gh_release": BuiltinStep("Create GitHub release", step_gh_release),
+    "dev_version": BuiltinStep("Set the development version", step_dev_version),
     "bye": BuiltinStep("Summary and goodbye", step_summary),
     "local_step": BuiltinStep("Run local step", local_step),
+}
+
+
+#: Arguments of the built-in steps that take any, with the type of each.
+BUILTIN_ARGS: dict[str, dict[str, type]] = {
+    "git": {"push_branch": bool},
+    "dev_version": {"message": str},
 }
 
 

@@ -12,9 +12,10 @@ EXPECTED_BUILTIN_IDS = {
     "gh_release",
     "bye",
     "local_step",
+    "dev_version",
 }
 
-EXPECTED_DEFAULT_IDS = EXPECTED_BUILTIN_IDS - {"local_step"}
+EXPECTED_DEFAULT_IDS = EXPECTED_BUILTIN_IDS - {"local_step", "dev_version"}
 
 
 def test_builtin_steps_contains_expected_ids():
