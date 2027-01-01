@@ -32,6 +32,9 @@ The steps run in this order unless `[repository.release] steps` sets another.
 | `gh_release` | Create GitHub release | always |
 | `bye` | Summary and goodbye | always |
 
+`dev_version`, titled Set the development version, is a built-in step outside this order.
+It runs only when `[repository.release] steps` lists it, after `git`.
+
 `repoplone settings release-steps` prints the configured order.
 A step that fails stops the release with `Release failed: Release step <id> failed.` and exit code 1.
 
@@ -87,6 +90,7 @@ Such a restart therefore never fails on being ahead.
 `version`
 : Computes the next version from the `desired_version` argument.
   Without the argument, a semver repository shows a menu of versions, and a calver repository computes the next one.
+  When the current version is a development version, such as `1.0.1.dev0`, the first option of the menu is the version it leads to, `1.0.1`.
   Fails when the version is not valid, is not higher than the current one, or already exists as a git tag.
   Writes nothing.
 
@@ -98,6 +102,7 @@ Such a restart therefore never fails on being ahead.
   It finds the entry when the first heading below the start marker of the changelog, at any level, carries the new version as a whole token.
   A towncrier `title_format` that leaves the version out of that heading gets the entry a second time.
   In each `compose` file, replaces the old version with the new one in image tags.
+  When the old version is a development version, the latest version tag counts as the old version, since no image has a development version as its tag.
   It only changes `image:` lines that contain `container_images_prefix`, or every `image:` line when the prefix is empty.
   A tag can be the plain version, such as `app-backend:1.0.0`, or a variable default, such as `app-backend:${VERSION:-1.0.0}`.
 
@@ -128,7 +133,9 @@ Such a restart therefore never fails on being ahead.
 `git`
 : Runs `git commit -am "Release <version>"`.
   Creates the annotated tag `<version>`, without a `v` prefix.
-  Pushes the branch, then the tag, to `origin`.
+  Pushes the tag, then the branch, to `origin`.
+  With `args = { push_branch = false }`, it pushes the tag only, and prints `Left the push of the branch to a later step`.
+  `dev_version` is such a step.
   A push that `origin` rejects fails the step, with `Release failed: Push to origin failed`.
 
 `gh_release`
@@ -140,6 +147,19 @@ Such a restart therefore never fails on being ahead.
 
 `bye`
 : Prints `Completed the release of version <new> from version <old>`.
+
+`dev_version`
+: Sets the next development version after the released one.
+  A final release goes to the next micro version: `1.4.11` gives `1.4.12.dev0`.
+  A prerelease goes to the next one of its kind: `2.0.0b1` gives `2.0.0b2.dev0`.
+  Writes the version to the `version` file and to every enabled package, in the format of its family.
+  A Python package gets it with hatch, such as `1.4.12.dev0`.
+  A Node package gets it in `package.json` as a prerelease, such as `1.4.12-dev.0` or `2.0.0-beta.2.dev.0`.
+  Then it runs `git commit -am <message>` and pushes the branch to `origin`.
+  `args.message` sets the message, where `{version}` stands for the development version.
+  The default is `Back to development: {version}`.
+  A push that `origin` rejects fails the step, with `Release failed: Push to origin failed`.
+  A repository with `version_format = "calver"` cannot list this step: loading `repository.toml` fails with an error that says so.
 
 (reference-release-steps-dry-run)=
 
@@ -158,6 +178,7 @@ Such a restart therefore never fails on being ahead.
 | `release_node` | Runs `release-it --dry-run` for every Node package with `mode = "local"`. |
 | `git` | Skipped. |
 | `gh_release` | Skipped. |
+| `dev_version` | Prints `Would set` with each version, and `Skipped committing` with the message. Writes, commits and pushes nothing. |
 | `bye` | Same as a release. |
 
 A dry run leaves a `dist/` folder in each Python package with `mode = "local"`.
@@ -212,8 +233,11 @@ The release targets the branch the restart runs on.
 The package steps skip each package already published at that version.
 A registry that cannot be reached counts as not published.
 
-`git` fails when `origin` rejects the push, and `gh_release` fails when GitHub refuses the release.
-Both end with `Release failed:` and exit code 1.
+A restart from `dev_version` writes the development version again.
+It commits only when a tracked file changed, so after a commit whose push failed, it pushes only.
+
+`git` and `dev_version` fail when `origin` rejects the push, and `gh_release` fails when GitHub refuses the release.
+Each ends with `Release failed:` and exit code 1.
 
 {ref}`how-to-release-restart` gives the recovery for each case.
 

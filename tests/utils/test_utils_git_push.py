@@ -76,6 +76,34 @@ def test_finish_release_fails_when_the_push_is_rejected(remote_and_clone):
         gitutils.finish_release(repo, "1.1.0")
 
 
+def test_finish_release_can_leave_the_branch_unpushed(remote_and_clone):
+    """The tag is pushed, the branch is left to a later step."""
+    _, repo = remote_and_clone
+    pushed = repo.git.rev_parse("origin/main")
+    (Path(repo.working_tree_dir) / "first.txt").write_text("changed\n")
+    gitutils.finish_release(repo, "1.1.0", push_branch=False)
+    assert repo.git.ls_remote("--tags", "origin", "1.1.0")
+    repo.git.fetch("origin")
+    assert repo.git.rev_parse("origin/main") == pushed != repo.head.commit.hexsha
+
+
+def test_commit_and_push_commits_and_pushes(remote_and_clone):
+    _, repo = remote_and_clone
+    (Path(repo.working_tree_dir) / "first.txt").write_text("changed\n")
+    gitutils.commit_and_push(repo, "Back to development: 1.1.1.dev0")
+    assert repo.head.commit.message.strip() == "Back to development: 1.1.1.dev0"
+    assert repo.git.rev_parse("origin/main") == repo.head.commit.hexsha
+
+
+def test_commit_and_push_only_pushes_a_clean_tree(remote_and_clone):
+    """A restart after a failed push finds the commit made already."""
+    _, repo = remote_and_clone
+    _commit(repo, "second.txt")
+    gitutils.commit_and_push(repo, "Back to development: 1.1.1.dev0")
+    assert repo.head.commit.message.strip() == "Add second.txt"
+    assert repo.git.rev_parse("origin/main") == repo.head.commit.hexsha
+
+
 def _tag_at(repo: Repo, name: str, date: str) -> None:
     """Create an annotated tag with a fixed date, so the order is certain."""
     with repo.git.custom_environment(GIT_COMMITTER_DATE=date):

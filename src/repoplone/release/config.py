@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from repoplone.exceptions import RepoPloneException
 from repoplone.release import _types as t
+from repoplone.release.steps import BUILTIN_ARGS
 from repoplone.release.steps import BUILTIN_STEPS
 from repoplone.release.steps import DEFAULT_STEPS
 from repoplone.release.steps import RENAMED_STEPS
@@ -48,6 +49,10 @@ def _resolve_renamed(step_id: str, where: str, spec_version: int) -> str:
     return canonical_step_id(step_id)
 
 
+#: Names of the argument types, as TOML calls them.
+_TYPE_NAMES: dict[type, str] = {bool: "boolean", str: "string"}
+
+
 def _validate_registry_entry(
     entry_id: str, entry: Any, spec_version: int = 1
 ) -> tuple[str, str, dict[str, Any]]:
@@ -84,6 +89,12 @@ def _validate_registry_entry(
         raise RepositoryConfigError(
             f"[repository.release.registry.{entry_id}].args must be a table"
         )
+    for name, expected in BUILTIN_ARGS.get(function_id, {}).items():
+        if name in args_raw and not isinstance(args_raw[name], expected):
+            raise RepositoryConfigError(
+                f"[repository.release.registry.{entry_id}].args.{name} must be "
+                f"a {_TYPE_NAMES[expected]}"
+            )
     if function_id == "local_step" and not args_raw.get("entrypoint"):
         raise RepositoryConfigError(
             f"[repository.release.registry.{entry_id}].args.entrypoint is required "
@@ -159,8 +170,30 @@ def _resolve_step(
     )
 
 
+def _check_version_format(
+    steps: list[t.PipelineReleaseStep], version_format: str
+) -> list[t.PipelineReleaseStep]:
+    """Refuse the ``dev_version`` step in a calver repository.
+
+    A calver version has no development form: the next release takes the date
+    of its day, and ``YYYYMMDD.N.dev0`` is not a calver version.
+
+    :param steps: The steps of the release.
+    :param version_format: ``semver`` or ``calver``.
+    :returns: The steps, unchanged.
+    :raises RepositoryConfigError: If a calver repository runs ``dev_version``.
+    """
+    dev_version = BUILTIN_STEPS["dev_version"].func
+    if version_format == "calver" and any(s.func is dev_version for s in steps):
+        raise RepositoryConfigError(
+            "[repository.release].steps runs 'dev_version', which needs "
+            "version_format = 'semver': a calver version has no development form."
+        )
+    return steps
+
+
 def build_release_steps(
-    release_config: Any, spec_version: int = 1
+    release_config: Any, spec_version: int = 1, version_format: str = "semver"
 ) -> list[t.PipelineReleaseStep]:
     """Build the ordered list of release pipeline steps.
 
@@ -169,6 +202,8 @@ def build_release_steps(
     or has no ``steps`` key, the default pipeline order is returned.
 
     :param release_config: parsed ``[repository.release]`` mapping, or ``None``.
+    :param spec_version: spec version of the file.
+    :param version_format: ``semver`` or ``calver``, of the repository.
     :returns: ordered list of :class:`PipelineReleaseStep`.
     :raises RepositoryConfigError: on any validation failure.
     """
@@ -181,4 +216,5 @@ def build_release_steps(
         return _default_pipeline()
     step_ids = _validate_steps_list(steps_raw, spec_version)
     user_specs = _validate_registry(release_config.get("registry") or {}, spec_version)
-    return [_resolve_step(sid, user_specs) for sid in step_ids]
+    steps = [_resolve_step(sid, user_specs) for sid in step_ids]
+    return _check_version_format(steps, version_format)

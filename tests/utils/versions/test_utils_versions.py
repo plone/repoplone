@@ -17,6 +17,9 @@ TODAY = date.today().strftime("%Y%m%d")
         ["1.0.0", "1.0.0"],
         ["202503.1", "202503.1.0"],
         ["202512.1", "202512.1.0"],
+        ["1.4.12.dev0", "1.4.12-dev.0"],
+        ["1.4.12.dev3", "1.4.12-dev.3"],
+        ["2.0.0b2.dev0", "2.0.0-beta.2.dev.0"],
     ],
 )
 def test_convert_python_node_version(python_version: str, expected: str):
@@ -34,6 +37,8 @@ def test_convert_python_node_version(python_version: str, expected: str):
         ["1.0.0", "1.0.0"],
         ["202503.1.0", "202503.1.0"],
         ["202512.1.0", "202512.1.0"],
+        ["1.4.12-dev.0", "1.4.12.dev0"],
+        ["2.0.0-beta.2.dev.0", "2.0.0b2.dev0"],
     ],
 )
 def test_convert_node_version(python_version: str, expected: str):
@@ -157,6 +162,11 @@ def test_report_deps_versions(
         ["1.0.0", 2, "major", "2.0.0"],
         ["1.0.0", 3, "minor,a", "1.1.0a0"],
         ["1.0.0", 4, "major,a", "2.0.0a0"],
+        ["1.4.12.dev0", 0, "1.4.12", "1.4.12"],
+        ["1.4.12.dev0", 1, "micro", "1.4.13"],
+        ["2.0.0b2.dev0", 0, "2.0.0b2", "2.0.0b2"],
+        ["2.0.0b2.dev0", 1, "b", "2.0.0b3"],
+        ["2.0.0b2.dev0", 3, "release", "2.0.0"],
     ],
 )
 def test_suggested_next_versions(
@@ -168,3 +178,31 @@ def test_suggested_next_versions(
     func = versions.suggested_next_versions
     result = func(current_version)
     assert result[idx][key] == value
+
+
+@pytest.mark.parametrize(
+    "version,expected",
+    [
+        ["1.4.11", "1.4.12.dev0"],
+        ["1.0.0.post1", "1.0.1.dev0"],
+        ["1.0.0a3", "1.0.0a4.dev0"],
+        ["2.0.0b1", "2.0.0b2.dev0"],
+        ["1.0.0rc1", "1.0.0rc2.dev0"],
+    ],
+)
+def test_development_version(version: str, expected: str):
+    assert versions.development_version(version) == expected
+
+
+@pytest.mark.parametrize(
+    "version,expected",
+    [
+        ["1.4.12.dev0", True],
+        ["2.0.0b2.dev1", True],
+        ["1.4.12", False],
+        ["20260101.1", False],
+        ["not a version", False],
+    ],
+)
+def test_is_dev_release(version: str, expected: bool):
+    assert versions.is_dev_release(version) is expected

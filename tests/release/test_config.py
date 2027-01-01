@@ -136,3 +136,46 @@ def test_registry_entry_args_must_be_table():
                 "foo": {"function": "local_step", "args": "string"},
             },
         })
+
+
+def test_builtin_args_are_passed_to_the_step():
+    config = {
+        "steps": ["git", "dev_version"],
+        "registry": {
+            "git": {"function": "git", "args": {"push_branch": False}},
+            "dev_version": {
+                "function": "dev_version",
+                "args": {"message": "Back to development: {version} [skip ci]"},
+            },
+        },
+    }
+    git, dev = build_release_steps(config)
+    assert git.kwargs == {"push_branch": False}
+    assert dev.func is BUILTIN_STEPS["dev_version"].func
+    assert dev.kwargs == {"message": "Back to development: {version} [skip ci]"}
+
+
+@pytest.mark.parametrize(
+    "function,args,match",
+    [
+        (
+            "git",
+            {"push_branch": "false"},
+            r"git\]\.args\.push_branch must be a boolean",
+        ),
+        ("dev_version", {"message": 1}, r"\.args\.message must be a string"),
+    ],
+)
+def test_builtin_args_of_the_wrong_type_raise(function, args, match):
+    with pytest.raises(RepositoryConfigError, match=match):
+        build_release_steps({
+            "steps": [function],
+            "registry": {function: {"function": function, "args": args}},
+        })
+
+
+def test_dev_version_is_refused_with_calver():
+    config = {"steps": ["version", "git", "dev_version"]}
+    with pytest.raises(RepositoryConfigError, match="needs version_format = 'semver'"):
+        build_release_steps(config, version_format="calver")
+    assert build_release_steps(config, version_format="semver")

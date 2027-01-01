@@ -291,7 +291,7 @@ def _get_settings(cwd_path: Path) -> t.RepositorySettings:
     raw_release = repository.get("release", None)
     if isinstance(raw_release, dict):
         raw_release = dict(raw_release)
-    release_steps = build_release_steps(raw_release, spec_version)
+    release_steps = build_release_steps(raw_release, spec_version, version_format)
     return t.RepositorySettings(
         name=name,
         managed_by_uv=managed_by_uv,
